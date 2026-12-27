@@ -121,13 +121,14 @@ window.ph10_stopBroadcast = async function () {
   if (typeof render === 'function') await render();
 };
 
-// Auto-stop broadcast when order moves past `with_driver`
+// Auto-stop broadcast when order reaches a terminal status
 (function watchBroadcastForCompletion() {
+  const TERMINAL = ['delivered', 'completed', 'cancelled', 'received_by_customer', 'returned'];
   setInterval(() => {
     const b = window.__ph10_broadcast;
     if (!b.orderId) return;
     const o = AppData.orders.find(x => x.id === b.orderId);
-    if (o && (o.status === 'delivered' || o.status === 'completed' || o.status === 'cancelled')) {
+    if (o && TERMINAL.includes(o.status)) {
       ph10_stopBroadcast();
     }
   }, 4000);
@@ -174,6 +175,7 @@ window.ph10_stopBroadcast = async function () {
       ['accepted','with_driver','delivered'].includes(o.status)
     );
     trackable.forEach(o => {
+      if (html.includes(`df_openOrderTrackerSmart('${o.id}')`) || html.includes(`ph10_openTracker('${o.id}')`)) return;
       const btn = `<button class="btn btn-primary btn-sm" onclick="ph10_openTracker('${o.id}')">${t('track_order')}</button>`;
       // Use a marker — find the `showInvoice('<o.id>')` button line and append the track button after its closing </button>.
       const re = new RegExp(`(showInvoice\\('${o.id}'\\)[^>]*>[^<]*</button>)`);
@@ -189,12 +191,15 @@ window.ph10_stopBroadcast = async function () {
 window.__ph10_tracker = { map: null, driverM: null, customerM: null, line: null, unsub: null, orderId: null };
 
 window.ph10_openTracker = async function (orderId) {
-  if (typeof L === 'undefined') {
-    toast('جاري تحميل الخريطة، حاول مرة أخرى بعد ثانيتين', 'info');
-    return;
-  }
   const o = AppData.orders.find(x => x.id === orderId);
   if (!o) { toast('الطلب غير موجود', 'error'); return; }
+  if (typeof window.df_getCustomerTrackingModel === 'function') {
+    const _tm = window.df_getCustomerTrackingModel(o);
+    if (_tm && !_tm.needsDriverMap && typeof window.df_openNonDeliveryTracker === 'function') {
+      window.df_openNonDeliveryTracker(orderId);
+      return;
+    }
+  }
 
   const html = `
     <div class="ph10-tracker">
@@ -274,9 +279,22 @@ window.ph10_initMap = function (orderId) {
   const T = window.__ph10_tracker;
   T.orderId = orderId;
   const el = document.getElementById('ph10-map');
-  if (!el || typeof google === 'undefined') return;
-
   const o = AppData.orders.find(x => x.id === orderId);
+  if (!o) return;
+  if (!el || typeof google === 'undefined') {
+    if (el) el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:13px">🗺️ خريطة التتبع المباشر قيد التهيئة</div>';
+    ph10_refreshInfoPanel(o);
+    try {
+      T.unsub = db.collection('orders').doc(orderId).onSnapshot(snap => {
+        if (!snap.exists) return;
+        const data = { id: snap.id, ...snap.data() };
+        const idx = AppData.orders.findIndex(x => x.id === orderId);
+        if (idx >= 0) AppData.orders[idx] = data;
+        ph10_applyLiveUpdate(data);
+      });
+    } catch (e) {}
+    return;
+  }
   const customerC = (o?.customerLat && o?.customerLng) ? { lat: o.customerLat, lng: o.customerLng } : null;
   const driverC   = (o?.driverLat   && o?.driverLng)   ? { lat: o.driverLat,   lng: o.driverLng }   : null;
 
@@ -348,7 +366,7 @@ window.ph10_initMap = function (orderId) {
 
 window.ph10_applyLiveUpdate = function (o) {
   const T = window.__ph10_tracker;
-  if (!T.map || typeof google === 'undefined') return;
+  if (!T.map || typeof google === 'undefined') { ph10_refreshInfoPanel(o); return; }
   const customerC = (o.customerLat && o.customerLng) ? { lat: o.customerLat, lng: o.customerLng } : null;
   const driverC   = (o.driverLat   && o.driverLng)   ? { lat: o.driverLat,   lng: o.driverLng }   : null;
 
@@ -399,9 +417,29 @@ window.ph10_centerMap = function () {
 window.ph10_refreshInfoPanel = function (o) {
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerHTML = v; };
   const sLabel = {
-    pending:'⏳ بانتظار القبول', accepted:'✅ تم القبول',
-    with_driver:'🚗 في الطريق إليك', delivered:'📦 تم التوصيل',
-    completed:'🎉 مكتمل', cancelled:'❌ ملغي'
+    pending:                       '⏳ بانتظار القبول',
+    pending_admin:                 '⏳ بانتظار الإدارة',
+    pending_provider:              '🔔 عند مزود الخدمة',
+    provider_accepted:             '🔄 بانتظار المندوب',
+    accepted:                      '✅ تمت الموافقة',
+    driver_accepted:               '🚗 المندوب قبِل الطلب',
+    going_to_provider:             '🏃 المندوب يتوجه لمزود الخدمة',
+    picked_from_provider:          '📦 استلم المندوب طلبك — في الطريق إليك',
+    going_to_customer:             '🛣️ المندوب في طريقه إليك',
+    arrived_at_customer:           '📍 المندوب وصل إلى موقعك',
+    received_by_customer:          '🤝 تم استلام الطلب بنجاح',
+    inspection_waiting:            '🔍 قيد المعاينة عند العميل',
+    inspection_customer_accepted:  '💳 وافق العميل — بانتظار السداد',
+    inspection_accepted_paid:      '🧾 تم السداد — بانتظار إرفاق الإيصال',
+    inspection_not_met:            '⚠️ لم يقابل العميل — مراجعة الإدارة',
+    inspection_rejected_returning: '↩️ رفض العميل المعاينة — جاري الإرجاع',
+    at_provider_return:            '🏪 وصل المندوب للمزود للإرجاع',
+    returning_to_provider:         '↩️ جاري إرجاع الطلب للمزود',
+    returned:                      '🔄 تم إرجاع الطلب للمزود',
+    with_driver:                   '🚗 في الطريق إليك',
+    delivered:                     '📦 تم التوصيل',
+    completed:                     '🎉 مكتمل',
+    cancelled:                     '❌ ملغي',
   };
   setTxt('ph10-status', sLabel[o.status] || o.status || '—');
 

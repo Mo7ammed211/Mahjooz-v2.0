@@ -61,9 +61,16 @@ window.ph45_renderAdminDigitalStores = function() {
           <div>${p.name}</div>
           ${isFileStore && p.fileName ? `<div style="font-size:11px;color:var(--text-muted);font-weight:normal;margin-top:2px">📂 ${p.fileName} (${ph45_formatBytes(p.fileSize)})</div>` : ''}
         </td>
-        <td style="color:var(--primary);font-weight:800">${p.price} ريال</td>
+        <td style="color:var(--primary);font-weight:800">${(() => {
+          if (window.VariantsEngine && window.VariantsEngine.hasVariants(p)) {
+            const sum = window.VariantsEngine.getPriceSummary(p);
+            return `<span class="badge badge-purple">🎛️ ${sum.variantCount} فئات</span> <small>${sum.hasUniformPrice ? sum.minPrice : 'من ' + sum.minPrice} ريال</small>`;
+          }
+          return `${p.price} ريال`;
+        })()}</td>
         <td><span class="badge ${p.active!==false?'badge-teal':'badge-rose'}">${p.active!==false?'✅ نشط':'⏸️ متوقف'}</span></td>
         <td>
+          <button class="btn btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff" onclick="window.VariantsEngine&&VariantsEngine.openBuilderModal('digital_products','${p.id}')" title="فئات ومواصفات المنتج">🏷️</button>
           ${isFileStore ? `
             <button class="btn btn-sm" style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:#10b981"
               onclick="ph45_showUploadFileModal('${p.id}','${activeStoreId}')">
@@ -643,10 +650,11 @@ window.ph45_showManageProductsModal = function(storeId) {
         <div style="background:var(--bg-card);border:1px solid var(--glass-border);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
           <div>
             <div style="font-weight:700">${escHtml(p.name)}</div>
-            <div style="color:var(--primary);font-weight:800;font-size:13px">${p.price} ريال</div>
+            <div style="color:var(--primary);font-weight:800;font-size:13px">${(window.VariantsEngine && window.VariantsEngine.hasVariants(p)) ? `🎛️ ${window.VariantsEngine.getPriceSummary(p).variantCount} فئات — من ${window.VariantsEngine.getPriceSummary(p).minPrice} ريال` : `${p.price} ريال`}</div>
             ${s.storeType === 'file' && p.fileName ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px">📂 ${escHtml(p.fileName)} (${ph45_formatBytes(p.fileSize)})</div>` : ''}
           </div>
           <div style="display:flex;align-items:center;gap:6px">
+            <button class="btn btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff" onclick="window.VariantsEngine&&VariantsEngine.openBuilderModal('digital_products','${p.id}')" title="فئات ومواصفات">🏷️</button>
             ${s.storeType === 'file' ? `
               <button class="btn btn-sm" style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:#10b981;display:flex;align-items:center;gap:4px" onclick="ph45_showUploadFileModal('${p.id}', '${storeId}')">
                 📁 ${p.fileName ? 'تغيير الملف' : 'رفع ملف'}
@@ -912,7 +920,7 @@ window.ph45_assignCodeToOrder = async function (orderId) {
   for (const item of order.items) {
     if (item.productType !== 'digital') continue; // Only process digital products
     
-    const baseId = item.productId;
+    const baseId = item.baseProductId || item.productId;
     const product = products.find(p => p.id === baseId);
     if (!product) continue;
 
@@ -1153,7 +1161,7 @@ window.ph45_renderDigitalStorefront = function() {
         </div>
       </div>
       
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px">
+      <div class="ds-cats-grid">
         ${cats.map(c => {
           const catStores = stores.filter(s => s.catId === c.id && s.active !== false);
           return `
@@ -1184,9 +1192,9 @@ window.ph45_renderDigitalCat = function(catId) {
       <h2 style="font-size:22px;font-weight:800;margin:0">${cat?.icon||''} ${escHtml(cat?.name||'')}</h2>
     </div>
     
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">
+    <div class="ds-stores-grid">
       ${stores.map(s => `
-        <div onclick="navigate('stores', { digital: 'store', storeId: '${s.id}' })" style="background:var(--bg-card);border:1px solid var(--glass-border);border-radius:18px;padding:16px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all 0.2s">
+        <div class="ds-store-card" onclick="navigate('stores', { digital: 'store', storeId: '${s.id}' })" style="background:var(--bg-card);border:1px solid var(--glass-border);border-radius:18px;padding:16px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all 0.2s">
           <div style="width:64px;height:64px;border-radius:14px;background:var(--bg-secondary);display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;overflow:hidden;border:1px solid var(--glass-border)">
             ${s.icon ? `<img src="${s.icon}" style="width:100%;height:100%;object-fit:cover">` : '🏪'}
           </div>
@@ -1201,7 +1209,7 @@ window.ph45_renderDigitalCat = function(catId) {
     </div>
   `;
   return `
-    <div style="max-width:1200px;margin:0 auto;padding:24px 16px">
+    <div class="ds-store-page-wrap">
       ${content}
     </div>
   `;
@@ -1210,10 +1218,14 @@ window.ph45_renderDigitalCat = function(catId) {
 function _ph45_renderProductCard(p, storeId) {
   const offer = typeof ph_getActiveOffer === 'function' ? ph_getActiveOffer(p.id) : null;
   const pct = offer ? (offer.discountPercent || (offer.originalPrice > 0 ? Math.round(((offer.originalPrice - offer.discountedPrice) / offer.originalPrice) * 100) : 0)) : 0;
-  const fallbackPrice = `<div class="ph-price-block ph-price-digital"><span class="ph-price-num">${(p.price || 0).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`;
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : false;
+  const fallbackPrice = window.VariantsEngine
+    ? window.VariantsEngine.renderCardPriceHtml(p, { blockClass: 'ph-price-digital' })
+    : `<div class="ph-price-block ph-price-digital"><span class="ph-price-num">${(p.price || 0).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`;
   const priceHtml = offer && typeof ph_offerPriceHtml === 'function' ? ph_offerPriceHtml(offer, fallbackPrice) : fallbackPrice;
+  const varBadges = window.VariantsEngine ? window.VariantsEngine.renderCardBadgesHtml(p) : '';
   const badge = offer && typeof ph_offerBadgeHtml === 'function' ? ph_offerBadgeHtml(pct) : '';
-  const btnLabel = offer ? '🏷️ أضف بالسعر المخفض' : '🛒 إضافة للسلة';
+  const btnLabel = hasVars ? '🎛️ اختر الفئة' : (offer ? '🏷️ أضف بالسعر المخفض' : '🛒 إضافة للسلة');
   const border = offer ? 'rgba(239,68,68,0.3)' : 'var(--glass-border)';
   const waND = (AppData.platformSettings && (AppData.platformSettings.whatsappNumberDigital || AppData.platformSettings.whatsappNumber) ? (AppData.platformSettings.whatsappNumberDigital || AppData.platformSettings.whatsappNumber) : '').replace(/\D/g, '');
   const waLink = waND ? '<a class="btn-wa-inquiry" style="border-radius:12px; display:inline-flex; align-items:center; justify-content:center; padding:10px; margin:0;" href="https://wa.me/' + waND + '?text=' + encodeURIComponent('أهلاً، أريد الاستفسار عن: ' + p.name) + '" target="_blank" rel="noopener" title="استفسار عبر واتساب"><svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>' : '';
@@ -1230,16 +1242,17 @@ function _ph45_renderProductCard(p, storeId) {
       <strong>${ph45_formatBytes(p.fileSize)}</strong>
     </div>` : '';
 
-  return '<div style="background:var(--bg-card);border:1px solid ' + border + ';border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden">'
+  return '<div class="ds-prod-card" style="background:var(--bg-card);border:1px solid ' + border + ';border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden">'
     + badge
-    + '<div style="margin-bottom:16px">'
-    + '<div style="font-weight:800;font-size:16px;margin-bottom:8px">' + escHtml(p.name) + '</div>' 
-    + locHtml 
+    + '<div style="margin-bottom:10px">'
+    + '<div style="font-weight:800;font-size:14.5px;margin-bottom:6px;line-height:1.35">' + escHtml(p.name) + '</div>' 
+    + varBadges
+    + locHtml  
     + fileInfoHtml
     + priceHtml 
     + '</div>'
-    + '<div style="display:flex; gap:6px; margin-top:8px">'
-    + '<button class="btn btn-primary" style="flex:1;border-radius:12px;font-weight:700;margin:0" onclick="ph45_addToCart(\'' + p.id + '\', \'' + storeId + '\')">' + btnLabel + '</button>'
+    + '<div style="display:flex; gap:5px; margin-top:6px">'
+    + '<button class="btn btn-primary" style="flex:1;border-radius:10px;font-weight:700;margin:0" onclick="ph45_addToCart(\'' + p.id + '\', \'' + storeId + '\')">' + btnLabel + '</button>'
     + waLink
     + '</div>'
     + '</div>';
@@ -1269,48 +1282,91 @@ window.ph45_renderDigitalStore = function(storeId) {
       </div>
     </div>
     
-    <h3 style="font-size:18px;margin-bottom:16px">📦 المنتجات المتاحة</h3>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px">
+    <h3 style="font-size:17px;margin-bottom:12px">📦 المنتجات المتاحة</h3>
+    <div class="ds-prods-grid">
       ${prodsHtml}
     </div>
   `;
   return `
-    <div style="max-width:1200px;margin:0 auto;padding:24px 16px">
+    <div class="ds-store-page-wrap">
       ${content}
     </div>
   `;
 };
 
 // Using the same cart system as ph43, but adding a productType='digital' flag
-window.ph45_addToCart = function(productId, storeId) {
+window.ph45_addToCart = function(productId, storeId, selectedTier = null) {
   const u = State.currentUser;
   if (!u || u.role !== 'customer') { navigate('login'); return; }
   const store = (AppData.digitalStores||[]).find(s=>s.id===storeId);
   const product = (AppData.digitalProducts||[]).find(p=>p.id===productId);
   if (!product || !store) return;
 
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(product) : false;
+  if (hasVars && !selectedTier) {
+    ph45_openVariantPickerModal(productId, storeId);
+    return false;
+  }
+
+  const varKey = selectedTier ? (selectedTier.variantId || selectedTier.id || selectedTier.name) : '';
+  const cartItemKey = selectedTier ? `${productId}__${varKey}` : productId;
+  const varLabel = selectedTier ? (selectedTier.label || selectedTier.name) : null;
+  const finalPrice = selectedTier ? Number(selectedTier.price || 0) : product.price;
+  const displayName = varLabel ? `${product.name} (${varLabel})` : product.name;
+
   const cart = window.__ph43Cart || [];
-  const existing = cart.find(i => i.productId === productId && i.productType === 'digital');
+  const existing = cart.find(i => i.productId === cartItemKey && i.productType === 'digital');
   if (existing) {
     existing.qty += 1;
   } else {
     cart.push({
-      productId: productId,
+      productId: cartItemKey,
+      baseProductId: productId,
       productType: 'digital',
       storeId: storeId,
       storeName: store.name,
       storeIcon: store.icon || '⚡',
-      name: product.name,
-      price: product.price,
+      name: displayName,
+      baseName: product.name,
+      price: finalPrice,
       qty: 1,
-      image: store.icon || null,
+      image: selectedTier?.imageBase64 || store.icon || null,
+      tierName: varLabel,
+      variantId: selectedTier?.variantId || selectedTier?.id || null,
+      variantLabel: varLabel,
+      variantAttrs: selectedTier?.attrs || null,
       requireVendor: store.requireVendor, // Important flag to pass to checkout
       vendors: store.vendors || []        // Pulled from store level
     });
   }
-  window.__ph43Cart = cart;
-  if (typeof window.ph43_updateCartBadge === 'function') window.ph43_updateCartBadge();
-  toast(`✅ تمت إضافة "${product.name}" للسلة`, 'success');
+  if (typeof window.ph43_setCart === 'function') window.ph43_setCart(cart);
+  else {
+    window.__ph43Cart = cart;
+    if (typeof window.ph43_updateCartBadge === 'function') window.ph43_updateCartBadge();
+  }
+  toast(`✅ تمت إضافة "${displayName}" للسلة`, 'success');
+  return true;
+};
+
+window.ph45_openVariantPickerModal = function(productId, storeId) {
+  const store = (AppData.digitalStores||[]).find(s=>s.id===storeId);
+  const p = (AppData.digitalProducts||[]).find(x=>x.id===productId);
+  if (!p || !store || !window.VariantsEngine) return;
+  openModal(`
+    <div class="modal-header">
+      <h2 class="modal-title">⚡ اختر الفئة — ${escHtml(p.name)}</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    ${window.VariantsEngine.renderSelectorHTML('dig_' + p.id, p, { currency: 'ريال' })}
+    <button type="button" class="btn btn-primary btn-block btn-lg" onclick="
+      (function(){
+        const chk = VariantsEngine.validate('dig_${p.id}');
+        if (!chk.ok) return;
+        const pl = VariantsEngine.buildSelectionPayload(chk.variant, chk.resolvedImage);
+        if (ph45_addToCart('${p.id}', '${storeId}', pl) !== false) closeModal();
+      })();
+    ">🛒 أضف الاختيار للسلة</button>
+  `);
 };
 
 console.log('[Phase 45] Independent Digital Stores System loaded');

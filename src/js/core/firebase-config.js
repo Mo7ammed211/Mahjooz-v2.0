@@ -20,53 +20,56 @@ firebase.initializeApp(firebaseConfig);
 window.db   = firebase.firestore();
 window.auth = firebase.auth();
 
-// Firebase Cloud Messaging (FCM) - للإشعارات الفورية
+// Enable Firestore IndexedDB offline cache for instant repeat loads
+try {
+  window.db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+} catch (e) {}
+
+// Firebase Cloud Messaging (FCM) - deferred until firebase-messaging.js loads post-render
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(err => {
-    console.log('Service Worker registration failed:', err);
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(err => {
+      console.log('Service Worker registration failed:', err);
+    });
   });
 }
 
-// Initialize Messaging and handle background messages
-try {
-  const messaging = firebase.messaging();
-  
-  // طلب إذن المستخدم (سيظهر قبل أول إشعار)
-  messaging.requestPermission().then(() => {
-    console.log('✅ تم السماح بالإشعارات');
-    return messaging.getToken();
-  }).then(token => {
-    if (token) {
-      window.fcmToken = token;
-      console.log('FCM Token:', token);
-      // حفظ الـ Token في Firestore مع بيانات المستخدم
-      if (firebase.auth().currentUser) {
-        firebase.firestore().collection('users').doc(firebase.auth().currentUser.uid)
-          .update({ fcmToken: token })
-          .catch(err => console.log('Token update error:', err));
+window._initFirebaseMessaging = function() {
+  if (window._fcmInitialized) return;
+  if (typeof firebase === 'undefined' || typeof firebase.messaging !== 'function') return;
+  window._fcmInitialized = true;
+  try {
+    const messaging = firebase.messaging();
+    messaging.requestPermission().then(() => {
+      console.log('✅ تم السماح بالإشعارات');
+      return messaging.getToken();
+    }).then(token => {
+      if (token) {
+        window.fcmToken = token;
+        if (firebase.auth().currentUser) {
+          firebase.firestore().collection('users').doc(firebase.auth().currentUser.uid)
+            .update({ fcmToken: token })
+            .catch(err => console.log('Token update error:', err));
+        }
       }
-    }
-  }).catch(err => {
-    console.log('Notification permission denied or unavailable:', err);
-  });
-  
-  // معالجة الإشعارات في المقدمة (عندما يكون التطبيق مفتوحاً)
-  messaging.onMessage(payload => {
-    console.log('Foreground message received:', payload);
-    const notificationData = {
-      title: payload.notification?.title || 'إشعار جديد',
-      body: payload.notification?.body || '',
-      data: payload.data || {},
-    };
-    
-    // استدعاء notification handler من notifications.js
-    if (window.handleFCMMessage) {
-      window.handleFCMMessage(notificationData);
-    }
-  });
-} catch (e) {
-  console.log('Firebase Messaging not supported in this browser');
-}
+    }).catch(err => {
+      console.log('Notification permission denied or unavailable:', err);
+    });
+
+    messaging.onMessage(payload => {
+      const notificationData = {
+        title: payload.notification?.title || 'إشعار جديد',
+        body: payload.notification?.body || '',
+        data: payload.data || {},
+      };
+      if (window.handleFCMMessage) {
+        window.handleFCMMessage(notificationData);
+      }
+    });
+  } catch (e) {
+    console.log('Firebase Messaging not supported in this browser');
+  }
+};
 
 // Firestore FieldValue (used for serverTimestamp in app.js)
 window.firebase = firebase;

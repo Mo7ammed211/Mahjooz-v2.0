@@ -2,114 +2,419 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ── دالة مساعدة: التحقق من دور المدير ──
-    function isAdmin() {
-      return request.auth != null &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // ── دالة مساعدة: التحقق من المصادقة ──
+    // ── دوال مساعدة للأدوار والمصادقة ────────────────────
     function isAuth() {
       return request.auth != null;
     }
 
-    // ── دالة مساعدة: المستخدم نفسه ──
     function isSelf(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return isAuth() && request.auth.uid == userId;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function userDocExists() {
+      return isAuth() && exists(userDocPath());
+    }
+
+    function userRole() {
+      return userDocExists() ? get(userDocPath()).data.get('role', '') : '';
+    }
+
+    function isAdmin() {
+      return userRole() in ['admin', 'super_admin'];
+    }
+
+    function isStaff() {
+      return userRole() in ['staff', 'cs'];
+    }
+
+    function isAdminOrStaff() {
+      return isAdmin() || isStaff();
+    }
+
+    function hasStaffPerm(perm) {
+      return isAdmin() || (isStaff() && get(userDocPath()).data.get('permissions', {}).get(perm, false) == true);
+    }
+
+    function isVendorOrProvider() {
+      return userRole() in ['vendor', 'provider', 'tech'];
+    }
+
+    function isDriver() {
+      return userRole() == 'driver';
+    }
+
+    function isOrderCustomer(data) {
+      return isAuth() && (data.get('customerId', '') == request.auth.uid || data.get('userId', '') == request.auth.uid);
+    }
+
+    function isOrderVendor(data) {
+      return isAuth() && (
+        data.get('vendorId', '') == request.auth.uid ||
+        data.get('providerUid', '') == request.auth.uid ||
+        data.get('providerId', '') == request.auth.uid
+      );
+    }
+
+    function isOrderDriver(data) {
+      return isAuth() && (
+        data.get('driverId', '') == request.auth.uid ||
+        data.get('assignedDriverId', '') == request.auth.uid
+      );
+    }
+
+    function isOrderParticipant(data) {
+      return isOrderCustomer(data) || isOrderVendor(data) || isOrderDriver(data);
     }
 
     // ══════════════════════════════════════════════════════
-    //  📖 بيانات عامة للقراءة — الكتابة للمدير فقط
+    //  📖 بيانات الإعدادات والمناطق والتصنيفات العامة
     // ══════════════════════════════════════════════════════
-    match /regions/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /delivery_governorates/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /delivery_zones/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /delivery_subzones/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /categories/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
+    match /regions/{id}                 { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /cities/{id}                  { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /delivery_governorates/{id}   { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /delivery_zones/{id}          { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /delivery_subzones/{id}       { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /delivery_routes/{id}         { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /delivery_vehicle_types/{id}  { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /categories/{id}              { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /professions_categories/{id}  { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /service_sections/{id}        { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /catalog_cats/{id}            { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /product_catalog/{id}         { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /provider_groups/{id}         { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /pdb_cats/{id}                { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /pdb_subcats/{id}             { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /pdb_entries/{id}             { allow read: if isAdminOrStaff(); allow write: if isAdminOrStaff(); }
+    match /ddb_cats/{id}                { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /ddb_subcats/{id}             { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /ddb_entries/{id}             { allow read: if isAdminOrStaff(); allow write: if isAdminOrStaff(); }
+    match /ads/{id}                     { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /banners/{id}                 { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /offers/{id}                  { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /pages/{id}                   { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /signup_fields/{id}           { allow read: if true; allow write: if isAdmin(); }
+    match /payment_methods/{id}         { allow read: if true; allow write: if isAdmin(); }
+    match /bank_accounts/{id}           { allow read: if true; allow write: if isAdmin(); }
+    match /app_settings/{id}            { allow read: if true; allow write: if isAdmin(); }
+    match /platform_settings/{id}       { allow read: if true; allow write: if isAdmin(); }
+    match /settings/{id}                { allow read: if true; allow write: if isAdmin(); }
+
+    // ══════════════════════════════════════════════════════
+    //  🏪 الخدمات والمتاجر والتأجير والمتاجر الرقمية
+    // ══════════════════════════════════════════════════════
     match /services/{id} {
       allow read: if true;
-      allow write: if isAuth();
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() ||
+        (isVendorOrProvider() && (resource.data.get('vendorId', '') == request.auth.uid || resource.data.get('providerUid', '') == request.auth.uid));
     }
-
-    // ══════════════════════════════════════════════════════
-    //  🏪 نظام المتاجر — قراءة عامة، كتابة مقيدة
-    // ══════════════════════════════════════════════════════
     match /stores/{id} {
       allow read: if true;
-      allow write: if isAuth();
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() ||
+        (isVendorOrProvider() && resource.data.get('vendorId', '') == request.auth.uid);
     }
-    match /store_cats/{id} {
-      allow read: if true;
-      allow write: if isAuth();
+    match /store_cats/{id}              { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /store_products/{id}          { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /rentalStores/{id}            { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /rentalSubCats/{id}           { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /rentalProducts/{id}          { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /digital_stores/{id}          { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /digital_store_cats/{id}      { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /digital_products/{id}        { allow read: if true; allow write: if isAdminOrStaff(); }
+    match /digital_codes/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('customerId', '') == request.auth.uid);
+      allow create, delete: if isAdminOrStaff();
+      allow update: if isAdminOrStaff() || (isVendorOrProvider() && resource.data.get('status', '') == 'available');
     }
-    match /store_products/{id} {
-      allow read: if true;
-      allow write: if isAuth();
+
+    // ── الكوبونات ──
+    match /coupons/{id} {
+      allow read: if isAuth();
+      allow create, delete: if isAdminOrStaff();
+      allow update: if isAdminOrStaff() || (
+        isAuth() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy', 'updatedAt'])
+      );
     }
 
     // ══════════════════════════════════════════════════════
-    //  👤 المستخدمون — كل مستخدم يقرأ/يكتب بياناته فقط
-    //     المدير يقرأ/يكتب بيانات أي مستخدم
+    //  👤 المستخدمون — منع تصعيد الصلاحيات وحماية البيانات
     // ══════════════════════════════════════════════════════
     match /users/{userId} {
-      allow read:  if isSelf(userId) || isAdmin();
-      allow write: if isSelf(userId) || isAdmin();
+      allow read:   if isSelf(userId) || isAdminOrStaff();
+      allow create: if isAdmin() || (
+        isSelf(userId) &&
+        request.resource.data.role in ['customer', 'driver', 'vendor', 'provider'] &&
+        request.resource.data.get('isActive', false) == false &&
+        request.resource.data.get('isBanned', false) == false &&
+        !('permissions' in request.resource.data)
+      );
+      allow update: if isAdmin() || (
+        hasStaffPerm('create_users') &&
+        resource.data.role != 'admin' &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.get('permissions', resource.data.get('permissions', null)) == resource.data.get('permissions', null)
+      ) || (
+        isSelf(userId) &&
+        request.resource.data.get('role', resource.data.role) == resource.data.role &&
+        request.resource.data.get('permissions', resource.data.get('permissions', null)) == resource.data.get('permissions', null) &&
+        request.resource.data.get('isActive', resource.data.get('isActive', false)) == resource.data.get('isActive', false) &&
+        request.resource.data.get('isBanned', resource.data.get('isBanned', false)) == resource.data.get('isBanned', false) &&
+        request.resource.data.get('suspended', resource.data.get('suspended', false)) == resource.data.get('suspended', false)
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /user_addresses/{id} {
+      allow read, update, delete: if isAdminOrStaff() || (isAuth() && resource.data.get('uid', resource.data.get('userId', '')) == request.auth.uid);
+      allow create: if isAuth() && request.resource.data.get('uid', request.resource.data.get('userId', '')) == request.auth.uid;
     }
 
     // ══════════════════════════════════════════════════════
-    //  🔐 سجل تدقيق المحافظ — Append-Only (لا حذف ولا تعديل)
-    // ══════════════════════════════════════════════════════
-    match /wallet_audit_log/{logId} {
-      allow read:   if isAuth();
-      allow create: if isAuth();
-      allow update, delete: if false;
-    }
-
-    // ══════════════════════════════════════════════════════
-    //  💰 المحافظ — المستخدم يقرأ محفظته، المدير يكتب
+    //  💰 المحافظ وسجل المعاملات والتدقيق
     // ══════════════════════════════════════════════════════
     match /wallets/{uid} {
-      allow read:  if isSelf(uid) || isAdmin();
-      allow write: if isAdmin();
+      allow read:   if isSelf(uid) || hasStaffPerm('view_wallets');
+      allow create: if hasStaffPerm('adjust_wallets') || (
+        isSelf(uid) &&
+        request.resource.data.get('uid', uid) == uid &&
+        request.resource.data.get('balance', 0) == 0
+      );
+      allow update: if hasStaffPerm('adjust_wallets') || (
+        isSelf(uid) &&
+        request.resource.data.get('uid', uid) == uid &&
+        request.resource.data.balance is number &&
+        request.resource.data.balance >= 0 &&
+        request.resource.data.balance <= resource.data.get('balance', 0)
+      );
+      allow delete: if false;
+    }
+
+    match /wallet_audit_log/{logId} {
+      allow read:   if hasStaffPerm('view_wallets');
+      allow create: if hasStaffPerm('adjust_wallets') || isAdminOrStaff();
+      allow update, delete: if false;
+    }
+
+    match /transactions/{txId} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.uid == request.auth.uid);
+      allow create: if hasStaffPerm('adjust_wallets') || (
+        isAuth() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.type == 'debit' &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount > 0
+      );
+      allow update, delete: if false;
+    }
+
+    match /wallet_transactions/{txId} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.uid == request.auth.uid);
+      allow create: if hasStaffPerm('adjust_wallets');
+      allow update, delete: if false;
+    }
+
+    match /recharge_requests/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('userId', resource.data.get('uid', '')) == request.auth.uid);
+      allow create: if isAuth() && request.resource.data.get('userId', request.resource.data.get('uid', '')) == request.auth.uid;
+      allow update, delete: if isAdminOrStaff();
+    }
+
+    match /withdrawal_requests/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('userId', resource.data.get('uid', '')) == request.auth.uid);
+      allow create: if isAuth() && request.resource.data.get('userId', request.resource.data.get('uid', '')) == request.auth.uid;
+      allow update, delete: if isAdminOrStaff();
+    }
+
+    match /depositDocs/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('userId', '') == request.auth.uid);
+      allow create: if isAuth() && request.resource.data.get('userId', '') == request.auth.uid;
+      allow update: if isAdminOrStaff() || (
+        isAuth() &&
+        resource.data.get('userId', '') == request.auth.uid &&
+        resource.data.get('status', '') == 'rejected' &&
+        request.resource.data.get('status', '') == 'pending' &&
+        request.resource.data.get('amount', 0) == resource.data.get('amount', 0)
+      );
+      allow delete: if isAdminOrStaff();
+    }
+
+    match /bank_deposits/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('customerId', '') == request.auth.uid);
+      allow create: if isAuth() && request.resource.data.get('customerId', '') == request.auth.uid;
+      allow update: if isAdminOrStaff() || (
+        isAuth() &&
+        resource.data.get('customerId', '') == request.auth.uid &&
+        resource.data.get('status', '') == 'rejected' &&
+        request.resource.data.get('status', '') == 'pending' &&
+        request.resource.data.get('amount', 0) == resource.data.get('amount', 0)
+      );
+      allow delete: if isAdminOrStaff();
     }
 
     // ══════════════════════════════════════════════════════
-    //  📊 المعاملات — إنشاء فقط (لا حذف ولا تعديل)
+    //  📦 الطلبات والأرشيف والعدادات والتوجيه
     // ══════════════════════════════════════════════════════
-    match /transactions/{txId} {
+    match /orders/{orderId} {
+      allow read: if isAdminOrStaff()
+                  || isOrderParticipant(resource.data)
+                  || (isDriver() && resource.data.get('driverId', null) == null && resource.data.get('deliveryType', '') != 'pickup');
+      allow create: if isAdminOrStaff() || (
+        isAuth() &&
+        isOrderCustomer(request.resource.data) &&
+        request.resource.data.get('total', 0) >= 0 &&
+        request.resource.data.get('status', 'pending') in ['pending', 'pending_admin', 'pending_payment', 'pending_inspection', 'pending_agreement']
+      );
+      allow update: if isAdminOrStaff()
+        || (isOrderCustomer(resource.data) &&
+            request.resource.data.get('total', 0) == resource.data.get('total', 0) &&
+            request.resource.data.get('servicePrice', 0) == resource.data.get('servicePrice', 0) &&
+            request.resource.data.get('deliveryFee', 0) == resource.data.get('deliveryFee', 0))
+        || isOrderVendor(resource.data)
+        || (isDriver() && (
+            isOrderDriver(resource.data) ||
+            (resource.data.get('driverId', null) == null && request.resource.data.get('driverId', '') == request.auth.uid)
+           ) &&
+           request.resource.data.get('total', 0) == resource.data.get('total', 0));
+      allow delete: if isAdminOrStaff();
+    }
+
+    match /archivedOrders/{orderId} {
+      allow read:   if isAdminOrStaff() || isOrderParticipant(resource.data);
+      allow create, update: if isAdminOrStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /counters/{docId}               { allow read: if isAuth(); allow create, update: if isAuth() && docId == 'orders'; allow delete: if false; }
+    match /order_routing/{id}             { allow read, write: if isAdminOrStaff(); }
+    match /delivery_missing_routes/{id}   { allow read: if isAdminOrStaff(); allow create: if isAuth(); allow update, delete: if isAdminOrStaff(); }
+    match /platform_agreements/{id}       { allow read: if isAdminOrStaff() || (isAuth() && resource.data.get('uid', '') == request.auth.uid); allow create: if isAuth(); allow update, delete: if isAdmin(); }
+
+    // ══════════════════════════════════════════════════════
+    //  🔔 الإشعارات، المحادثات، التقييمات، وسجلات النظام
+    // ══════════════════════════════════════════════════════
+    match /notifications/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && (
+        resource.data.get('uid', '') == request.auth.uid ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('targetRole', '') == userRole()
+      ));
+      allow create: if isAuth();
+      allow update: if isAdminOrStaff() || (isAuth() && (
+        resource.data.get('uid', '') == request.auth.uid ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        resource.data.get('targetRole', '') == userRole()
+      ));
+      allow delete: if isAdmin();
+    }
+
+    match /broadcastNotifications/{id} {
       allow read:   if isAuth();
+      allow write:  if isAdminOrStaff();
+    }
+
+    match /user_notifications/{id} {
+      allow read, update: if isAdminOrStaff() || (isAuth() && (resource.data.get('uid', '') == request.auth.uid || resource.data.get('userId', '') == request.auth.uid));
+      allow create: if isAuth();
+      allow delete: if isAdmin();
+    }
+
+    match /support_tickets/{id} {
+      allow read, update: if isAdminOrStaff() || (isAuth() && (resource.data.get('userId', resource.data.get('uid', '')) == request.auth.uid));
+      allow create: if isAuth() && (request.resource.data.get('userId', request.resource.data.get('uid', '')) == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /chat_messages/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && (resource.data.get('senderId', '') == request.auth.uid || resource.data.get('customerId', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid));
+      allow create: if isAuth() && request.resource.data.get('senderId', request.resource.data.get('uid', '')) == request.auth.uid;
+      allow update: if isAdminOrStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /driver_messages/{id} {
+      allow read, create: if isAdminOrStaff() || isDriver();
+      allow update, delete: if isAdminOrStaff();
+    }
+
+    match /customer_feedback/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('userId', resource.data.get('uid', '')) == request.auth.uid);
+      allow create: if isAuth();
+      allow update, delete: if isAdminOrStaff();
+    }
+
+    match /ratings/{id} {
+      allow read:   if true;
+      allow create: if isAuth() && request.resource.data.get('customerId', request.resource.data.get('uid', '')) == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /support_ratings/{id} {
+      allow read:   if isAdminOrStaff();
+      allow create: if isAuth();
+      allow update, delete: if isAdmin();
+    }
+
+    match /loginAlerts/{id} {
+      allow read, update: if isAdmin() || (isAuth() && resource.data.get('uid', '') == request.auth.uid);
+      allow create: if isAuth() && request.resource.data.get('uid', '') == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    match /account_activity/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('uid', '') == request.auth.uid);
       allow create: if isAuth();
       allow update, delete: if false;
     }
 
-    // ══════════════════════════════════════════════════════
-    //  📦 الطلبات — المستخدمون المصادق عليهم فقط
-    // ══════════════════════════════════════════════════════
-    match /orders/{orderId} {
-      allow read, write: if isAuth();
+    match /loyalty_log/{id} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.get('uid', '') == request.auth.uid);
+      allow create: if isAuth() && request.resource.data.get('uid', '') == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /auditLogs/{id} {
+      allow read:   if isAdmin();
+      allow create: if isAdminOrStaff();
+      allow update, delete: if false;
+    }
+
+    match /receipt_hashes/{hashId} {
+      allow read, create: if isAuth();
+      allow update: if isAdminOrStaff() || (
+        isAuth() &&
+        resource.data.get('status', '') == 'rejected' &&
+        resource.data.get('flagged', false) == false &&
+        request.resource.data.get('flagged', false) == false
+      );
+      allow delete: if isAdminOrStaff();
+    }
+
+    match /ledger_entries/{entryId} {
+      allow read:   if isAdminOrStaff() || (isAuth() && (
+        resource.data.get('vendorId', '') == request.auth.uid ||
+        resource.data.get('driverId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      ));
+      allow create: if isAdminOrStaff() || isDriver() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff();
+    }
+
+    match /platform_expenses/{expId} {
+      allow read:   if isAdminOrStaff();
+      allow write:  if isAdminOrStaff();
     }
 
     // ══════════════════════════════════════════════════════
-    //  🗂️ باقي المجموعات — للمستخدمين المصادق عليهم فقط
+    //  🚫 رفض افتراضي لأي مجموعة غير مصرح بها
     // ══════════════════════════════════════════════════════
     match /{document=**} {
-      allow read, write: if isAuth();
+      allow read, write: if false;
     }
   }
 }
-

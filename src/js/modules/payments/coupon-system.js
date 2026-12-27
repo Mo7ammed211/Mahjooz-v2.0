@@ -18,7 +18,7 @@
   add('cupon_applied', 'تم تطبيق الكوبون بنجاح', 'Cupon Applied');
   add('cupon_invalid', 'كوبون غير صالح أو منتهي', 'Invalid Cupon');
   add('cupon_expired', 'كوبون منتهي الصلاحية', 'Cupon Expired');
-  add('cupon_limit_reached', 'تم reached الحد الأقصى للاستخدام', 'Usage Limit Reached');
+  add('cupon_limit_reached', 'تم الوصول للحد الأقصى للاستخدام', 'Usage Limit Reached');
   add('new_cupon', 'كوبون جديد', 'New Cupon');
   add('create_cupon', 'إنشاء كبون', 'Create Cupon');
   add('cupon_type', 'نوع الكوبون', 'Cupon Type');
@@ -40,20 +40,30 @@
 //Cupons Collection Helper
 // ============================================================
 
-if (typeof AppData !== 'undefined') AppData.cupons = AppData.cupons || [];
+if (typeof AppData !== 'undefined') {
+  AppData.coupons = AppData.coupons || window.__ph14_coupons || [];
+  AppData.cupons = AppData.coupons;
+}
+function _ph30_allCoupons() {
+  const arr = (typeof window.__ph14_coupons !== 'undefined' && window.__ph14_coupons.length)
+    ? window.__ph14_coupons
+    : (AppData?.coupons || AppData?.cupons || []);
+  return arr;
+}
 
 // ============================================================
 // Check and Apply Cupon
 // ============================================================
 
 window.ph30_validateCupon = function(code, orderValue = 0) {
-  const cupon = AppData.cupons.find(c => c.code && c.code.toUpperCase() === code.toUpperCase());
+  const list = _ph30_allCoupons();
+  const cupon = list.find(c => c.code && c.code.toUpperCase() === String(code || '').trim().toUpperCase());
   
-  if (!cupon) return { valid: false, message: I18N.ar.cupon_invalid };
+  if (!cupon || cupon.active === false) return { valid: false, message: I18N.ar.cupon_invalid };
   
   // Check expiry
   if (cupon.expiresAt) {
-    const expiry = new Date(cupon.expiresAt);
+    const expiry = cupon.expiresAt.toDate ? cupon.expiresAt.toDate() : new Date(cupon.expiresAt.seconds ? cupon.expiresAt.seconds * 1000 : cupon.expiresAt);
     if (expiry < new Date()) return { valid: false, message: I18N.ar.cupon_expired };
   }
   
@@ -63,16 +73,19 @@ window.ph30_validateCupon = function(code, orderValue = 0) {
   }
   
   // Check minimum order value
-  if (cupon.minOrderValue && orderValue < cupon.minOrderValue) {
-    return { valid: false, message: `الحد الأدنى للطلب ${cupon.minOrderValue} ريال` };
+  const minVal = Number(cupon.minOrderValue ?? cupon.minOrder ?? 0);
+  if (minVal && orderValue < minVal) {
+    return { valid: false, message: `الحد الأدنى للطلب ${minVal} ريال` };
   }
   
-  // Calculate discount
+  // Calculate discount (يدعم نوعي percent / percentage و fixed)
+  const kind = (cupon.kind === 'percent' || cupon.type === 'percentage' || cupon.type === 'percent') ? 'percentage' : 'fixed';
+  const rawVal = Number(cupon.value ?? cupon.discountValue ?? 0);
   let discount = 0;
-  if (cupon.type === 'percentage') {
-    discount = Math.round(orderValue * (cupon.discountValue / 100));
+  if (kind === 'percentage') {
+    discount = Math.round(orderValue * (rawVal / 100));
   } else {
-    discount = Math.min(cupon.discountValue, orderValue);
+    discount = Math.min(rawVal, orderValue);
   }
   
   return {
@@ -84,6 +97,9 @@ window.ph30_validateCupon = function(code, orderValue = 0) {
 };
 
 window.ph30_applyCupon = async function(code, orderValue = 0) {
+  if (!_ph30_allCoupons().length && typeof window.ph14_loadCoupons === 'function') {
+    await window.ph14_loadCoupons();
+  }
   const result = window.ph30_validateCupon(code, orderValue);
   
   if (!result.valid) {
@@ -91,8 +107,13 @@ window.ph30_applyCupon = async function(code, orderValue = 0) {
     return null;
   }
   
-  // Save to state
-  window.ph30_activeCupon = result.cupon;
+  // Save to state with computed discount
+  window.ph30_activeCupon = { ...result.cupon, _calculatedDiscount: result.discount };
+  window.__ph14_appliedCoupon = {
+    ...result.cupon,
+    kind: (result.cupon.kind === 'percent' || result.cupon.type === 'percentage' || result.cupon.type === 'percent') ? 'percent' : 'fixed',
+    value: Number(result.cupon.value ?? result.cupon.discountValue ?? 0)
+  };
   toast(I18N.ar.cupon_applied + ` (${result.discount} ريال)`, 'success');
   
   return result;
@@ -189,26 +210,34 @@ window.ph30_saveCupon = async function() {
   }
   
   // Check if code exists
-  if (AppData.cupons.find(c => c.code === code)) {
+  if (_ph30_allCoupons().find(c => (c.code || '').toUpperCase() === code)) {
     toast('هذا الكود مستخدم من قبل', 'error');
     return;
   }
   
   const cuponData = {
     code,
+    kind: type === 'percentage' ? 'percent' : 'fixed',
+    value: discountValue,
     type,
     discountValue,
     minOrderValue,
-    expiresAt: expiresAt || null,
+    minOrder: minOrderValue,
+    expiresAt: expiresAt ? firebase.firestore.Timestamp.fromDate(new Date(expiresAt)) : null,
     maxUses: maxUses || null,
     uses: 0,
+    active: true,
     description: desc,
     createdAt: new Date(),
     createdBy: State.currentUser?.uid
   };
   
-  await fsAdd('cupons', cuponData);
-  AppData.cupons.push(cuponData);
+  const newId = await fsAdd('coupons', cuponData);
+  cuponData.id = newId;
+  AppData.coupons = AppData.coupons || [];
+  AppData.coupons.push(cuponData);
+  AppData.cupons = AppData.coupons;
+  if (typeof window.__ph14_coupons !== 'undefined') window.__ph14_coupons.push(cuponData);
   
   closeModal();
   toast(I18N.ar.cupon_saved, 'success');
@@ -221,7 +250,7 @@ window.ph30_saveCupon = async function() {
 // ============================================================
 
 window.ph30_renderCuponsAdmin = function() {
-  const cupons = AppData.cupons || [];
+  const cupons = _ph30_allCoupons();
   
   if (cupons.length === 0) {
     return `
@@ -236,21 +265,24 @@ window.ph30_renderCuponsAdmin = function() {
   return `
     <div class="ph30-list">
       ${cupons.map(c => {
-        const isActive = !c.expiresAt || new Date(c.expiresAt) > new Date();
-        const usesLeft = c.maxUses ? (c.maxUses - (c.uses || 0)) : '∞';
+        const expMs = c.expiresAt ? (c.expiresAt.seconds ? c.expiresAt.seconds * 1000 : new Date(c.expiresAt).getTime()) : null;
+        const isActive = c.active !== false && (!expMs || expMs > Date.now());
+        const kindNorm = (c.kind === 'percent' || c.type === 'percentage' || c.type === 'percent') ? 'percentage' : 'fixed';
+        const valNorm = c.value != null ? c.value : c.discountValue;
+        const minNorm = c.minOrderValue ?? c.minOrder ?? 0;
         
         return `
           <div class="ph30-card ${isActive ? 'active' : 'expired'}">
             <div class="ph30-card-header">
-              <span class="ph30-code">${c.code}</span>
+              <span class="ph30-code">${escHtml(c.code)}</span>
               <span class="ph30-badge ${isActive ? 'active' : 'expired'}">${isActive ? '✅ نشط' : '❌ منتهي'}</span>
             </div>
             <div class="ph30-card-body">
-              <div class="ph30-discount">${c.type === 'percentage' ? c.discountValue + '%' : c.discountValue + 'ريال'}</div>
+              <div class="ph30-discount">${kindNorm === 'percentage' ? valNorm + '%' : valNorm + ' ريال'}</div>
               <div class="ph30-info">
-                ${c.minOrderValue ? `<div>الحد الأدنى: ${c.minOrderValue} ريال</div>` : ''}
+                ${minNorm ? `<div>الحد الأدنى: ${minNorm} ريال</div>` : ''}
                 <div>الاستخدام: ${c.uses || 0} ${c.maxUses ? '/ ' + c.maxUses : ''}</div>
-                ${c.expiresAt ? `<div>ينتهي: ${new Date(c.expiresAt).toLocaleDateString('ar-YE')}</div>` : ''}
+                ${expMs ? `<div>ينتهي: ${new Date(expMs).toLocaleDateString('ar-YE')}</div>` : ''}
               </div>
             </div>
             <div class="ph30-card-actions">
@@ -267,8 +299,12 @@ window.ph30_renderCuponsAdmin = function() {
 window.ph30_deleteCupon = async function(cuponId) {
   if (!confirm('هل أنت متأكد من حذف هذا الكوبون؟')) return;
   
-  await fsDelete('cupons', cuponId);
-  AppData.cupons = AppData.cupons.filter(c => c.id !== cuponId);
+  await fsDelete('coupons', cuponId);
+  AppData.coupons = (AppData.coupons || []).filter(c => c.id !== cuponId);
+  AppData.cupons = AppData.coupons;
+  if (typeof window.__ph14_coupons !== 'undefined') {
+    window.__ph14_coupons = window.__ph14_coupons.filter(c => c.id !== cuponId);
+  }
   toast(I18N.ar.cupon_deleted, 'success');
   if (typeof render === 'function') render();
 };

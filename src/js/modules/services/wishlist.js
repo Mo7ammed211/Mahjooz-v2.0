@@ -256,8 +256,9 @@
     if (section === 'stores') {
       items = []; // عند عرض المتاجر نعرض المنتجات فقط
     }
-    if (sortBy === 'price_asc')  items.sort((a,b) => (a.price||0) - (b.price||0));
-    if (sortBy === 'price_desc') items.sort((a,b) => (b.price||0) - (a.price||0));
+    const _effP = x => window.VariantsEngine ? window.VariantsEngine.resolveEffectivePrice(x) : (x.price || 0);
+    if (sortBy === 'price_asc')  items.sort((a,b) => _effP(a) - _effP(b));
+    if (sortBy === 'price_desc') items.sort((a,b) => _effP(b) - _effP(a));
     if (sortBy === 'name')       items.sort((a,b) => (a.name||'').localeCompare(b.name||'', 'ar'));
     return items;
   }
@@ -267,8 +268,9 @@
     let items = ids
       .map(id => (AppData.storeProducts || []).find(p => p.id === id))
       .filter(Boolean);
-    if (sortBy === 'price_asc')  items.sort((a,b) => (a.price||0) - (b.price||0));
-    if (sortBy === 'price_desc') items.sort((a,b) => (b.price||0) - (a.price||0));
+    const _effP = x => window.VariantsEngine ? window.VariantsEngine.resolveEffectivePrice(x) : (x.price || 0);
+    if (sortBy === 'price_asc')  items.sort((a,b) => _effP(a) - _effP(b));
+    if (sortBy === 'price_desc') items.sort((a,b) => _effP(b) - _effP(a));
     if (sortBy === 'name')       items.sort((a,b) => (a.name||'').localeCompare(b.name||'', 'ar'));
     return items;
   }

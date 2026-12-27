@@ -229,7 +229,12 @@ function ph46_renderMainPage() {
       <td>
         ${item.priceType === 'agreement' 
           ? `<span class="ph46-badge badge-blue">🤝 بعد الاتفاق</span>`
-          : `<strong>${item.price || 0} ريال</strong>`}
+          : (window.VariantsEngine && window.VariantsEngine.hasVariants(item))
+            ? (() => {
+                const s = window.VariantsEngine.getPriceSummary(item);
+                return `<span class="ph46-badge" style="background:rgba(139,92,246,0.14);color:#c4b5fd;border:1px solid rgba(139,92,246,0.3);font-size:11px;padding:3px 7px;border-radius:6px">🎛️ ${s.variantCount} تشكيلة</span><div style="font-size:11.5px;margin-top:3px;font-weight:700">${s.hasUniformPrice ? `${s.minPrice.toLocaleString('ar-YE')} ريال` : `يبدأ من ${s.minPrice.toLocaleString('ar-YE')} ريال`}</div>`;
+              })()
+            : `<strong>${item.price || 0} ريال</strong>`}
         ${(item.discountPct && item.discountPct > 0 && item.discountActive) ? `
         <div style="margin-top:4px;">
           <span class="ph46-badge" style="background:#dc262620;color:#dc2626;border:1px solid #dc262640;font-size:10.5px;padding:2px 6px;border-radius:5px;">🏷️ خصم ${item.discountPct}% · ${item.discountDays || 0} يوم</span>
@@ -256,6 +261,7 @@ function ph46_renderMainPage() {
             <button class="ph46-btn ph46-btn-xs ph46-btn-success" onclick="ph46_approveItem('${item.id}')">✅ قبول</button>
             <button class="ph46-btn ph46-btn-xs ph46-btn-danger" onclick="ph46_rejectItem('${item.id}')">❌ رفض</button>
           ` : ''}
+          <button class="ph46-icon-btn" onclick="window.VariantsEngine&&VariantsEngine.openBuilderModal('product_catalog','${item.id}')" title="إدارة الفئات والمقاسات والألوان">🏷️</button>
           <button class="ph46-icon-btn" onclick="ph46_showEditItemModal('${item.id}')" title="تعديل">✏️</button>
           <button class="ph46-icon-btn danger" onclick="ph46_deleteItem('${item.id}')" title="حذف">🗑️</button>
         </div>
@@ -1611,7 +1617,12 @@ function ph46_renderItemsList() {
       <td>
         ${item.priceType === 'agreement' 
           ? `<span class="ph46-badge badge-blue">🤝 بعد الاتفاق</span>`
-          : `<strong>${item.price || 0} ريال</strong>`}
+          : (window.VariantsEngine && window.VariantsEngine.hasVariants(item))
+            ? (() => {
+                const s = window.VariantsEngine.getPriceSummary(item);
+                return `<span class="ph46-badge" style="background:rgba(139,92,246,0.14);color:#c4b5fd;border:1px solid rgba(139,92,246,0.3);font-size:11px;padding:3px 7px;border-radius:6px">🎛️ ${s.variantCount} تشكيلة</span><div style="font-size:11.5px;margin-top:3px;font-weight:700">${s.hasUniformPrice ? `${s.minPrice.toLocaleString('ar-YE')} ريال` : `يبدأ من ${s.minPrice.toLocaleString('ar-YE')} ريال`}</div>`;
+              })()
+            : `<strong>${item.price || 0} ريال</strong>`}
       </td>
       <td>
         <span class="commission-text" style="font-weight:700">${item.commission || 0}%</span>
@@ -1634,6 +1645,7 @@ function ph46_renderItemsList() {
             <button class="ph46-btn ph46-btn-xs ph46-btn-success" onclick="ph46_approveItem('${item.id}')">✅ قبول</button>
             <button class="ph46-btn ph46-btn-xs ph46-btn-danger" onclick="ph46_rejectItem('${item.id}')">❌ رفض</button>
           ` : ''}
+          <button class="ph46-icon-btn" onclick="window.VariantsEngine&&VariantsEngine.openBuilderModal('product_catalog','${item.id}')" title="إدارة الفئات والمقاسات والألوان">🏷️</button>
           <button class="ph46-icon-btn" onclick="ph46_showEditItemModal('${item.id}')" title="تعديل">✏️</button>
           <button class="ph46-icon-btn danger" onclick="ph46_deleteItem('${item.id}')" title="حذف">🗑️</button>
         </div>
@@ -2210,11 +2222,14 @@ window.ph46_saveItem = async function(sectionId) {
   const commission = parseFloat(document.getElementById('ph46-item-commission')?.value) || 0;
   const tax = parseFloat(document.getElementById('ph46-item-tax')?.value) || 0;
   const deposit = parseFloat(document.getElementById('ph46-item-deposit')?.value) || 0;
-  const govId = document.getElementById('ph46-item-gov')?.value || null;
-  const regionId = document.getElementById('ph46-item-region')?.value || null;
-  const address = document.getElementById('ph46-item-address')?.value.trim();
-  const lat = parseFloat(document.getElementById('ph46-item-lat')?.value) || null;
-  const lng = parseFloat(document.getElementById('ph46-item-lng')?.value) || null;
+  const _selCatId = document.getElementById('ph46-item-cat')?.value || '';
+  const _selCatObj = (AppData.catalogCats || []).find(c => c.id === _selCatId);
+  const _isVendorLocControlled = (sectionId === 'stores') || (sectionId === 'bookings' && _selCatObj?.catType === 'rental');
+  const govId = _isVendorLocControlled ? null : (document.getElementById('ph46-item-gov')?.value || null);
+  const regionId = _isVendorLocControlled ? null : (document.getElementById('ph46-item-region')?.value || null);
+  const address = _isVendorLocControlled ? '' : (document.getElementById('ph46-item-address')?.value.trim() || '');
+  const lat = _isVendorLocControlled ? null : (parseFloat(document.getElementById('ph46-item-lat')?.value) || null);
+  const lng = _isVendorLocControlled ? null : (parseFloat(document.getElementById('ph46-item-lng')?.value) || null);
   // الخصومات
   const discountActive = document.getElementById('ph46-discount-toggle')?.checked || false;
   const discountPct = parseFloat(document.getElementById('ph46-discount-pct')?.value) || 0;
@@ -2242,7 +2257,21 @@ window.ph46_saveItem = async function(sectionId) {
     return;
   }
   if (!name) { toast('يرجى كتابة اسم المنتج أو الخدمة', 'error'); return; }
-  if (priceType === 'fixed' && isNaN(price)) { toast('يرجى كتابة السعر الأساسي', 'error'); return; }
+
+  const editId = window.__ph46_editId;
+  const vEditorKey = 'catalog_' + (editId || 'new');
+  let vPayload = null;
+  if (window.VariantsEngine) {
+    const vCheck = window.VariantsEngine.validateAdminPayload(vEditorKey);
+    if (!vCheck.ok) { toast(vCheck.message, 'warning'); return; }
+    vPayload = window.VariantsEngine.collectAdminPayload(vEditorKey, { keepDisabledEmpty: true });
+  }
+  const hasPayloadVars = Boolean(vPayload && Array.isArray(vPayload.variants) && vPayload.variants.length > 0);
+  const resolvedPrice = !isNaN(price)
+    ? price
+    : (hasPayloadVars ? Math.min(...vPayload.variants.map(v => Number(v.price || 0))) : NaN);
+
+  if (priceType === 'fixed' && isNaN(resolvedPrice)) { toast('يرجى كتابة السعر الأساسي أو إضافة فئات بأسعارها', 'error'); return; }
 
   // تحقق من صحة أسعار الفترات إذا تم تفعيلها
   if (isShiftBooking && isNaN(priceMorning) && isNaN(priceEvening) && isNaN(priceFullDay)) {
@@ -2252,7 +2281,6 @@ window.ph46_saveItem = async function(sectionId) {
 
   // التحقق من الاسم المكرر
   const allItems = AppData.catalogItems || [];
-  const editId = window.__ph46_editId;
   const isDuplicate = allItems.some(i => i.id !== editId && i.catId === catId && i.name.toLowerCase().trim() === name.toLowerCase().trim());
   if (isDuplicate) {
     if (!confirm('⚠️ تحذير: هذا الاسم مكرر في نفس الفئة! هل ترغب في الاستمرار وحفظه على أي حال؟')) return;
@@ -2268,8 +2296,9 @@ window.ph46_saveItem = async function(sectionId) {
       desc: desc || '',
       commonProblems: isProfession ? (problems || '') : null,
       priceType,
-      price: priceType === 'fixed' ? price : null,
+      price: priceType === 'fixed' ? resolvedPrice : null,
       commission,
+      ...(vPayload || {}),
       tax,
       deposit,
       govId,
@@ -2475,17 +2504,17 @@ window.ph46_onModalCatChange = function(selectEl, sectionId, isEdit = false) {
   const isRentalCat = cat?.catType === 'rental';
   const isBookingSection = (sectionId === 'bookings');
 
+  const geoCard = document.getElementById('ph46-geo-card');
+  const geoMovedNote = document.getElementById('ph46-geo-moved-note');
+  if (geoCard) geoCard.style.display = (isBookingSection && isRentalCat) ? 'none' : 'block';
+  if (geoMovedNote) geoMovedNote.style.display = (isBookingSection && isRentalCat) ? 'block' : 'none';
+
   // Address warning:
-  // - rental store: address is SECRET (driver only, hidden from customer)
+  // - rental store: handled per vendor inside rental store product modal
   // - regular booking (hotel, resort...): address IS shown to customer
   const addressWarning = document.getElementById('ph46-item-address-warning');
   if (addressWarning) {
-    if (isBookingSection && isRentalCat) {
-      // Rental: address is internal, NOT visible to customer
-      addressWarning.style.display = 'block';
-      addressWarning.style.color = '#f87171';
-      addressWarning.innerHTML = '🔒 سري: هذا العنوان <strong>لن يظهر للعميل</strong>. يستخدمه مندوب التوصيل فقط للانتقال إلى المتجر واستلام المنتج المؤجَّر وتوصيله. لا تكشف هذا العنوان للعميل مباشرة.';
-    } else if (isBookingSection && !isRentalCat && catId) {
+    if (isBookingSection && !isRentalCat && catId) {
       // Regular booking (hotel, resort...): address IS visible to customer
       addressWarning.style.display = 'block';
       addressWarning.style.color = '#f59e0b';
@@ -2498,15 +2527,10 @@ window.ph46_onModalCatChange = function(selectEl, sectionId, isEdit = false) {
   // Coordinates warning (always internal, never shown to customer)
   const coordsWarning = document.getElementById('ph46-item-coords-warning');
   if (coordsWarning) {
-    if (isBookingSection && catId) {
+    if (isBookingSection && !isRentalCat && catId) {
       coordsWarning.style.display = 'block';
-      if (isRentalCat) {
-        coordsWarning.style.color = '#a78bfa';
-        coordsWarning.innerHTML = '🗺️ داخلي: الإحداثيات <strong>لن تظهر للعميل</strong>. تُستخدم داخلياً لتحديد موقع متجر التأجير وتمكين مندوب التوصيل من التنقل إليه وحساب رسوم التوصيل.';
-      } else {
-        coordsWarning.style.color = '#a78bfa';
-        coordsWarning.innerHTML = '🗺️ داخلي: الإحداثيات <strong>لن تظهر للعميل</strong> بشكل نصي. تُستخدم داخلياً لعرض الخدمة على الخريطة وحساب مسافات التوصيل.';
-      }
+      coordsWarning.style.color = '#a78bfa';
+      coordsWarning.innerHTML = '🗺️ داخلي: الإحداثيات <strong>لن تظهر للعميل</strong> بشكل نصي. تُستخدم داخلياً لعرض الخدمة على الخريطة وحساب مسافات التوصيل.';
     } else {
       coordsWarning.style.display = 'none';
     }
@@ -2591,6 +2615,8 @@ window.ph46_showAddItemModalDirect = function(sectionId, catId = null) {
             <input class="form-control" type="number" id="ph46-item-price" placeholder="0">
           </div>
 
+          ${window.VariantsEngine ? window.VariantsEngine.renderInlineSection('catalog_new', {}, { section: sectionId, basePrice: 0 }) : ''}
+
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:12px;">
             <div class="form-group">
               <label class="form-label">عمولة المنصة (%)</label>
@@ -2669,8 +2695,11 @@ window.ph46_showAddItemModalDirect = function(sectionId, catId = null) {
         </div>
 
         <!-- القسم الثالث: خيارات الجغرافيا والمواقع -->
-        ${(isBooking || isStore || isProfession) ? `
-        <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 12px; padding: 16px;">
+        ${(isBooking || isProfession) ? `
+        <div id="ph46-geo-moved-note" style="display:none; background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.28); border-radius:12px; padding:14px; font-size:12px; color:#c4b5fd; line-height:1.6;">
+          📍 <strong>مواقع منتجات متاجر التأجير حسب المزود:</strong> تم نقل تحديد الموقع كتابياً والخريطة وصور المتجر إلى صفحة إضافة/تعديل المنتج داخل قسم <strong>متاجر التأجير</strong>، لإدخال موقع خاص لكل مزود مختار (يظهر للمندوب والإدارة فقط).
+        </div>
+        <div id="ph46-geo-card" style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 12px; padding: 16px;">
           <h4 style="margin-top:0; margin-bottom:12px; color:var(--primary); font-size:15px; border-bottom:1px solid var(--glass-border); padding-bottom:6px;">📍 التغطية الجغرافية والعنوان</h4>
           <div class="form-group">
             <label class="form-label">المحافظة التابعة</label>
@@ -2708,7 +2737,11 @@ window.ph46_showAddItemModalDirect = function(sectionId, catId = null) {
           </div>
           <div id="ph46-item-coords-warning" style="display:none; font-size:11px; color:#a78bfa; margin-top:6px; font-weight:600; line-height:1.4; padding:6px 10px; border-radius:6px; background:rgba(167,139,250,0.08); border:1px solid rgba(167,139,250,0.2);"></div>
         </div>
-        ` : ''}
+        ` : (isStore ? `
+        <div style="background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.28); border-radius:12px; padding:14px; font-size:12px; color:#c4b5fd; line-height:1.6;">
+          📍 <strong>مواقع منتجات المتاجر حسب المزود:</strong> تم نقل تحديد الموقع كتابياً والخريطة وصور المتجر إلى صفحة إضافة/تعديل المنتج داخل قسم <strong>إدارة المتاجر</strong>، لإدخال موقع وخريطة وصور مستقلة لكل مزود مختار (تظهر للمندوب والإدارة فقط).
+        </div>
+        ` : '')}
 
         <!-- القسم الرابع: خيارات إضافية ووصف -->
         <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 12px; padding: 16px;">
@@ -2892,6 +2925,8 @@ window.ph46_showEditItemModal = function(itemId) {
             <input class="form-control" type="number" id="ph46-item-price" placeholder="0" value="${item.price !== null ? item.price : ''}">
           </div>
 
+          ${window.VariantsEngine ? window.VariantsEngine.renderInlineSection('catalog_' + itemId, item, { section: sectionId, basePrice: item.price || 0 }) : ''}
+
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:12px;">
             <div class="form-group">
               <label class="form-label">عمولة المنصة (%)</label>
@@ -2975,8 +3010,11 @@ window.ph46_showEditItemModal = function(itemId) {
         </div>
 
         <!-- القسم الثالث: خيارات الجغرافيا والمواقع -->
-        ${(isBooking || isStore || isProfession) ? `
-        <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 12px; padding: 16px;">
+        ${(isBooking || isProfession) ? `
+        <div id="ph46-geo-moved-note" style="display:none; background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.28); border-radius:12px; padding:14px; font-size:12px; color:#c4b5fd; line-height:1.6;">
+          📍 <strong>مواقع منتجات متاجر التأجير حسب المزود:</strong> تم نقل تحديد الموقع كتابياً والخريطة وصور المتجر إلى صفحة إضافة/تعديل المنتج داخل قسم <strong>متاجر التأجير</strong>، لإدخال موقع خاص لكل مزود مختار (يظهر للمندوب والإدارة فقط).
+        </div>
+        <div id="ph46-geo-card" style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 12px; padding: 16px;">
           <h4 style="margin-top:0; margin-bottom:12px; color:var(--primary); font-size:15px; border-bottom:1px solid var(--glass-border); padding-bottom:6px;">📍 التغطية الجغرافية والعنوان</h4>
           <div class="form-group">
             <label class="form-label">المحافظة التابعة</label>
@@ -3015,7 +3053,11 @@ window.ph46_showEditItemModal = function(itemId) {
           </div>
           <div id="ph46-item-coords-warning" style="display:none; font-size:11px; color:#a78bfa; margin-top:6px; font-weight:600; line-height:1.4; padding:6px 10px; border-radius:6px; background:rgba(167,139,250,0.08); border:1px solid rgba(167,139,250,0.2);"></div>
         </div>
-        ` : ''}
+        ` : (isStore ? `
+        <div style="background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.28); border-radius:12px; padding:14px; font-size:12px; color:#c4b5fd; line-height:1.6;">
+          📍 <strong>مواقع منتجات المتاجر حسب المزود:</strong> تم نقل تحديد الموقع كتابياً والخريطة وصور المتجر إلى صفحة إضافة/تعديل المنتج داخل قسم <strong>إدارة المتاجر</strong>، لإدخال موقع وخريطة وصور مستقلة لكل مزود مختار (تظهر للمندوب والإدارة فقط).
+        </div>
+        ` : '')}
 
         <!-- القسم الرابع: خيارات إضافية ووصف -->
         <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 12px; padding: 16px;">

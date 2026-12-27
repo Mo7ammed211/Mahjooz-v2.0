@@ -1,0 +1,477 @@
+/* ═══════════════════════════════════════════════════════════════
+   COMPACT MOBILE CARDS & VISUAL POLISH
+   Cleaner, sharper, smaller-footprint cards across all sections
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Fix Search Input + Icon Alignment Globally ── */
+.search-box {
+  position: relative;
+}
+.search-box .search-input {
+  padding-inline-start: 42px !important;
+  padding-inline-end: 14px !important;
+}
+.search-box .search-icon {
+  position: absolute !important;
+  inset-inline-start: 14px !important;
+  inset-inline-end: auto !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  pointer-events: none;
+  font-size: 16px !important;
+  opacity: 0.72;
+}
+
+/* ── Digital Store Grids (responsive across desktop & mobile) ── */
+.ds-store-page-wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 16px;
+}
+.ds-cats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 12px;
+}
+.ds-stores-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+.ds-prods-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 14px;
+}
+
+/* ── Compact Desktop Refinements ── */
+.hub-grid,
+.cat-grid {
+  gap: 18px;
+}
+.service-grid {
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 18px;
+}
+.ph43-product-card .insp-btn-card {
+  flex: 0 0 auto;
+  background: rgba(139, 92, 246, 0.14);
+  color: var(--primary);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+}
+body.light-theme .ph43-product-card .insp-btn-card {
+  background: #f3effc;
+  color: #6d28d9;
+  border-color: #ddd6f0;
+}
+
+/* ══ Mobile Compact Presentation (<= 640px) ══ */
+@media (max-width: 640px) {
+  #app-content {
+    padding: 12px 10px 88px !important;
+  }
+
+  /* Slim Navbar on phone so sticky category bar aligns crisply */
+  #navbar.navbar-modern {
+    padding: 8px 12px !important;
+    min-height: 54px;
+  }
+  .ph43-cat-tabs-bar {
+    top: 65px !important;
+    padding: 0 10px !important;
+  }
+  .ph43-cat-tabs-scroll {
+    padding: 8px 0 !important;
+    gap: 6px !important;
+  }
+  .ph43-cat-tab {
+    padding: 5px 11px !important;
+    font-size: 12px !important;
+  }
+
+  /* Compact Hero & Search on Home */
+  .hero-banner {
+    padding: 20px 14px !important;
+    margin-bottom: 16px !important;
+    margin-top: -12px !important;
+    border-radius: 0 0 22px 22px !important;
+  }
+  .hero-banner h1 {
+    font-size: 22px !important;
+    margin-bottom: 6px !important;
+  }
+  .hero-banner p {
+    font-size: 12.5px !important;
+    margin-bottom: 14px !important;
+  }
+  .search-hero {
+    padding: 6px 0 4px !important;
+  }
+  .search-input-big {
+    padding: 9px 13px !important;
+    font-size: 13.5px !important;
+    border-radius: 12px !important;
+    min-height: 40px !important;
+  }
+  .search-wrap {
+    margin: 0 0 12px !important;
+  }
+
+  /* Compact Page Header (no full-width bloated back button) */
+  .page-header {
+    padding: 11px 13px !important;
+    margin-bottom: 12px !important;
+    border-radius: 14px !important;
+    gap: 6px 10px !important;
+    align-items: center !important;
+  }
+  .page-header h1 {
+    font-size: 1rem !important;
+    width: auto !important;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .page-header p {
+    font-size: 11.5px !important;
+    line-height: 1.4 !important;
+    order: 3;
+    width: 100%;
+  }
+  .page-header .back-btn {
+    width: auto !important;
+    min-height: 30px !important;
+    padding: 4px 10px !important;
+    font-size: 11.5px !important;
+    margin-top: 0 !important;
+    order: 2;
+  }
+  .page-header .btn {
+    width: auto !important;
+    min-height: 30px !important;
+    padding: 4px 10px !important;
+    font-size: 11.5px !important;
+  }
+  .page-header .btn-share {
+    position: static !important;
+    min-height: 30px !important;
+    padding: 4px 9px !important;
+    font-size: 11px !important;
+    order: 2;
+  }
+
+  /* Section Titles */
+  .section-hub {
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-size: 15px !important;
+    padding-bottom: 6px !important;
+    margin-bottom: 10px !important;
+  }
+
+  /* Home Hub Cards & Category Cards — Always 2 Clean Columns */
+  .hub-grid,
+  .cat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+    margin-bottom: 18px !important;
+  }
+  .hub-card,
+  .cat-card {
+    padding: 12px 9px !important;
+    border-radius: 14px !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hub-icon,
+  .cat-icon {
+    font-size: 27px !important;
+    margin-bottom: 5px !important;
+    line-height: 1.1;
+  }
+  .hub-title,
+  .cat-name {
+    font-size: 13px !important;
+    font-weight: 800;
+    margin-bottom: 3px !important;
+    line-height: 1.3;
+  }
+  .hub-desc,
+  .cat-desc {
+    font-size: 10.5px !important;
+    line-height: 1.35 !important;
+    margin-bottom: 7px !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hub-card .badge,
+  .cat-count {
+    font-size: 10.5px !important;
+    padding: 2px 8px !important;
+  }
+
+  /* Sidebar filter pills + Toolbar */
+  .sec-layout {
+    gap: 10px !important;
+    margin-top: 6px !important;
+  }
+  .sec-sidebar {
+    gap: 7px !important;
+    padding-bottom: 4px !important;
+  }
+  .sec-sidebar-btn {
+    padding: 5px 13px !important;
+    font-size: 12px !important;
+    min-height: 30px !important;
+  }
+  .day-chip {
+    padding: 4px 10px !important;
+    font-size: 11.5px !important;
+  }
+  .view-toggle-btn {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 14px !important;
+  }
+
+  /* ── Service & Booking Cards: Sleek Compact 2-Column Grid ── */
+  .service-grid:not(.list-view) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .service-grid:not(.list-view) .service-card {
+    border-radius: 14px !important;
+    padding: 0 !important;
+  }
+  .service-grid:not(.list-view) .service-card:not(:has(.service-cover)) {
+    padding: 11px 10px !important;
+    gap: 6px;
+  }
+  .service-grid:not(.list-view) .service-header {
+    gap: 8px !important;
+    margin-bottom: 4px !important;
+  }
+  .service-grid:not(.list-view) .service-avatar {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 18px !important;
+    border-radius: 10px !important;
+  }
+  .service-grid:not(.list-view) .service-card > p {
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    margin: 0 0 6px !important;
+  }
+  .service-grid:not(.list-view) .service-cover {
+    height: 92px !important;
+    aspect-ratio: auto !important;
+  }
+  .service-grid:not(.list-view) .service-cover-fallback {
+    font-size: 36px !important;
+  }
+  .service-grid:not(.list-view) .service-body {
+    padding: 8px 9px 9px !important;
+    gap: 4px !important;
+  }
+  .service-grid:not(.list-view) .service-name {
+    font-size: 12.5px !important;
+    line-height: 1.32 !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .service-grid:not(.list-view) .service-provider {
+    font-size: 10.5px !important;
+  }
+  .service-grid:not(.list-view) .service-desc {
+    font-size: 10.5px !important;
+    line-height: 1.35 !important;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    margin: 0 !important;
+  }
+  .service-grid:not(.list-view) .service-footer {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding-top: 6px !important;
+    gap: 6px !important;
+  }
+  .service-grid:not(.list-view) .svc-card-actions {
+    width: 100%;
+    gap: 4px !important;
+    justify-content: flex-start !important;
+  }
+  .service-grid:not(.list-view) .svc-card-actions .btn,
+  .service-grid:not(.list-view) .svc-card-actions .btn-sm {
+    min-height: 30px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    border-radius: 8px !important;
+    flex: 1 1 auto;
+  }
+  .service-grid:not(.list-view) .svc-card-actions .btn-wa-inquiry {
+    min-height: 30px !important;
+    padding: 5px 8px !important;
+    border-radius: 8px !important;
+  }
+  .svc-badge {
+    top: 6px !important;
+    font-size: 9.5px !important;
+    padding: 2px 7px !important;
+  }
+
+  /* Service List View on Mobile */
+  .service-grid.list-view .service-card {
+    padding: 10px !important;
+    gap: 10px !important;
+    border-radius: 13px !important;
+  }
+  .service-grid.list-view .service-cover,
+  .service-grid.list-view .service-cover-fallback {
+    width: 64px !important;
+    height: 64px !important;
+    font-size: 26px !important;
+  }
+
+  /* ── Store & Service Card Floating Action Circles (Compact 28px) ── */
+  .ph43-product-card .fav-heart-btn,
+  .service-card .fav-heart-btn,
+  .ph43-product-card .ph43-card-share-btn,
+  .service-card .card-share-btn {
+    width: 28px !important;
+    height: 28px !important;
+    top: 6px !important;
+  }
+  .ph43-product-card .fav-heart-btn,
+  .service-card .fav-heart-btn {
+    inset-inline-end: 6px !important;
+  }
+  .ph43-product-card .ph43-card-share-btn,
+  .service-card .card-share-btn {
+    inset-inline-end: 38px !important;
+  }
+  .ph43-product-card .fav-heart-btn svg,
+  .ph43-product-card .ph43-card-share-btn svg,
+  .service-card .fav-heart-btn svg,
+  .service-card .card-share-btn svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  /* ── Compact Variants Badges & Prices inside All Cards ── */
+  .ve-card-badges {
+    gap: 3px !important;
+    margin-top: 4px !important;
+  }
+  .ve-card-pill {
+    font-size: 9.5px !important;
+    padding: 1px 7px !important;
+  }
+  .ve-card-swatch-group {
+    padding: 2px 6px !important;
+    gap: 3px !important;
+  }
+  .ve-card-swatch-dot {
+    width: 9px !important;
+    height: 9px !important;
+  }
+  .ph43-product-price-block .ph-price-num,
+  .ph43-product-price-block .ph-price-discounted,
+  .ph43-product-price .ph-price-num,
+  .ph43-product-price .ph-price-discounted,
+  .service-footer .ph-price-num,
+  .service-footer .ph-price-discounted,
+  .ph-price-digital .ph-price-num,
+  .ph-price-digital .ph-price-discounted {
+    font-size: 14.5px !important;
+  }
+  .ph43-product-price-block .ph-price-label,
+  .ph43-product-price .ph-price-label,
+  .service-footer .ph-price-label,
+  .ph-price-digital .ph-price-label,
+  .ph43-product-price-block .ph-price-cur,
+  .ph43-product-price .ph-price-cur,
+  .service-footer .ph-price-cur,
+  .ph-price-digital .ph-price-cur {
+    font-size: 9.5px !important;
+  }
+
+  /* ── Digital Stores & Products: Compact 2-Column Mobile Grids ── */
+  .ds-store-page-wrap {
+    padding: 12px 10px 88px !important;
+  }
+  .ds-cats-grid,
+  .ds-stores-grid,
+  .ds-prods-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .ds-store-card {
+    padding: 11px 10px !important;
+    border-radius: 14px !important;
+    flex-direction: column !important;
+    text-align: center !important;
+    gap: 8px !important;
+  }
+  .ds-prod-card {
+    padding: 10px !important;
+    border-radius: 14px !important;
+  }
+  .ds-prod-card .btn {
+    min-height: 30px !important;
+    padding: 5px 8px !important;
+    font-size: 11px !important;
+    border-radius: 9px !important;
+  }
+  .ds-prod-card .btn-wa-inquiry {
+    min-height: 30px !important;
+    padding: 5px 8px !important;
+    border-radius: 9px !important;
+  }
+
+  /* ── Product Details Modal Compact Hero on Mobile ── */
+  .ph43-detail-hero-img {
+    max-height: 155px !important;
+  }
+  .ve-selector-wrap {
+    padding: 9px !important;
+    gap: 7px !important;
+    border-radius: 13px !important;
+  }
+  .ve-group {
+    padding: 9px !important;
+    border-radius: 11px !important;
+  }
+  .ve-chip {
+    min-width: 52px !important;
+    min-height: 38px !important;
+    padding: 4px 10px !important;
+    font-size: 12px !important;
+    border-radius: 10px !important;
+  }
+  .ve-swatch-btn {
+    padding: 4px 9px 4px 7px !important;
+    font-size: 11.5px !important;
+  }
+  .ve-pkg-card {
+    padding: 9px 6px !important;
+    border-radius: 11px !important;
+    gap: 2px !important;
+  }
+  .ve-pkg-icon {
+    font-size: 20px !important;
+  }
+  .ve-pkg-name {
+    font-size: 12px !important;
+  }
+  .ve-pkg-price {
+    font-size: 13.5px !important;
+  }
+}

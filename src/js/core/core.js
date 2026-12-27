@@ -11,6 +11,14 @@ window.onerror = function(message, source, lineno, colno, error) {
   return true; 
 };
 window.t = window.t || ((k) => k);
+window.MAHJOOZ_ICON_URL = '/icons/icon-192.svg';
+window.MAHJOOZ_ICON_LG_URL = '/icons/icon-512.svg';
+window.mahjoozBrandIcon = function(size = 36, radius = 10, cls = '', alt = 'محجوز') {
+  const s = Math.max(12, Number(size) || 36);
+  const r = Math.max(0, Number(radius) || 0);
+  const clsAttr = cls ? ` class="${cls}"` : '';
+  return `<img src="${window.MAHJOOZ_ICON_URL}" alt="${alt}"${clsAttr} style="width:${s}px;height:${s}px;border-radius:${r}px;object-fit:contain;display:inline-block;vertical-align:middle;flex-shrink:0">`;
+};
 
 let _secondaryAuth = null;
 function getSecondaryAuth() {
@@ -25,7 +33,7 @@ function getSecondaryAuth() {
 }
 
 // ─── State ────────────────────────────────────────
-const State = {
+window.State = {
   currentUser: null,
   currentPage: 'loading',
   params: {},
@@ -37,9 +45,10 @@ const State = {
   awaitingOTP: false,
   adminSearch: '',
 };
+const State = window.State;
 
 window.AppData = {
-  cats:[], cities:[], services:[], orders:[],
+  cats:[], cities:[], services:[], orders:[], archivedOrders:[],
   users:[], ads:[], ratings:[],
   rechargeReqs:[], withdrawReqs:[], transactions:[],
   stores:[], storeCats:[], storeProducts:[],
@@ -47,6 +56,27 @@ window.AppData = {
   catalogCats:[], catalogItems:[],           // Phase 46 — قاعدة المنتجات والخدمات الموحدة
 };
 const AppData = window.AppData;
+
+window.getAllOrdersMerged = function() {
+  const active = Array.isArray(AppData.orders) ? AppData.orders : [];
+  const archived = Array.isArray(AppData.archivedOrders) ? AppData.archivedOrders : [];
+  const seen = new Set();
+  const out = [];
+  for (const o of active) {
+    if (!o) continue;
+    const key = o.id || o.orderId;
+    if (key) seen.add(key);
+    out.push(o);
+  }
+  for (const o of archived) {
+    if (!o) continue;
+    const key = o.id || o.orderId;
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    out.push(o);
+  }
+  return out;
+};
 
 // ─── Firebase Helpers ─────────────────────────────
 async function fsGetAll(col) {
@@ -100,28 +130,88 @@ async function getBalance(uid) {
   const w = await fsGet('wallets', uid);
   return w?.balance || 0;
 }
+function _validateWalletOp(uid, amount) {
+  if (!uid || typeof uid !== 'string') throw new Error('معرّف المحفظة غير صالح');
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num <= 0) throw new Error('المبلغ يجب أن يكون رقماً موجباً أكبر من الصفر');
+  return Math.round(num * 100) / 100;
+}
+function _syncLocalWalletCache(uid, nextBalance) {
+  if (typeof AppData !== 'undefined' && AppData.wallets) {
+    if (!AppData.wallets[uid]) AppData.wallets[uid] = { uid };
+    AppData.wallets[uid].balance = nextBalance;
+  }
+  if (typeof State !== 'undefined' && State.currentUser && State.currentUser.uid === uid) {
+    State.walletBalance = nextBalance;
+  }
+}
 async function creditWallet(uid, amount, note, orderId = null) {
+  const cleanAmount = _validateWalletOp(uid, amount);
+  let nextBalance = 0;
   await db.runTransaction(async t => {
     const ref = db.collection('wallets').doc(uid);
     const doc = await t.get(ref);
-    const cur = doc.exists ? (doc.data().balance || 0) : 0;
-    t.set(ref, { balance: cur + amount, uid });
+    const curRaw = doc.exists ? Number(doc.data().balance || 0) : 0;
+    const cur = Number.isFinite(curRaw) ? curRaw : 0;
+    nextBalance = Math.round((cur + cleanAmount) * 100) / 100;
+    t.set(ref, {
+      balance: nextBalance,
+      uid,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+    const txRef = db.collection('transactions').doc();
+    t.set(txRef, {
+      uid,
+      type: 'credit',
+      amount: cleanAmount,
+      balanceBefore: cur,
+      balanceAfter: nextBalance,
+      note: note || '',
+      orderId,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
   });
-  await fsAdd('transactions', { uid, type: 'credit', amount, note, orderId });
+  _syncLocalWalletCache(uid, nextBalance);
+  window._forceDataReload = true;
+  return nextBalance;
 }
 async function deductWallet(uid, amount, note, orderId = null) {
+  const cleanAmount = _validateWalletOp(uid, amount);
   let ok = false;
+  let nextBalance = 0;
   await db.runTransaction(async t => {
     const ref = db.collection('wallets').doc(uid);
     const doc = await t.get(ref);
-    const cur = doc.exists ? (doc.data().balance || 0) : 0;
-    if (cur < amount) throw new Error('رصيد غير كافٍ');
-    t.set(ref, { balance: cur - amount, uid });
+    const curRaw = doc.exists ? Number(doc.data().balance || 0) : 0;
+    const cur = Number.isFinite(curRaw) ? curRaw : 0;
+    if (cur < cleanAmount) throw new Error('رصيد غير كافٍ');
+    nextBalance = Math.round((cur - cleanAmount) * 100) / 100;
+    t.set(ref, {
+      balance: nextBalance,
+      uid,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+    const txRef = db.collection('transactions').doc();
+    t.set(txRef, {
+      uid,
+      type: 'debit',
+      amount: cleanAmount,
+      balanceBefore: cur,
+      balanceAfter: nextBalance,
+      note: note || '',
+      orderId,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
     ok = true;
   });
-  if (ok) await fsAdd('transactions', { uid, type: 'debit', amount, note, orderId });
+  if (ok) {
+    _syncLocalWalletCache(uid, nextBalance);
+    window._forceDataReload = true;
+  }
   return ok;
 }
+window.creditWallet = creditWallet;
+window.deductWallet = deductWallet;
 
 // ─── Utilities ────────────────────────────────────
 function showLoader(msg = 'جاري التحميل...') {
@@ -162,6 +252,7 @@ function openModal(html) {
   }
   const modalContainer = document.getElementById('modal-body');
   modalContainer.innerHTML = html;
+  modalContainer.scrollTop = 0;
   
   // التغليف التلقائي لمحتويات المودال لضمان التناسق وعدم التداخل
   const header = modalContainer.querySelector('.modal-header');
@@ -359,37 +450,86 @@ async function refreshWalletBalanceUI() {
   }
 }
 
+async function fsFetchScopedOrders(colName, user) {
+  const role = user?.role || 'guest';
+  const uid = user?.uid || null;
+  if (role === 'guest' || !uid) return [];
+  if (['admin', 'super_admin', 'staff', 'cs'].includes(role)) {
+    return fsGetAll(colName).catch(() => []);
+  }
+  const mergeSnaps = (snaps) => {
+    const map = new Map();
+    snaps.forEach(s => {
+      if (!s || !s.docs) return;
+      s.docs.forEach(d => {
+        if (!map.has(d.id)) map.set(d.id, { id: d.id, ...d.data() });
+      });
+    });
+    return Array.from(map.values());
+  };
+  try {
+    if (role === 'customer') {
+      const snaps = await Promise.all([
+        db.collection(colName).where('customerId', '==', uid).get().catch(() => null),
+        db.collection(colName).where('userId', '==', uid).get().catch(() => null),
+      ]);
+      return mergeSnaps(snaps);
+    }
+    if (role === 'vendor' || role === 'provider' || role === 'tech') {
+      const snaps = await Promise.all([
+        db.collection(colName).where('vendorId', '==', uid).get().catch(() => null),
+        db.collection(colName).where('providerUid', '==', uid).get().catch(() => null),
+      ]);
+      return mergeSnaps(snaps);
+    }
+    if (role === 'driver') {
+      const queries = [
+        db.collection(colName).where('driverId', '==', uid).get().catch(() => null),
+        db.collection(colName).where('assignedDriverId', '==', uid).get().catch(() => null),
+      ];
+      if (colName === 'orders') {
+        queries.push(db.collection(colName).where('driverId', '==', null).get().catch(() => null));
+      }
+      const snaps = await Promise.all(queries);
+      return mergeSnaps(snaps).filter(o =>
+        o.driverId === uid || o.assignedDriverId === uid || (o.driverId == null && o.deliveryType !== 'pickup')
+      );
+    }
+  } catch (e) {
+    console.warn(`[ScopedOrders] ${colName}:`, e);
+  }
+  return [];
+}
+window.fsFetchScopedOrders = fsFetchScopedOrders;
+
 async function loadAllData() {
   try {
-    // ─── Auto Migration for Legacy Categories in Firestore ───
-    try {
-      const catsBookingsRaw = await fsGetAll('categories').catch(()=>[]);
-      const toMigrate = catsBookingsRaw.filter(c => c.section === 'professions' || c.section === 'services');
-      if (toMigrate.length > 0) {
-        console.log(`[Migration] Moving ${toMigrate.length} categories to professions_categories...`);
-        for (const cat of toMigrate) {
-          const catId = cat.id;
-          const data = { ...cat };
-          delete data.id;
-          await db.collection('professions_categories').doc(catId).set(data);
-          await db.collection('categories').doc(catId).delete();
-          console.log(`[Migration] Moved category: ${cat.name} (${catId})`);
-        }
-      }
-    } catch(err) {
-      console.error('[Migration] Category migration failed:', err);
-    }
+    const u = State.currentUser;
+    const role = u?.role || 'guest';
+    const uid = u?.uid || null;
+    const isPrivileged = ['admin', 'super_admin', 'staff', 'cs'].includes(role);
 
-    const [catsBookings,catsProfs,cities,services,orders,users,ads,ratings,rr,wr,tr, dictionarySnap, banners, pages, stores, storeCats, storeProducts, svcSections, deliveryZones, deliveryRoutes, rentalStores, rentalSubCats, rentalProducts, catalogCats, catalogItems, providerGroups, pdbCats, pdbSubcats, pdbEntries, ddbCats, ddbSubcats, ddbEntries] = await Promise.all([
+    // ─── Auto Migration for Legacy Categories runs non-blocking after initial data load ───
+
+    const qBy = (col, field) => (uid && role !== 'guest')
+      ? db.collection(col).where(field, '==', uid).get().then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => [])
+      : Promise.resolve([]);
+
+    const [catsBookings,catsProfs,cities,services,orders,users,ads,ratings,rr,wr,tr, dictionarySnap, banners, pages, stores, storeCats, storeProducts, svcSections, deliveryGovernorates, deliveryZones, deliveryRoutes, rentalStores, rentalSubCats, rentalProducts, catalogCats, catalogItems, providerGroups, pdbCats, pdbSubcats, pdbEntries, ddbCats, ddbSubcats, ddbEntries] = await Promise.all([
       fsGetAll('categories').catch(()=>[]),
       fsGetAll('professions_categories').catch(()=>[]),
       fsGetAll('cities').catch(()=>[]), fsGetAll('services').catch(()=>[]),
-      fsGetAll('orders').catch(()=>[]), fsGetAll('users').catch(()=>[]), fsGetAll('ads').catch(()=>[]),
-      fsGetAll('ratings').catch(()=>[]), fsGetAll('recharge_requests').catch(()=>[]),
-      fsGetAll('withdrawal_requests').catch(()=>[]), fsGetAll('transactions').catch(()=>[]),
+      fsFetchScopedOrders('orders', u),
+      isPrivileged ? fsGetAll('users').catch(()=>[]) : (uid && role !== 'guest' ? Promise.resolve([{ id: uid, uid, ...u }]) : Promise.resolve([])),
+      fsGetAll('ads').catch(()=>[]),
+      fsGetAll('ratings').catch(()=>[]),
+      isPrivileged ? fsGetAll('recharge_requests').catch(()=>[]) : qBy('recharge_requests', 'userId'),
+      isPrivileged ? fsGetAll('withdrawal_requests').catch(()=>[]) : qBy('withdrawal_requests', 'userId'),
+      isPrivileged ? fsGetAll('transactions').catch(()=>[]) : qBy('transactions', 'uid'),
       db.doc('settings/dictionary').get().catch(()=>null), fsGetAll('banners').catch(()=>[]), fsGetAll('pages').catch(()=>[]),
       fsGetAll('stores').catch(()=>[]), fsGetAll('store_cats').catch(()=>[]), fsGetAll('store_products').catch(()=>[]),
       fsGetAll('service_sections').catch(()=>[]),
+      fsGetAll('delivery_governorates').catch(()=>[]),
       fsGetAll('delivery_zones').catch(()=>[]),
       fsGetAll('delivery_routes').catch(()=>[]),
       fsGetAll('rentalStores').catch(()=>[]),
@@ -397,15 +537,25 @@ async function loadAllData() {
       fsGetAll('rentalProducts').catch(()=>[]),
       fsGetAll('catalog_cats').catch(()=>[]),
       fsGetAll('product_catalog').catch(()=>[]),
-      fsGetAll('provider_groups').catch(()=>[]),
-      fsGetAll('pdb_cats').catch(()=>[]),
-      fsGetAll('pdb_subcats').catch(()=>[]),
-      fsGetAll('pdb_entries').catch(()=>[]),
-      fsGetAll('ddb_cats').catch(()=>[]),
-      fsGetAll('ddb_subcats').catch(()=>[]),
-      fsGetAll('ddb_entries').catch(()=>[]),
+      isPrivileged ? fsGetAll('provider_groups').catch(()=>[]) : Promise.resolve([]),
+      isPrivileged ? fsGetAll('pdb_cats').catch(()=>[]) : Promise.resolve([]),
+      isPrivileged ? fsGetAll('pdb_subcats').catch(()=>[]) : Promise.resolve([]),
+      isPrivileged ? fsGetAll('pdb_entries').catch(()=>[]) : Promise.resolve([]),
+      isPrivileged ? fsGetAll('ddb_cats').catch(()=>[]) : Promise.resolve([]),
+      isPrivileged ? fsGetAll('ddb_subcats').catch(()=>[]) : Promise.resolve([]),
+      isPrivileged ? fsGetAll('ddb_entries').catch(()=>[]) : Promise.resolve([]),
     ]);
-    const deliveryGovernorates = await fsGetAll('delivery_governorates').catch(()=>[]);
+    if ((role === 'admin' || role === 'super_admin') && !sessionStorage.getItem('mahjooz_cat_migrated')) {
+      sessionStorage.setItem('mahjooz_cat_migrated', '1');
+      const toMigrate = catsBookings.filter(c => c.section === 'professions' || c.section === 'services');
+      if (toMigrate.length > 0) {
+        Promise.all(toMigrate.map(async cat => {
+          const data = { ...cat }; delete data.id;
+          await db.collection('professions_categories').doc(cat.id).set(data);
+          await db.collection('categories').doc(cat.id).delete();
+        })).catch(err => console.error('[Migration] Category migration failed:', err));
+      }
+    }
     const cats = [
       ...catsBookings.map(c => ({ ...c, section: 'bookings' })),
       ...catsProfs.map(c => ({ ...c, section: c.section === 'bookings' ? 'professions' : (c.section || 'professions') }))
@@ -456,7 +606,7 @@ function renderNavbar() {
   const u = State.currentUser; if (!u) return '';
   const rl = {admin:'مدير',staff:'موظف',vendor:'مزود خدمة',driver:'مندوب',customer:'عميل',guest:'زائر',provider:'مزود خدمة'};
   const rc = {admin:'badge-gold',staff:'badge-purple',vendor:'badge-teal',driver:'badge-rose',customer:'badge-purple',guest:'badge-teal',provider:'badge-purple'};
-  const homePage = {admin:'admin',staff:'staff',vendor:'vendor',driver:'driver',customer:'home',guest:'home',provider:'provider'};
+  const homePage = {admin:'admin',staff:'staff',vendor:'vendor',driver:'driver',customer:'home',guest:'home',provider:'vendor'};
   const items = _navItemsForRole(u);
   const initial = (u.name || '?').trim().charAt(0).toUpperCase();
   const isActive = (p) => State.currentPage === p;
@@ -473,6 +623,7 @@ function renderNavbar() {
     const pendingSvcsCount = (AppData.services||[]).filter(s=>s.status==='pending_approval').length;
     const pendingOrdersCount = (AppData.orders||[]).filter(o=>o.status==='pending_admin' || o.status==='pending').length;
     const pendingUsersCount = (AppData.users||[]).filter(u=>u.status==='pending').length;
+    const rmWarnedCount = typeof window.calculateRejectionStats === 'function' ? window.calculateRejectionStats().totalWarnedCount : 0;
 
     const tabs = [
       { g:'الإحصائيات', items:[
@@ -488,6 +639,7 @@ function renderNavbar() {
       { g:'العمليات والطلبات', items:[
         { k:'orders', l:`إدارة الطلبات${pendingOrdersCount?` <span class="badge badge-gold" style="font-size:10px;padding:2px 6px">${pendingOrdersCount}</span>`:''}` },
         { k:'live_tracking', l:'التتبع المباشر' },
+        { k:'rejection_monitor', l:`🚨 رادار مراقبة الرفض${rmWarnedCount?` <span class="badge badge-rose animate-pulse" style="font-size:10px;padding:2px 6px">${rmWarnedCount}</span>`:''}` },
         { k:'ads', l:'الكوبونات والعروض' },
       ]},
       { g:'الأنظمة المستقلة', items:[
@@ -543,7 +695,7 @@ function renderNavbar() {
   const providerTabs = isProvider ? (() => {
     const myOrders = (AppData.orders||[]).filter(o=>o.providerUid===u.uid&&o.status==='pending_provider').length;
     const tabs = [
-      { page:'provider', ic:'💼', l:'لوحتي' },
+      { page:'vendor', ic:'💼', l:'لوحتي' },
     ];
     return tabs.map(it => `
       <button class="drawer-link${isActive(it.page)?' active':''}" onclick="navigate('${it.page}');closeDrawer()">
@@ -573,6 +725,15 @@ function renderNavbar() {
       <span>❓ مركز المساعدة</span>
     </button>`;
 
+  const _ordersNavTarget = u.role === 'driver'
+    ? 'driver'
+    : (u.role === 'vendor' || u.role === 'provider')
+      ? 'vendor'
+      : u.role === 'admin'
+        ? 'admin'
+        : u.role === 'staff'
+          ? 'staff'
+          : 'myorders';
   const bottomNavHTML = `
   <div class="mobile-bottom-nav">
     <div class="bottom-nav-inner">
@@ -590,9 +751,9 @@ function renderNavbar() {
           <span class="bn-label" style="${isActive('offers') ? 'color:#ef4444' : ''}">العروض</span>
         </button>
       ` : ''}
-      <button class="bn-item ${isActive('orders') || isActive('driver') || isActive('provider') || isActive('admin') || isActive('staff') ? 'active' : ''}" onclick="navigate('${u.role === 'driver' ? 'driver' : u.role === 'provider' ? 'provider' : u.role === 'admin' ? 'admin' : u.role === 'staff' ? 'staff' : 'orders'}')">
+      <button class="bn-item ${isActive('myorders') || isActive('orders') || isActive('driver') || isActive('vendor') || isActive('provider') || isActive('admin') || isActive('staff') ? 'active' : ''}" onclick="navigate('${_ordersNavTarget}')">
         <span class="bn-icon">📋</span>
-        <span class="bn-label">${isAdminRole ? 'لوحتي' : u.role === 'staff' ? 'لوحتي' : 'طلباتي'}</span>
+        <span class="bn-label">${(isAdminRole || u.role === 'staff' || u.role === 'vendor' || u.role === 'provider') ? 'لوحتي' : 'طلباتي'}</span>
       </button>
       <button class="bn-item ${isActive('settings') ? 'active' : ''}" onclick="navigate('settings')">
         <span class="bn-icon">👤</span>
@@ -625,7 +786,7 @@ function renderNavbar() {
       </div>`;
       })() : ''}
       <div class="nav-brand" onclick="navigate('${homePage[u.role]}')">
-        <span class="brand-mark">📅</span>
+        <span class="brand-mark"><img src="${window.MAHJOOZ_ICON_URL}" alt="محجوز"></span>
         <span class="brand-text">${typeof t==='function'?t('app_name'):'محجوز'}</span>
       </div>
     </div>
@@ -902,7 +1063,7 @@ document.addEventListener('keydown', (e) => {
 function renderFooter() {
   return `
     <footer style="padding: 24px 20px 16px; text-align: center; border-top: 1px solid var(--border); margin-top: 40px; display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.02);">
-      <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); font-family: 'Outfit', 'Tajawal', sans-serif; letter-spacing: -0.5px; margin-bottom: 0;">محجوز</div>
+      <div style="display:inline-flex;align-items:center;gap:10px;font-size: 22px; font-weight: 800; color: var(--text-primary); font-family: 'Outfit', 'Tajawal', sans-serif; letter-spacing: -0.5px; margin-bottom: 0;">${window.mahjoozBrandIcon(32, 9)}<span>محجوز</span></div>
       <p style="color: var(--text-secondary); font-size: 13px; margin: 4px 0 16px;">منصة الحجوزات والخدمات الشاملة</p>
       
       <!-- Container for dynamic footer links (favorites-routing.js) -->
@@ -1276,7 +1437,7 @@ async function render() {
   
   const pages = {
     home: renderHome, listing: renderListing,
-    myorders: renderMyOrders,
+    myorders: renderMyOrders, orders: renderMyOrders,
     wallet: () => {
       const r = State.currentUser?.role;
       if (r === 'admin' || r === 'staff') {
@@ -1302,7 +1463,7 @@ async function render() {
     offers: () => typeof ph_offersRenderPage === 'function' ? ph_offersRenderPage() : '<div style="padding:60px;text-align:center">جاري تحميل العروض...</div>',
     store: () => typeof ph43_renderStorePage === 'function' ? ph43_renderStorePage() : '<div style="padding:60px;text-align:center">جاري تحميل المتجر...</div>',
     rentalstore: () => typeof window.ph_rentalRenderStorePage === 'function' ? window.ph_rentalRenderStorePage() : '<div style="padding:60px;text-align:center">جاري تحميل المتجر...</div>',
-    provider: () => typeof renderProviderDashboard === 'function' ? renderProviderDashboard() : '<div style="padding:60px;text-align:center">جاري التحميل...</div>',
+    provider: () => typeof renderVendor === 'function' ? renderVendor() : (typeof renderProviderDashboard === 'function' ? renderProviderDashboard() : '<div style="padding:60px;text-align:center">جاري التحميل...</div>'),
     stores: () => { navigate('listing', {section: 'stores'}); return ''; },
     ...(window.ExtraPages || {}),
   };
@@ -1318,6 +1479,7 @@ async function render() {
 
   await setContent(html);
   _teleportDrawers();
+  try { window.dispatchEvent(new CustomEvent('mahjooz:rendered', { detail: { page: State.currentPage } })); } catch(e) {}
   if (typeof hideLoader === 'function') hideLoader();
 
   // Handle service deep link / redirect to service detail page
@@ -1357,6 +1519,7 @@ function renderLoginPage() {
   <div id="login-page">
     <div class="login-bg-circle"></div><div class="login-bg-circle"></div>
     <div class="login-container">
+      <div style="text-align:center;margin-bottom:10px">${window.mahjoozBrandIcon(60, 16)}</div>
       <div class="login-logo" style="font-family:'Outfit',sans-serif; letter-spacing:-1px">MAHJOOZ</div>
       <p class="login-tagline">منصة الخدمات والحجوزات الشاملة</p>
       
@@ -1456,14 +1619,15 @@ async function _signIn(email, pass) {
   let ud = (await db.collection('users').doc(cred.user.uid).get()).data();
   
   const demoAcc = typeof DEMO !== 'undefined' ? DEMO.find(d => d.email === email) : null;
-  if (demoAcc) {
+  if (demoAcc && !ud) {
     ud = {
       name: demoAcc.name,
       email: demoAcc.email,
       role: demoAcc.role,
-      phone: ud?.phone || '',
+      phone: '',
       firstLogin: demoAcc.role === 'vendor',
-      vendorType: demoAcc.vendorType || ''
+      vendorType: demoAcc.vendorType || '',
+      isActive: true
     };
     await fsSet('users', cred.user.uid, ud);
     await ensureWallet(cred.user.uid);
@@ -1622,11 +1786,28 @@ async function send2FAOTP(uid, email, phone) {
 }
 window.send2FAOTP = send2FAOTP;
 
+async function _hashOTP(uid, otp) {
+  const raw = `${uid || ''}:${String(otp || '').trim()}:mahjooz-2fa-v1`;
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      return 'sha256:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {}
+  }
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i++) {
+    h1 ^= raw.charCodeAt(i);
+    h1 = Math.imul(h1, 0x01000193);
+  }
+  return 'fnv1a:' + (h1 >>> 0).toString(16);
+}
 async function sendOTP(uid, email) {
   const otp = generateOTP();
+  const otpHash = await _hashOTP(uid, otp);
   const expiry = new Date(Date.now() + 10 * 60000);
   await fsUpdate('users', uid, {
-    otpCode: otp,
+    otpHash,
+    otpCode: null,
     otpExpiry: expiry,
     otpAttempts: 0
   });
@@ -1649,15 +1830,17 @@ async function sendOTP(uid, email) {
 async function verifyOTP(uid, otp) {
   const user = await fsGet('users', uid);
   if (!user) throw new Error('الحساب غير موجود');
-  if (!user.otpCode) throw new Error('لم يتم طلب رمز تحقق');
+  if (!user.otpHash && !user.otpCode) throw new Error('لم يتم طلب رمز تحقق');
   const expiry = user.otpExpiry?.toDate ? user.otpExpiry.toDate() : new Date(user.otpExpiry);
   if (new Date() > expiry) throw new Error('انتهت صلاحية الرمز');
-  if (user.otpAttempts >= 3) throw new Error('عدد محاولات التحقق انتهت');
-  if (user.otpCode !== otp) {
+  if ((user.otpAttempts || 0) >= 3) throw new Error('عدد محاولات التحقق انتهت');
+  const inputHash = await _hashOTP(uid, otp);
+  const matches = user.otpHash ? (user.otpHash === inputHash) : (user.otpCode === otp);
+  if (!matches) {
     await fsUpdate('users', uid, { otpAttempts: (user.otpAttempts || 0) + 1 });
     throw new Error('رمز غير صحيح');
   }
-  await fsUpdate('users', uid, { otpCode: null, otpExpiry: null, otpAttempts: 0 });
+  await fsUpdate('users', uid, { otpHash: null, otpCode: null, otpExpiry: null, otpAttempts: 0 });
   return true;
 }
 async function toggleTwoFA(uid) {
@@ -1699,7 +1882,7 @@ function renderOTPVerificationPage() {
     
     <div class="login-card" style="width:100%; max-width:440px; padding:40px; border-radius:32px; box-shadow:0 25px 60px rgba(0,0,0,0.25); position:relative; z-index:1; border:1px solid var(--glass-border);">
       <div style="text-align:center; margin-bottom:32px">
-        <div style="width:80px; height:80px; background:linear-gradient(135deg, var(--primary), #8b5cf6); border-radius:24px; display:flex; align-items:center; justify-content:center; margin:0 auto 20px; font-size:40px; box-shadow:0 10px 25px rgba(124,58,237,0.3);">🔐</div>
+        <div style="width:80px; height:80px; margin:0 auto 20px; display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 10px 25px rgba(124,58,237,0.35));">${window.mahjoozBrandIcon(80, 22)}</div>
         <h2 style="color:var(--text-primary); margin-bottom:12px; font-size:24px; font-weight:800">التحقق من الهوية</h2>
         <p style="color:var(--text-secondary); font-size:15px; line-height:1.6">
           لقد أرسلنا رمز التحقق المكون من 6 أرقام إلى بريدك الإلكتروني:

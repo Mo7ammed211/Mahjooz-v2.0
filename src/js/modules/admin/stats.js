@@ -378,10 +378,10 @@ function drillRechargesList(reqs) {
           ${reqs.map(r => `<tr>
             <td>${escHtml(r.userName || '—')}</td>
             <td style="font-weight:700">${r.amount} ر</td>
-            <td>${r.proofBase64 ? `<button class="btn btn-sm btn-secondary" onclick="viewProof('${r.proofBase64}')">📸</button>` : '—'}</td>
+            <td>${r.proofBase64 ? `<button class="btn btn-sm btn-secondary" onclick="viewProof('${r.id}')">📸</button>` : '—'}</td>
             <td>
-              <button class="btn btn-sm btn-success" onclick="approveRecharge('${r.id}','${r.userId}','${r.amount}');closeModal()">✅</button>
-              <button class="btn btn-sm btn-danger" onclick="rejectRecharge('${r.id}');closeModal()">❌</button>
+              <button class="btn btn-sm btn-success" onclick="approveRecharge('${r.id}','${r.userId}','${r.amount}')">✅</button>
+              <button class="btn btn-sm btn-danger" onclick="rejectRecharge('${r.id}')">❌</button>
             </td>
           </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">لا توجد بيانات</td></tr>'}
         </tbody>
@@ -718,7 +718,7 @@ function renderAdminWallet() {
               <tr>
                 <td>${escHtml(r.userName||'—')}</td>
                 <td style="font-weight:700">${r.amount} ريال</td>
-                <td>${r.proofBase64 ? `<button class="btn btn-sm btn-secondary" onclick="viewProof('${r.proofBase64}')">📸</button>` : '—'}</td>
+                <td>${r.proofBase64 ? `<button class="btn btn-sm btn-secondary" onclick="viewProof('${escAttr(r.id)}')">🔬</button>` : '—'}</td>
                 ${canAdjust ? `<td>
                   <button class="btn btn-sm btn-success" onclick="approveRecharge('${r.id}','${r.userId}','${r.amount}')">قبول</button>
                   <button class="btn btn-sm btn-danger" onclick="rejectRecharge('${r.id}')">رفض</button>
@@ -977,13 +977,13 @@ async function submitAdjustWallet(userId) {
 
 // ─── Send invoice via WhatsApp / Email ────────────────
 function buildInvoiceText(o) {
-  const sLabel = { pending:'بانتظار', accepted:'مقبول', with_driver:'مع المندوب', delivered:'موصّل', completed:'مكتمل', cancelled:'ملغي' };
+  const sLabel = { pending:'بانتظار', accepted:'مقبول', with_driver:'مع المندوب', delivered:'موصّل', completed:'مكتمل', cancelled:'ملغي', returned:'مرتجع' };
   return [
     `🧾 *فاتورة محجوز*`,
     ``,
     `رقم العملية: ${o.orderId}`,
     `الخدمة: ${o.svcName}`,
-    `مقدم الخدمة: ${o.vendorName || '—'}`,
+    `تنسيق: إدارة منصة محجوز`,
     `التاريخ: ${o.date || '—'}`,
     o.time ? `الوقت: ${o.time}` : null,
     o.customerAddr ? `العنوان: ${o.customerAddr}` : null,
@@ -999,50 +999,28 @@ function buildInvoiceText(o) {
 }
 
 function shareInvoiceWA(orderId) {
-  const o = AppData.orders.find(x => x.id === orderId) || (AppData.archivedOrders || []).find(x => x.id === orderId);
+  const merged = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : [...(AppData.orders || []), ...(AppData.archivedOrders || [])];
+  const o = merged.find(x => x.id === orderId || x.orderId === orderId);
   if (!o) return;
   const txt = encodeURIComponent(buildInvoiceText(o));
-  const cust = AppData.users.find(u => u.id === o.customerId || u.uid === o.customerId);
+  const cust = (AppData.users || []).find(u => u.id === o.customerId || u.uid === o.customerId);
   const phone = (cust?.phone || '').replace(/\D/g, '');
   const url = phone ? `https://wa.me/${phone}?text=${txt}` : `https://wa.me/?text=${txt}`;
   window.open(url, '_blank');
 }
 
 function shareInvoiceEmail(orderId) {
-  const o = AppData.orders.find(x => x.id === orderId) || (AppData.archivedOrders || []).find(x => x.id === orderId);
+  const merged = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : [...(AppData.orders || []), ...(AppData.archivedOrders || [])];
+  const o = merged.find(x => x.id === orderId || x.orderId === orderId);
   if (!o) return;
-  const cust = AppData.users.find(u => u.id === o.customerId || u.uid === o.customerId);
+  const cust = (AppData.users || []).find(u => u.id === o.customerId || u.uid === o.customerId);
   const subject = encodeURIComponent(`فاتورة محجوز — ${o.orderId}`);
   const body = encodeURIComponent(buildInvoiceText(o));
   const to = cust?.email ? encodeURIComponent(cust.email) : '';
   window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
 }
 
-// Override showInvoice to add the share buttons
-const __originalShowInvoice = typeof showInvoice === 'function' ? showInvoice : null;
-function showInvoice(orderId) {
-  const o = AppData.orders.find(x => x.id === orderId) || (AppData.archivedOrders || []).find(x => x.id === orderId);
-  if (!o) return;
-  const sLabel = { pending:'⏳ بانتظار القبول', accepted:'✅ تم القبول', with_driver:'🚗 مع المندوب', delivered:'📦 تم التوصيل', completed:'🎉 مكتمل', cancelled:'❌ ملغي' };
-  openModal(`
-    <div class="modal-header"><h2 class="modal-title">🧾 فاتورة الطلب</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
-    <div class="invoice">
-      <div class="invoice-row"><span>رقم العملية</span><strong>${o.orderId}</strong></div>
-      <div class="invoice-row"><span>الخدمة</span><span>${o.svcIcon || ''} ${escHtml(o.svcName || '')}</span></div>
-      ${o.tierName ? `<div class="invoice-row"><span>الفئة المختارة</span><span style="font-weight:700;color:var(--primary)">🏷️ ${escHtml(o.tierName)}</span></div>` : ''}
-      <div class="invoice-row"><span>مقدم الخدمة</span><span>${escHtml(o.vendorName || '—')}</span></div>
-      <div class="invoice-row"><span>التاريخ</span><span>${escHtml(o.date || '—')}</span></div>
-      <div class="invoice-row"><span>سعر الخدمة</span><span>${o.servicePrice || 0} ريال</span></div>
-      <div class="invoice-row"><span>رسوم التوصيل</span><span>${o.deliveryFee || 0} ريال</span></div>
-      <div class="invoice-row total"><span>الإجمالي</span><strong>${o.total || 0} ريال</strong></div>
-      <div class="invoice-row"><span>الحالة</span><span>${sLabel[o.status] || o.status}</span></div>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
-      <button class="btn btn-sm" style="background:#25d366;color:#fff;flex:1" onclick="shareInvoiceWA('${orderId}')">${t('send_via_whatsapp')}</button>
-      <button class="btn btn-secondary btn-sm" style="flex:1" onclick="shareInvoiceEmail('${orderId}')">${t('send_via_email')}</button>
-    </div>
-    <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="closeModal()">إغلاق</button>`);
-}
+// Note: showInvoice is cleanly maintained in pages.js (with PDF, tax, inspection & archive support).
 
 // ─── Hook into order lifecycle to push notifications ──
 async function notifyOrderStatusChange(o, newStatus) {

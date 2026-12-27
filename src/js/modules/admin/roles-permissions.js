@@ -77,6 +77,8 @@
   let __ph17_migratedCs = false;
   async function migrateCsToStaff() {
     if (__ph17_migratedCs) return;
+    const role = State?.currentUser?.role;
+    if (role !== 'admin' && role !== 'super_admin') return;
     __ph17_migratedCs = true;
     const csUsers = (AppData.users || []).filter(u => u.role === 'cs');
     for (const u of csUsers) {
@@ -87,10 +89,14 @@
     }
     if (csUsers.length) console.log(`[phase17] migrated ${csUsers.length} cs users → staff`);
   }
-  // Run shortly after data loads.
-  setInterval(() => {
-    if (AppData.users && AppData.users.length && !__ph17_migratedCs) migrateCsToStaff();
-  }, 2000);
+  const _csMigTimer = setInterval(() => {
+    if (AppData.users && AppData.users.length) {
+      if (['admin', 'super_admin'].includes(State?.currentUser?.role) && !__ph17_migratedCs) {
+        migrateCsToStaff();
+      }
+      clearInterval(_csMigTimer);
+    }
+  }, 3000);
 
   // ──────────────────────────────────────────────────────────────────
   // 2) Suspend / unsuspend users + block suspended login
@@ -282,6 +288,7 @@
     { k: 'orders',               l: '📦 العمليات: إدارة الطلبات' },
     { k: 'archived_orders',      l: '📦 العمليات: أرشيف الطلبات' },
     { k: 'live_tracking',        l: '📦 العمليات: التتبع المباشر' },
+    { k: 'rejection_monitor',    l: '🚨 العمليات: رادار مراقبة الرفض والإنذارات' },
     { k: 'availability_monitor', l: '📦 العمليات: مراقبة الإتاحة' },
     { k: 'provider_svcs',        l: '📦 العمليات: خدمات المزودين (قبول/رفض)' },
     { k: 'ads',                  l: '🎨 التسويق: الإعلانات والكوبونات' },

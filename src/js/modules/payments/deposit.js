@@ -43,8 +43,8 @@ window.ph28_showBookingWithDeposit = function(service, addr) {
     </div>
     
     <div style="background:linear-gradient(135deg,#7c3aed10,#9333ea10);border-radius:12px;padding:16px;margin-bottom:16px">
-      <div style="font-weight:700;font-size:16px;margin-bottom:4px">${service.name}</div>
-      <div style="color:var(--text-muted);font-size:13px">${service.provider || ''}</div>
+      <div style="font-weight:700;font-size:16px;margin-bottom:4px">${typeof escHtml === 'function' ? escHtml(service.name) : service.name}</div>
+      <div style="color:var(--text-muted);font-size:13px">🛡️ تنفيذ وتنسيق مباشر عبر إدارة محجوز</div>
     </div>
     
     <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px">
@@ -114,41 +114,76 @@ window.ph28_confirmBookingDeposit = async function(svcId, addr) {
   const matchedAddr = (window.__ph41_addresses || []).find(a => a.address === addr);
   const housePics = matchedAddr ? (matchedAddr.pics || []) : (u.housePics || []);
 
-  const orderId = 'ORD-' + Date.now().toString(36).toUpperCase();
-  await fsAdd('orders', {
-    orderId,
-    userId: u.uid,
-    customerName: u.name,
-    customerPhone: u.phone,
-    customerAddr: addr,
-    serviceId: s.id,
-    svcName: s.name,
-    svcIcon: s.icon,
-    vendorId: s.vendorId,
-    providerName: s.provider,
-    price: price,
-    depositPercent: depositPercent,
-    depositAmount: calc.deposit,
-    remainingAmount: calc.remaining,
-    total: calc.deposit,
-    paidAmount: calc.deposit,
-    paymentStatus: 'deposit_paid',
-    status: 'pending',
-    date: date,
-    time: time,
-    note: note,
-    createdAt: new Date(),
-    housePics: housePics,
-    orderRegionId: State.currentUser?.regionId || null,
-  });
-  
-  if (calc.deposit > 0) {
-    await window.creditWallet(u.uid, -calc.deposit, 'دفع العربون للحجز - ' + s.name);
+  if (calc.deposit > 0 && typeof getBalance === 'function') {
+    const bal = await getBalance(u.uid);
+    if (bal < calc.deposit) {
+      toast(`رصيد المحفظة (${bal.toLocaleString()} ر) غير كافٍ لدفع العربون (${calc.deposit.toLocaleString()} ر)`, 'error');
+      closeModal();
+      navigate('wallet');
+      return;
+    }
   }
-  
-  closeModal();
-  toast('✅ تم تأكيد حجزك! دفع العربون: ' + calc.deposit.toLocaleString() + ' ر', 'success');
-  navigate('myorders');
+
+  const orderId = typeof generateOrderId === 'function'
+    ? await generateOrderId()
+    : ('ORD-' + Date.now().toString(36).toUpperCase());
+
+  let deducted = false;
+  showLoader('جاري تأكيد ودفع العربون...');
+  try {
+    if (calc.deposit > 0) {
+      await window.deductWallet(u.uid, calc.deposit, 'دفع العربون للحجز - ' + s.name, orderId);
+      deducted = true;
+    }
+
+    await fsAdd('orders', {
+      orderId,
+      userId: u.uid,
+      customerId: u.uid,
+      customerName: u.name,
+      customerPhone: u.phone || '',
+      customerAddr: addr || '',
+      serviceId: s.id,
+      svcId: s.id,
+      svcName: s.name,
+      svcIcon: s.icon || '🔷',
+      vendorId: s.vendorId || s.providerUid || null,
+      vendorName: s.provider || s.providerName || '',
+      providerName: s.provider || s.providerName || '',
+      servicePrice: price,
+      price: price,
+      deliveryFee: 0,
+      depositPercent: depositPercent,
+      depositAmount: calc.deposit,
+      remainingAmount: calc.remaining,
+      total: calc.deposit,
+      paidAmount: calc.deposit,
+      paymentMethod: 'wallet',
+      paymentStatus: 'deposit_paid',
+      status: 'pending',
+      date: date,
+      time: time,
+      note: note,
+      createdAt: new Date(),
+      housePics: housePics,
+      orderRegionId: State.currentUser?.regionId || null,
+    });
+
+    closeModal();
+    toast('✅ تم تأكيد حجزك! دفع العربون: ' + calc.deposit.toLocaleString() + ' ر', 'success');
+    navigate('myorders');
+  } catch (err) {
+    if (deducted && calc.deposit > 0 && typeof window.creditWallet === 'function') {
+      try {
+        await window.creditWallet(u.uid, calc.deposit, 'استرداد تلقائي — تعذّر إنشاء الحجز بالعربون #' + orderId, orderId);
+      } catch (rbErr) {
+        console.error('[Deposit] Rollback failed:', rbErr);
+      }
+    }
+    toast(err?.message || 'تعذّر تأكيد الحجز ودفع العربون', 'error');
+  } finally {
+    if (typeof hideLoader === 'function') hideLoader();
+  }
 };
 
 console.log('[Phase 28] نظام العربون loaded');

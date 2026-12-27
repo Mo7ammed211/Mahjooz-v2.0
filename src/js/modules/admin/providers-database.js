@@ -1105,24 +1105,25 @@ function _pdb_styles() {
 
     /* ── ترويسة الصفحة ── */
     .pdb-page-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px; }
-    .pdb-page-title  { font-size:22px; font-weight:900; margin:0; color:#f1f5f9; }
-    .pdb-page-sub    { color:#94a3b8; font-size:13px; margin:4px 0 0; }
+    .pdb-page-title  { font-size:22px; font-weight:900; margin:0; color:var(--text-main); }
+    .pdb-page-sub    { color:var(--text-muted); font-size:13px; margin:4px 0 0; }
 
     /* ── بطاقات التصنيفات ── */
     .pdb-cats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
       gap: 16px;
     }
     .pdb-cat-card {
-      background: rgba(255,255,255,0.04);
-      border: 1.5px solid rgba(255,255,255,0.08);
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
       border-radius: 20px;
       overflow: hidden;
       cursor: pointer;
       transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
       display: flex;
       flex-direction: column;
+      box-shadow: var(--shadow-md);
       position: relative;
     }
     .pdb-cat-card:hover {
@@ -1159,12 +1160,12 @@ function _pdb_styles() {
     .pdb-cat-title {
       font-size: 15px;
       font-weight: 800;
-      color: #f1f5f9;
+      color: var(--text-main);
       line-height: 1.3;
     }
     .pdb-cat-desc {
       font-size: 12px;
-      color: #64748b;
+      color: var(--text-muted);
       min-height: 16px;
       line-height: 1.4;
     }
@@ -1172,8 +1173,8 @@ function _pdb_styles() {
       display: flex;
       align-items: center;
       gap: 0;
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.07);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
       border-radius: 12px;
       padding: 8px 16px;
       margin-top: 6px;
@@ -1181,39 +1182,39 @@ function _pdb_styles() {
       justify-content: center;
     }
     .pdb-cat-stat { text-align:center; padding: 0 12px; }
-    .pdb-cat-stat-val { font-size:18px; font-weight:900; color:#c4b5fd; line-height:1; }
-    .pdb-cat-stat-lbl { font-size:10px; color:#64748b; margin-top:2px; }
-    .pdb-cat-stat-divider { width:1px; height:28px; background:rgba(255,255,255,0.08); flex-shrink:0; }
+    .pdb-cat-stat-val { font-size:18px; font-weight:900; color:var(--primary); line-height:1; }
+    .pdb-cat-stat-lbl { font-size:10px; color:var(--text-muted); margin-top:2px; }
+    .pdb-cat-stat-divider { width:1px; height:28px; background:var(--border); flex-shrink:0; }
     .pdb-cat-footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 10px 14px;
-      border-top: 1px solid rgba(255,255,255,0.05);
-      background: rgba(0,0,0,0.1);
+      border-top: 1px solid var(--border);
+      background: var(--bg);
     }
     .pdb-cat-actions { display:flex; gap:4px; }
-    .pdb-cat-arrow { color:#475569; font-size:20px; font-weight:900; }
+    .pdb-cat-arrow { color:var(--text-muted); font-size:20px; font-weight:900; }
     .pdb-cat-card:hover .pdb-cat-arrow { color:#8b5cf6; }
 
     /* ── breadcrumb ── */
-    .pdb-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:20px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:12px; padding:10px 16px; }
+    .pdb-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:20px; background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:10px 16px; }
     .pdb-bc-btn     { background:none; border:none; cursor:pointer; color:#8b5cf6; font-size:13px; font-weight:700; font-family:'Cairo',sans-serif; padding:2px 6px; border-radius:6px; transition:background 0.15s; }
     .pdb-bc-btn:hover { background:rgba(139,92,246,0.1); }
-    .pdb-bc-sep     { color:#475569; font-size:16px; }
-    .pdb-bc-current { font-size:13px; color:#94a3b8; padding:2px 6px; font-family:'Cairo',sans-serif; }
+    .pdb-bc-sep     { color:var(--text-muted); font-size:16px; }
+    .pdb-bc-current { font-size:13px; color:var(--text-secondary); padding:2px 6px; font-family:'Cairo',sans-serif; }
 
     /* ── بحث ── */
     .pdb-search-row  { margin-bottom:18px; }
     .pdb-search-wrap { position:relative; }
-    .pdb-search-icon { position:absolute; right:14px; top:50%; transform:translateY(-50%); font-size:15px; color:#64748b; pointer-events:none; z-index:1; }
+    .pdb-search-icon { position:absolute; right:14px; top:50%; transform:translateY(-50%); font-size:15px; color:var(--text-muted); pointer-events:none; z-index:1; }
     .pdb-search-input {
       width: 100%;
       padding: 11px 44px 11px 16px;
-      border: 1.5px solid rgba(255,255,255,0.1);
+      border: 1.5px solid var(--border);
       border-radius: 12px;
-      background: rgba(255,255,255,0.05);
-      color: #f1f5f9;
+      background: var(--input-bg);
+      color: var(--text-main);
       font-family: 'Cairo', sans-serif;
       font-size: 14px;
       transition: border-color 0.2s;
@@ -1221,37 +1222,38 @@ function _pdb_styles() {
       outline: none;
     }
     .pdb-search-input:focus { border-color:#8b5cf6; background:rgba(139,92,246,0.06); }
-    .pdb-search-input::placeholder { color:#475569; }
+    .pdb-search-input::placeholder { color:var(--text-muted); }
 
     /* ── قائمة الفئات الفرعية ── */
-    .pdb-subcats-list { display:flex; flex-direction:column; gap:10px; }
+    .pdb-subcats-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); gap:12px; }
     .pdb-subcat-row {
       display: flex;
       align-items: center;
       gap: 14px;
       padding: 16px 18px;
-      background: rgba(255,255,255,0.04);
-      border: 1.5px solid rgba(255,255,255,0.08);
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
       border-radius: 16px;
       cursor: pointer;
       transition: all 0.2s;
+      min-width: 0;
     }
     .pdb-subcat-row:hover { border-color:rgba(139,92,246,0.4); background:rgba(139,92,246,0.05); transform:translateX(-2px); }
     .pdb-subcat-icon { font-size:28px; flex-shrink:0; width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:rgba(139,92,246,0.1); border-radius:12px; }
     .pdb-subcat-body { flex:1; min-width:0; }
-    .pdb-subcat-name { font-size:15px; font-weight:700; color:#f1f5f9; }
-    .pdb-subcat-desc { font-size:12px; color:#64748b; margin-top:2px; }
+    .pdb-subcat-name { font-size:15px; font-weight:700; color:var(--text-main); }
+    .pdb-subcat-desc { font-size:12px; color:var(--text-muted); margin-top:2px; }
     .pdb-subcat-meta { display:flex; gap:6px; flex-shrink:0; }
     .pdb-subcat-actions { display:flex; gap:4px; opacity:0; transition:opacity 0.15s; flex-shrink:0; }
     .pdb-subcat-row:hover .pdb-subcat-actions { opacity:1; }
-    .pdb-subcat-arrow { color:#475569; font-size:20px; font-weight:900; flex-shrink:0; }
+    .pdb-subcat-arrow { color:var(--text-muted); font-size:20px; font-weight:900; flex-shrink:0; }
     .pdb-subcat-row:hover .pdb-subcat-arrow { color:#8b5cf6; }
 
     /* ── شبكة المزودين ── */
-    .pdb-entries-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; }
+    .pdb-entries-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr)); gap:14px; }
     .pdb-entry-card {
-      background: rgba(255,255,255,0.04);
-      border: 1.5px solid rgba(255,255,255,0.08);
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
       border-radius: 18px;
       padding: 20px 16px 16px;
       cursor: pointer;
@@ -1261,6 +1263,7 @@ function _pdb_styles() {
       flex-direction: column;
       align-items: center;
       gap: 10px;
+      min-width: 0;
     }
     .pdb-entry-card:hover { border-color:rgba(139,92,246,0.4); box-shadow:0 8px 30px rgba(139,92,246,0.15); transform:translateY(-3px); }
     .pdb-entry-avatar {
@@ -1270,16 +1273,16 @@ function _pdb_styles() {
       color:#fff; font-size:26px; font-weight:900; overflow:hidden;
       box-shadow: 0 4px 16px rgba(139,92,246,0.35);
     }
-    .pdb-entry-body  { text-align:center; width:100%; }
-    .pdb-entry-name  { font-size:15px; font-weight:800; color:#f1f5f9; }
-    .pdb-entry-phone { font-size:12px; color:#64748b; margin-top:3px; }
-    .pdb-entry-notes { font-size:11px; color:#64748b; margin-top:4px; }
+    .pdb-entry-body  { text-align:center; width:100%; min-width:0; }
+    .pdb-entry-name  { font-size:15px; font-weight:800; color:var(--text-main); }
+    .pdb-entry-phone { font-size:12px; color:var(--text-muted); margin-top:3px; }
+    .pdb-entry-notes { font-size:11px; color:var(--text-muted); margin-top:4px; }
     .pdb-entry-chips { display:flex; justify-content:center; flex-wrap:wrap; gap:5px; margin-top:8px; }
     .pdb-entry-actions { position:absolute; top:10px; left:10px; display:flex; gap:4px; opacity:0; transition:opacity 0.15s; }
     .pdb-entry-card:hover .pdb-entry-actions { opacity:1; }
 
     /* ── Chips ── */
-    .pdb-stat-chip { font-size:11px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:20px; padding:3px 10px; color:#94a3b8; white-space:nowrap; font-family:'Cairo',sans-serif; }
+    .pdb-stat-chip { font-size:11px; background:var(--bg-secondary); border:1px solid var(--border); border-radius:20px; padding:3px 10px; color:var(--text-secondary); white-space:nowrap; font-family:'Cairo',sans-serif; }
     .pdb-chip-warn { background:rgba(245,158,11,0.1); border-color:rgba(245,158,11,0.25); color:#f59e0b; }
     .pdb-chip-ok   { background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.25); color:#10b981; }
 
@@ -1287,29 +1290,29 @@ function _pdb_styles() {
     .pdb-provider-hero { display:flex; align-items:flex-start; gap:20px; background:rgba(139,92,246,0.07); border:1.5px solid rgba(139,92,246,0.18); border-radius:20px; padding:24px; margin-bottom:24px; flex-wrap:wrap; }
     .pdb-provider-avatar-lg { width:76px; height:76px; min-width:76px; border-radius:50%; background:linear-gradient(135deg,#8b5cf6,#6366f1); display:flex; align-items:center; justify-content:center; color:#fff; font-size:30px; font-weight:900; box-shadow:0 6px 20px rgba(139,92,246,0.4); }
     .pdb-provider-hero-info { flex:1; min-width:0; }
-    .pdb-provider-name { font-size:20px; font-weight:900; margin:0 0 10px; color:#f1f5f9; }
+    .pdb-provider-name { font-size:20px; font-weight:900; margin:0 0 10px; color:var(--text-main); }
     .pdb-provider-meta-row { display:flex; flex-wrap:wrap; gap:6px; }
-    .pdb-meta-badge { font-size:12px; padding:4px 12px; border-radius:20px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); color:#cbd5e1; font-family:'Cairo',sans-serif; }
+    .pdb-meta-badge { font-size:12px; padding:4px 12px; border-radius:20px; background:var(--bg-secondary); border:1px solid var(--border); color:var(--text-secondary); font-family:'Cairo',sans-serif; }
     .pdb-badge-warn { background:rgba(245,158,11,0.1); border-color:rgba(245,158,11,0.25); color:#f59e0b; }
     .pdb-badge-ok   { background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.25); color:#10b981; }
-    .pdb-provider-notes { font-size:13px; color:#94a3b8; margin-top:10px; line-height:1.6; }
+    .pdb-provider-notes { font-size:13px; color:var(--text-muted); margin-top:10px; line-height:1.6; }
 
     /* ── العناوين ── */
     .pdb-section-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
-    .pdb-section-title  { font-size:17px; font-weight:800; margin:0; color:#f1f5f9; }
-    .pdb-addresses-list { display:flex; flex-direction:column; gap:14px; }
-    .pdb-address-card   { background:rgba(255,255,255,0.04); border:1.5px solid rgba(255,255,255,0.08); border-radius:16px; padding:18px; }
+    .pdb-section-title  { font-size:17px; font-weight:800; margin:0; color:var(--text-main); }
+    .pdb-addresses-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); gap:14px; }
+    .pdb-address-card   { background:var(--bg-card); border:1.5px solid var(--border); border-radius:16px; padding:18px; min-width:0; }
     .pdb-address-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px; }
     .pdb-address-label-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .pdb-address-label  { font-size:14px; font-weight:800; color:#f1f5f9; }
+    .pdb-address-label  { font-size:14px; font-weight:800; color:var(--text-main); }
     .pdb-map-link       { font-size:12px; color:#8b5cf6; text-decoration:none; padding:3px 10px; border:1px solid rgba(139,92,246,0.3); border-radius:8px; transition:background 0.15s; font-family:'Cairo',sans-serif; }
     .pdb-map-link:hover { background:rgba(139,92,246,0.12); }
     .pdb-address-actions { display:flex; gap:4px; }
-    .pdb-address-text   { font-size:13px; color:#94a3b8; margin-bottom:8px; }
+    .pdb-address-text   { font-size:13px; color:var(--text-secondary); margin-bottom:8px; }
     .pdb-coords-row     { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
     .pdb-coord-chip     { font-size:11px; font-family:monospace; background:rgba(139,92,246,0.08); color:#8b5cf6; border:1px solid rgba(139,92,246,0.2); border-radius:6px; padding:2px 8px; }
     .pdb-images-strip   { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; align-items:flex-end; }
-    .pdb-img-wrap       { position:relative; width:84px; height:84px; border-radius:12px; overflow:hidden; border:1.5px solid rgba(255,255,255,0.1); flex-shrink:0; }
+    .pdb-img-wrap       { position:relative; width:84px; height:84px; border-radius:12px; overflow:hidden; border:1.5px solid var(--border); flex-shrink:0; }
     .pdb-img-wrap img   { width:100%; height:100%; object-fit:cover; }
     .pdb-img-del        { position:absolute; top:3px; right:3px; background:rgba(239,68,68,0.9); color:#fff; border:none; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:11px; line-height:1; }
     .pdb-add-img-btn    { padding:8px 14px; border:1.5px dashed rgba(139,92,246,0.35); border-radius:12px; background:rgba(139,92,246,0.04); color:#8b5cf6; cursor:pointer; font-family:'Cairo',sans-serif; font-size:12px; font-weight:700; transition:all 0.15s; white-space:nowrap; }
@@ -1319,25 +1322,26 @@ function _pdb_styles() {
     .pdb-btn           { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:10px 20px; border:none; border-radius:12px; font-family:'Cairo',sans-serif; font-size:14px; font-weight:700; cursor:pointer; transition:all 0.15s; }
     .pdb-btn-primary   { background:linear-gradient(135deg,#8b5cf6,#7c3aed); color:#fff; box-shadow:0 3px 12px rgba(139,92,246,0.35); }
     .pdb-btn-primary:hover { filter:brightness(1.12); transform:translateY(-1px); box-shadow:0 6px 18px rgba(139,92,246,0.4); }
-    .pdb-btn-secondary { background:rgba(255,255,255,0.06); color:#e2e8f0; border:1.5px solid rgba(255,255,255,0.1); }
-    .pdb-btn-secondary:hover { border-color:#8b5cf6; color:#c4b5fd; background:rgba(139,92,246,0.08); }
+    .pdb-btn-secondary { background:var(--bg-secondary); color:var(--text-main); border:1.5px solid var(--border); }
+    .pdb-btn-secondary:hover { border-color:#8b5cf6; color:var(--primary); background:rgba(139,92,246,0.08); }
     .pdb-btn-sm        { padding:6px 14px; font-size:13px; border-radius:9px; }
-    .pdb-icon-btn      { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:9px; padding:6px 9px; cursor:pointer; font-size:14px; transition:all 0.15s; line-height:1; }
+    .pdb-icon-btn      { background:var(--bg-secondary); border:1px solid var(--border); border-radius:9px; padding:6px 9px; cursor:pointer; font-size:14px; transition:all 0.15s; line-height:1; color:var(--text-main); }
     .pdb-icon-btn:hover { border-color:#8b5cf6; background:rgba(139,92,246,0.1); }
     .pdb-icon-btn.danger:hover { border-color:#ef4444; background:rgba(239,68,68,0.1); }
 
     /* ── فارغ ── */
     .pdb-empty       { text-align:center; padding:56px 20px; background:rgba(139,92,246,0.03); border:2px dashed rgba(139,92,246,0.15); border-radius:20px; }
     .pdb-empty-icon  { font-size:52px; margin-bottom:16px; }
-    .pdb-empty h3    { color:#94a3b8; font-family:'Cairo',sans-serif; margin:0 0 8px; font-size:18px; font-weight:800; }
-    .pdb-empty p     { color:#475569; margin:0 0 20px; font-size:13px; }
+    .pdb-empty h3    { color:var(--text-secondary); font-family:'Cairo',sans-serif; margin:0 0 8px; font-size:18px; font-weight:800; }
+    .pdb-empty p     { color:var(--text-muted); margin:0 0 20px; font-size:13px; }
 
     @media (max-width:768px) {
-      .pdb-cats-grid    { grid-template-columns:repeat(2,1fr); }
-      .pdb-entries-grid { grid-template-columns:1fr; }
+      .pdb-cats-grid    { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      .pdb-entries-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
     }
     @media (max-width:480px) {
-      .pdb-cats-grid    { grid-template-columns:1fr; }
+      .pdb-cats-grid    { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      .pdb-entries-grid { grid-template-columns:minmax(0,1fr); }
       .pdb-provider-hero { flex-direction:column; align-items:center; text-align:center; }
     }
   </style>`;

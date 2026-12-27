@@ -212,37 +212,7 @@
     await render();
   };
 
-  // Wrap renderMyOrders so each order shows a timeline + cancel button.
-  setTimeout(() => {
-    const orig = window.renderMyOrders;
-    if (typeof orig !== 'function') return;
-    window.renderMyOrders = function () {
-      let html = orig.apply(this, arguments);
-      // Append a "details" panel below the table summarizing each order's timeline.
-      const u = State.currentUser; if (!u) return html;
-      const orders = (AppData.orders||[]).filter(o => o.customerId === u.uid)
-        .sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0))
-        .slice(0, 6);
-      if (!orders.length) return html;
-      const cards = orders.map(o => `
-        <div class="ph18-mo-card">
-          <div class="ph18-mo-h">
-            <span>${o.svcIcon||'🔷'} ${escHtml(o.svcName||'طلب')}</span>
-            <span class="ph18-mo-id">#${o.orderId||o.id?.slice(0,6)}</span>
-          </div>
-          ${ph18_orderTimeline(o)}
-          ${['pending','accepted'].includes(o.status) ? `
-            <button class="btn btn-sm btn-danger" style="margin-top:8px" onclick="ph18_cancelOrder('${o.id}')">❌ إلغاء الطلب</button>
-          ` : ''}
-        </div>`).join('');
-      const block = `<div class="ph18-mo-wrap">
-        <h3 style="margin:24px 0 12px">📍 تتبّع آخر طلباتك</h3>
-        ${cards}
-      </div>`;
-      // Append before the closing </div>#app-content (last </div>).
-      return html.replace(/<\/div>\s*$/, block + '</div>');
-    };
-  }, 1500);
+  // ── تتبّع وإلغاء الطلبات مُدار بالكامل داخل renderMyOrders + driver-flow + RejApproval ──
 
   // ══════════════════════════════════════════════════════════════════
   //  4) GLOBAL SEARCH overlay
@@ -311,21 +281,29 @@
     box.innerHTML = html.join('');
   };
 
-  // Inject search button into the navbar via DOM mutation observer.
+  // Inject search button right next to the notifications bell inside .nav-user.
   function injectSearchBtn() {
     const nw = document.getElementById('navbar-wrap');
     if (!nw) return;
     if (nw.querySelector('.ph18-nav-search')) return;
-    const target = nw.querySelector('.nav-actions, .navbar-actions, .navbar, nav, header');
-    if (!target) return;
+    const notifTarget = nw.querySelector('#nav-notif-target');
+    const navUser = notifTarget ? notifTarget.parentElement : nw.querySelector('.nav-user, .nav-actions, .navbar-actions, .navbar, nav, header');
+    if (!navUser) return;
     const btn = document.createElement('button');
     btn.className = 'ph18-nav-search';
     btn.title = 'بحث';
-    btn.innerHTML = '🔎';
+    btn.setAttribute('aria-label', 'بحث');
+    btn.innerHTML = `<svg class="ph18-search-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"></circle><line x1="20.5" y1="20.5" x2="16.35" y2="16.35"></line></svg>`;
     btn.onclick = () => ph18_openSearch();
-    target.appendChild(btn);
+    if (notifTarget && notifTarget.parentElement === navUser) {
+      notifTarget.insertAdjacentElement('afterend', btn);
+    } else {
+      navUser.appendChild(btn);
+    }
   }
-  setInterval(injectSearchBtn, 700);
+  window.addEventListener('mahjooz:rendered', injectSearchBtn);
+  if (document.readyState !== 'loading') setTimeout(injectSearchBtn, 400);
+  else document.addEventListener('DOMContentLoaded', () => setTimeout(injectSearchBtn, 400));
 
   // ══════════════════════════════════════════════════════════════════
   //  5) STATIC PAGES: about / terms / privacy / help
@@ -408,7 +386,9 @@
       <a onclick="navigate('privacy')">الخصوصية</a>`;
     f.appendChild(wrap);
   }
-  setInterval(injectFooterLinks, 800);
+  window.addEventListener('mahjooz:rendered', injectFooterLinks);
+  if (document.readyState !== 'loading') setTimeout(injectFooterLinks, 400);
+  else document.addEventListener('DOMContentLoaded', () => setTimeout(injectFooterLinks, 400));
 
   // ══════════════════════════════════════════════════════════════════
   //  6) PROFILE MENU additions: favorites + addresses + install
@@ -426,7 +406,9 @@
     else menu.insertAdjacentHTML('beforeend', items);
     menu.dataset.ph18Done = '1';
   }
-  setInterval(injectProfileMenuItems, 700);
+  window.addEventListener('mahjooz:rendered', injectProfileMenuItems);
+  if (document.readyState !== 'loading') setTimeout(injectProfileMenuItems, 400);
+  else document.addEventListener('DOMContentLoaded', () => setTimeout(injectProfileMenuItems, 400));
 
   // ══════════════════════════════════════════════════════════════════
   //  7) PWA install prompt + first-visit onboarding
@@ -699,8 +681,30 @@
   .ph18-tl-row.cancelled { color:#ef4444; background:rgba(239,68,68,.06); }
   .ph18-tl-ic { width:22px; text-align:center; }
   /* Search */
-  .ph18-nav-search { background:transparent; border:0; font-size:20px; cursor:pointer; padding:8px 12px; border-radius:50%; transition:background .15s; }
-  .ph18-nav-search:hover { background:rgba(124,58,237,.1); }
+  .ph18-nav-search {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: var(--glass-bg, rgba(255,255,255,0.08));
+    border: 1.5px solid var(--border, rgba(255,255,255,0.12));
+    color: var(--text-main, #f1f5f9);
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+    padding: 0;
+    transition: all 0.2s ease;
+  }
+  .ph18-nav-search:hover {
+    background: rgba(124,58,237,0.15);
+    border-color: rgba(124,58,237,0.4);
+    color: #a78bfa;
+    transform: scale(1.05);
+  }
+  .ph18-nav-search:active {
+    transform: scale(0.96);
+  }
+  .ph18-search-svg {
+    width: 18px; height: 18px; stroke: currentColor; flex-shrink: 0;
+  }
   .ph18-search-overlay { position:fixed; inset:0; background:rgba(15,23,42,.7); backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:flex-start; justify-content:center; padding:80px 20px; }
   .ph18-search-box { background:var(--bg-card,#fff); width:100%; max-width:640px; border-radius:18px; box-shadow:0 20px 60px rgba(0,0,0,.4); overflow:hidden; }
   .ph18-search-bar { display:flex; align-items:center; padding:14px 18px; border-bottom:1px solid var(--border); }

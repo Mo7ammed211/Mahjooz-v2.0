@@ -42,6 +42,7 @@
     { cat: 'order',   key: 'cancellation',  icon: '🚫', label: 'إلغاء الطلبات',           desc: 'السماح للعميل بإلغاء طلبه',             hasMaint: false, color: '#ef4444' },
     { cat: 'order',   key: 'live_tracking', icon: '📍', label: 'التتبع الحيّ للتوصيل',    desc: 'خريطة تتبع مسار المندوب لحظياً',        hasMaint: false, color: '#06b6d4' },
     { cat: 'order',   key: 'order_notes',   icon: '📝', label: 'ملاحظات الطلب',           desc: 'حقل ملاحظات وتعليمات التوصيل',          hasMaint: false, color: '#94a3b8' },
+    { cat: 'order',   key: 'inspection',    icon: '🔍', label: 'نظام المعاينة للمنتجات',   desc: 'زر طلب معاينة في متاجر التأجير ومتاجر محجوز (توصيل ذهاب+إياب)', hasMaint: false, color: '#8b5cf6' },
 
     // ══ المدفوعات والمحافظ ════════════════════════════════════
     { cat: 'payments', key: 'wallet',      icon: '👛', label: 'المحفظة الإلكترونية',   desc: 'محفظة رصيد العملاء والمزوّدين',          hasMaint: false, color: '#10b981' },
@@ -106,6 +107,7 @@
     live_tracking:  [`[onclick*="ph10_"], [id*="live-track"], .tracking-section,
                      .track-order-btn, [onclick*="trackOrder"] { display:none!important; }`],
     order_notes:    [`[data-feature="order_notes"], .order-notes-field { display:none!important; }`],
+    inspection:     [`[data-feature="inspection"], .inspection-request-btn { display:none!important; }`],
 
     // المدفوعات
     wallet:         [`[onclick*="navigate('wallet"],.wallet-btn,.wallet-section,

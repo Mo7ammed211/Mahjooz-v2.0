@@ -29,6 +29,10 @@
 
   /* ── إيجاد موقع مزود الخدمة من الطلب ──────────────── */
   function _getProviderCoords(order) {
+    if (window.VLoc && typeof window.VLoc.getPrimaryPickupCoords === 'function') {
+      const vp = window.VLoc.getPrimaryPickupCoords(order);
+      if (vp) return { lat: vp.lat, lng: vp.lng, name: vp.label };
+    }
     const provId = order.providerUid || order.vendorId || order.providerId;
     if (!provId) return null;
     const prov = (AppData.users || []).find(u => u.id === provId || u.uid === provId);

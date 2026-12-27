@@ -68,7 +68,7 @@
   function browserNotify(title, body) {
     try {
       if (Notification.permission === 'granted') {
-        new Notification(title, { body, icon: '/icons/icon-192.png', dir: 'rtl', lang: 'ar' });
+        new Notification(title, { body, icon: '/icons/icon-192.svg', dir: 'rtl', lang: 'ar' });
       } else if (Notification.permission !== 'denied') {
         Notification.requestPermission().then(p => {
           if (p === 'granted') new Notification(title, { body, icon: '/icons/icon-192.png', dir: 'rtl', lang: 'ar' });
@@ -221,6 +221,8 @@
     const tooOld    = createdMs && createdMs < DA.attachedAt - 1000;
 
     if (isNew) {
+      DA._lastStatus = DA._lastStatus || {};
+      DA._lastStatus[id] = d.status;
       if (DA.seenIds.has(id) || tooOld) { DA.seenIds.add(id); return; }
       DA.seenIds.add(id);
       const title = '🚚 طلب توصيل جديد!';
@@ -238,10 +240,18 @@
       DA._lastStatus[id] = newStatus;
 
       const statusLabels = {
-        accepted:    'تم قبول الطلب ✅',
-        cancelled:   'تم إلغاء الطلب ❌',
-        completed:   'اكتمل الطلب ✅',
-        delivered:   'تم التسليم 📦',
+        accepted:                      '✅ تم قبول الطلب — ابدأ الاستلام',
+        provider_accepted:             '🔄 جهّز المزود الطلب — بانتظار موافقتك',
+        inspection_customer_accepted:  '💳 وافق العميل على المعاينة — بانتظار السداد',
+        inspection_accepted_paid:      '🧾 أكمل العميل السداد — صور الإيصال وأغلق الطلب',
+        inspection_rejected_returning: '↩️ رفض العميل المعاينة — أرجع الطلب للمزود',
+        returning_to_provider:         '↩️ توجّه لإرجاع الطلب لمزود الخدمة',
+        at_provider_return:            '🏪 وصلت لمزود الخدمة — أكد إغلاق الإرجاع',
+        returned:                      '🔄 تم إرجاع الطلب وإغلاقه',
+        rejection_pending:             '⏳ طلب رفض معلق — بانتظار قرار الإدارة',
+        cancelled:                     '❌ تم إلغاء الطلب',
+        completed:                     '🎉 اكتمل الطلب بنجاح',
+        delivered:                     '📦 تم التسليم بنجاح',
       };
       if (prevStatus && prevStatus !== newStatus && statusLabels[newStatus]) {
         const title = `${statusLabels[newStatus]}`;

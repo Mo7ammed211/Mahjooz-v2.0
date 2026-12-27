@@ -96,7 +96,8 @@ function _ph36_showPromptBanner(o) {
 // ══════════════════════════════════════════════════════════════════
 window.ph36_showOrderRatingModal = function (orderId) {
   document.getElementById('ph36-prompt-banner')?.remove();
-  const o = (AppData?.orders || []).find(x => x.id === orderId);
+  const merged = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData?.orders || []);
+  const o = merged.find(x => x.id === orderId || x.orderId === orderId);
   if (!o) { toast('لم يتم العثور على الطلب', 'error'); return; }
 
   const u          = State?.currentUser;
@@ -132,8 +133,8 @@ window.ph36_showOrderRatingModal = function (orderId) {
       <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,rgba(139,92,246,.1),rgba(139,92,246,.04));padding:14px;border-radius:14px;margin-bottom:20px">
         <span style="font-size:36px">${o.svcIcon || (isStore ? '🏪' : '🔷')}</span>
         <div>
-          <div style="font-weight:700;font-size:15px">${o.svcName || 'الطلب'}</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${o.vendorName || ''}${driverName ? ' · 🚗 ' + driverName : ''}</div>
+          <div style="font-weight:700;font-size:15px">${escHtml(o.svcName || 'الطلب')}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">🛡️ إدارة محجوز${driverName ? ' · 🚗 ' + escHtml(driverName) : ''}</div>
         </div>
       </div>
 

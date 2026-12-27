@@ -8,11 +8,77 @@
 // SECTION 1 — Cart State & Core Functions
 // ───────────────────────────────────────────────────────
 if (!window.__ph43Cart) window.__ph43Cart = [];
+window.__ph43CartHydratedUid = window.__ph43CartHydratedUid || null;
 
-window.ph43_getCart    = () => window.__ph43Cart;
-window.ph43_setCart    = (c) => { window.__ph43Cart = c; ph43_updateCartBadge(); };
-window.ph43_cartTotal  = () => window.__ph43Cart.reduce((s, i) => s + i.price * i.qty, 0);
-window.ph43_cartCount  = () => window.__ph43Cart.reduce((s, i) => s + i.qty, 0);
+function _ph43CartStorageKey() {
+  const uid = (typeof State !== 'undefined' && State.currentUser?.uid) ? State.currentUser.uid : 'guest';
+  return 'mahjooz_cart_v2_' + uid;
+}
+function _ph43SaveCartToStorage(cart) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(_ph43CartStorageKey(), JSON.stringify(Array.isArray(cart) ? cart : []));
+    }
+  } catch (_) {}
+}
+function _ph43HydrateCartFromStorage(force) {
+  try {
+    const uid = (typeof State !== 'undefined' && State.currentUser?.uid) ? State.currentUser.uid : 'guest';
+    const uidSwitched = window.__ph43CartHydratedUid !== uid;
+    if (!force && !uidSwitched) return;
+    window.__ph43CartHydratedUid = uid;
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(_ph43CartStorageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          window.__ph43Cart = parsed;
+          return;
+        }
+      }
+    }
+    if (force || uidSwitched) window.__ph43Cart = [];
+  } catch (_) {
+    window.__ph43Cart = [];
+  }
+}
+
+window.ph43_itemSubtotal = function (i) {
+  if (!i) return 0;
+  const price = Number(i.price || 0);
+  if (i.type === 'rental') {
+    const days = Math.max(1, Number(i.rentalDays || 1));
+    return Math.round(price * days);
+  }
+  if (i.type === 'booking') {
+    const days = Math.max(1, Array.isArray(i.bookingDates) && i.bookingDates.length ? i.bookingDates.length : Number(i.qty || 1));
+    return Math.round(price * days);
+  }
+  return Math.round(price * Math.max(1, Number(i.qty || 1)));
+};
+
+window.ph43_getCart    = () => { _ph43HydrateCartFromStorage(false); return window.__ph43Cart; };
+window.ph43_setCart    = (c) => {
+  window.__ph43CartHydratedUid = (typeof State !== 'undefined' && State.currentUser?.uid) ? State.currentUser.uid : 'guest';
+  window.__ph43Cart = Array.isArray(c) ? c : [];
+  _ph43SaveCartToStorage(window.__ph43Cart);
+  if (!window.__ph43Cart.length) window.__ph43CartCoupon = null;
+  ph43_updateCartBadge();
+};
+window.ph43_cartTotal  = () => ph43_getCart().reduce((s, i) => s + window.ph43_itemSubtotal(i), 0);
+window.ph43_cartCount  = () => ph43_getCart().reduce((s, i) => s + Math.max(1, Number(i.qty || 1)), 0);
+
+window.ph43_getCartCouponDiscount = function (baseSubtotal) {
+  const c = window.__ph43CartCoupon;
+  if (!c) return 0;
+  const base = Number(baseSubtotal != null ? baseSubtotal : ph43_cartTotal()) || 0;
+  if (base <= 0) return 0;
+  const minVal = Number(c.minOrderValue ?? c.minOrder ?? 0);
+  if (minVal > 0 && base < minVal) return 0;
+  const kind = (c.kind === 'percent' || c.type === 'percentage' || c.type === 'percent') ? 'percent' : 'fixed';
+  const val = Number(c.value ?? c.discountValue ?? 0);
+  return kind === 'percent' ? Math.round(base * (val / 100)) : Math.min(val, base);
+};
 
 window.ph43_updateCartBadge = function () {
   const badge = document.getElementById('ph43-cart-badge');
@@ -43,39 +109,74 @@ window.ph43_addToCart = function (productId, storeId, selectedTier = null) {
     return;
   }
 
-  const cartItemKey = selectedTier ? `${productId}_${selectedTier.name}` : productId;
-  const displayName = selectedTier ? `${product.name} (${selectedTier.name})` : product.name;
-  const finalPrice  = selectedTier ? selectedTier.price : product.price;
+  // Block silent cart add when product has variants/tiers and none was explicitly chosen
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(product) : (Array.isArray(product.tiers) && product.tiers.length > 0);
+  if (hasVars && !selectedTier) {
+    ph43_showProductDetails(productId, storeId);
+    return false;
+  }
+
+  const varKey      = selectedTier ? (selectedTier.variantId || selectedTier.id || selectedTier.name || selectedTier.label) : '';
+  const cartItemKey = selectedTier ? `${productId}__${varKey}` : productId;
+  const variantLabel = selectedTier ? (selectedTier.label || selectedTier.name || '') : null;
+  const displayName = variantLabel ? `${product.name} (${variantLabel})` : product.name;
+  const finalPrice  = selectedTier ? Number(selectedTier.price || 0) : Number(product.price || 0);
+
+  const rawMaxStock = selectedTier
+    ? (selectedTier.stockQty !== undefined ? selectedTier.stockQty : selectedTier.stock)
+    : (product.stockQty !== undefined && product.stockQty !== null && product.stockQty !== '' ? product.stockQty : product.stock);
+  const hasStockCap = rawMaxStock !== undefined && rawMaxStock !== null && rawMaxStock !== '' && Number.isFinite(Number(rawMaxStock));
+  const maxStock    = hasStockCap ? Number(rawMaxStock) : null;
+
+  if ((hasStockCap && maxStock <= 0) || selectedTier?.stockStatus === 'out_of_stock') {
+    toast('🚫 نفذت كمية هذا الخيار في المخزون حالياً', 'warning');
+    return false;
+  }
 
   const cart     = ph43_getCart();
   const existing = cart.find(i => i.productId === cartItemKey);
   if (existing) {
+    if (hasStockCap && existing.qty >= maxStock) {
+      toast(`⚠️ الحد الأقصى المتاح في المخزون لهذا المنتج هو ${maxStock}`, 'warning');
+      return false;
+    }
     existing.qty += 1;
+    if (hasStockCap) existing.maxStock = maxStock;
   } else {
     cart.push({
       productId: cartItemKey,
+      baseProductId: productId,
       type: 'store',
       storeId,
       storeName: store.name,
       storeIcon: store.icon || '🏪',
       name: displayName,
+      baseName: product.name,
       price: finalPrice,
       qty: 1,
-      image: product.imageBase64 || null,
-      tierName: selectedTier ? selectedTier.name : null
+      maxStock: hasStockCap ? maxStock : null,
+      image: selectedTier?.imageBase64 || product.imageBase64 || null,
+      tierName: variantLabel,
+      variantId: selectedTier?.variantId || selectedTier?.id || null,
+      variantLabel: variantLabel,
+      variantAttrs: selectedTier?.attrs || null,
+      sku: selectedTier?.sku || product.sku || null
     });
   }
   ph43_setCart(cart);
   toast(`✅ أُضيف "${displayName}" للسلة`, 'success');
   ph43_refreshProductBtn(productId);
+  return true;
 };
 
 window.ph43_removeFromCart = function (productId) {
-  ph43_setCart(ph43_getCart().filter(i => i.productId !== productId));
+  const prevCart = ph43_getCart();
+  const removed = prevCart.find(i => i.productId === productId);
+  ph43_setCart(prevCart.filter(i => i.productId !== productId));
   ph43_renderCartBody();
-  
+
   // Refresh base product button badge after removal
-  const baseId = productId.split('_')[0];
+  const baseId = removed?.baseProductId || (productId.includes('__') ? productId.split('__')[0] : productId.split('_')[0]);
   ph43_refreshProductBtn(baseId);
 };
 
@@ -83,11 +184,26 @@ window.ph43_changeQty = function (productId, delta) {
   const cart = ph43_getCart();
   const item  = cart.find(i => i.productId === productId);
   if (!item) return;
-  item.qty = Math.max(1, item.qty + delta);
+  const nextQty = Math.max(1, item.qty + delta);
+  const baseId = item.baseProductId || (productId.includes('__') ? productId.split('__')[0] : productId.split('_')[0]);
+  const prod = (AppData.storeProducts || []).find(p => p.id === baseId);
+  let matchedVar = null;
+  if (prod && (item.variantId || item.variantLabel || item.tierName)) {
+    const vars = window.VariantsEngine ? window.VariantsEngine.getNormalizedVariants(prod) : (prod.tiers || []);
+    matchedVar = vars.find(v => (item.variantId && v.id === item.variantId) || v.label === (item.variantLabel || item.tierName) || v.name === (item.variantLabel || item.tierName));
+  }
+  const rawMax = matchedVar
+    ? matchedVar.stockQty
+    : (item.maxStock !== undefined && item.maxStock !== null && item.maxStock !== '' ? item.maxStock : (prod?.stockQty ?? prod?.stock));
+  const maxStock = (rawMax !== undefined && rawMax !== null && rawMax !== '') ? Number(rawMax) : NaN;
+  if (delta > 0 && Number.isFinite(maxStock) && maxStock >= 0 && nextQty > maxStock) {
+    toast(`⚠️ المتاح في المخزون حالياً ${maxStock} فقط`, 'warning');
+    return;
+  }
+  item.qty = nextQty;
   ph43_setCart(cart);
   ph43_renderCartBody();
-  
-  const baseId = productId.split('_')[0];
+
   ph43_refreshProductBtn(baseId);
 };
 
@@ -96,26 +212,26 @@ window.ph43_clearCart = function () {
   const oldCart = ph43_getCart();
   ph43_setCart([]);
   closeModal();
-  
+
   // Refresh all buttons
   oldCart.forEach(item => {
-    const baseId = item.productId.split('_')[0];
+    const baseId = item.baseProductId || (item.productId.includes('__') ? item.productId.split('__')[0] : item.productId.split('_')[0]);
     ph43_refreshProductBtn(baseId);
   });
 };
 
 window.ph43_refreshProductBtn = function (productId) {
   document.querySelectorAll(`[data-ph43-pid="${productId}"]`).forEach(btn => {
-    const items = ph43_getCart().filter(i => i.productId === productId || i.productId.startsWith(productId + '_'));
+    const items = ph43_getCart().filter(i => i.baseProductId === productId || i.productId === productId || i.productId.startsWith(productId + '__') || i.productId.startsWith(productId + '_'));
     const totalQty = items.reduce((s, i) => s + i.qty, 0);
     const product = (AppData.storeProducts || []).find(p => p.id === productId);
-    const hasTiers = product && product.tiers && product.tiers.length > 0;
-    
+    const hasTiers = product && (window.VariantsEngine ? window.VariantsEngine.hasVariants(product) : (product.tiers && product.tiers.length > 0));
+
     if (totalQty > 0) {
       btn.innerHTML = `🛒 <span>${totalQty} في السلة</span>`;
       btn.classList.add('in-cart');
     } else {
-      btn.innerHTML = `🛒 <span>${hasTiers ? 'اختر الفئة' : 'أضف للسلة'}</span>`;
+      btn.innerHTML = `🛒 <span>${hasTiers ? 'اختر المواصفات' : 'أضف للسلة'}</span>`;
       btn.classList.remove('in-cart');
     }
   });
@@ -262,11 +378,15 @@ window.bk_updateConfirmBtn = function () {
 };
 
 // ── Show date picker modal for booking service ──
-window.svc_showBookingDateModal = function (svcId) {
+window.svc_showBookingDateModal = function (svcId, preselectedVariant = null) {
   const svc = AppData.services.find(s => s.id === svcId);
   if (!svc) return;
-  const dispPrice = svc_calculatePriceForPeriod(svc, 'morning');
-  const priceText = dispPrice ? dispPrice.toLocaleString('ar-YE') + ' ريال' : 'السعر عند التواصل';
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(svc) : (svc.tiers && svc.tiers.length > 0);
+  const priceSum = window.VariantsEngine ? window.VariantsEngine.getPriceSummary(svc) : { minPrice: svc.price || 0, hasUniformPrice: true };
+  const dispPrice = hasVars ? priceSum.minPrice : svc_calculatePriceForPeriod(svc, 'morning');
+  const priceText = hasVars
+    ? (priceSum.hasUniformPrice ? `${dispPrice.toLocaleString('ar-YE')} ريال` : `من ${dispPrice.toLocaleString('ar-YE')} ريال`)
+    : (dispPrice ? dispPrice.toLocaleString('ar-YE') + ' ريال' : 'السعر عند التواصل');
   const now = new Date();
 
   window.__bkCalState = {
@@ -275,7 +395,23 @@ window.svc_showBookingDateModal = function (svcId) {
     year: now.getFullYear(),
     month: now.getMonth(),
     period: 'morning',
+    hasVars
   };
+
+  const varSelectorHtml = hasVars && window.VariantsEngine
+    ? window.VariantsEngine.renderSelectorHTML('svc_cal_' + svcId, svc, {
+        currency: 'ريال',
+        preselected: preselectedVariant,
+        onChange: (matchedVar, _sels, isComplete) => {
+          const priceEl = document.getElementById('bk-strip-price-val');
+          if (priceEl) {
+            priceEl.textContent = (matchedVar && isComplete)
+              ? `${Number(matchedVar.price || 0).toLocaleString('ar-YE')} ريال`
+              : priceText;
+          }
+        }
+      })
+    : '';
 
   openModal(`
     <div class="modal-header" style="padding-bottom:10px">
@@ -289,6 +425,8 @@ window.svc_showBookingDateModal = function (svcId) {
         <span class="bk-strip-name">${escHtml(svc.name)}</span>
         <span class="bk-strip-price" id="bk-strip-price-val">${priceText}</span>
       </div>
+
+      ${varSelectorHtml}
 
       <div class="bk-calendar-wrap">
         <div class="bk-cal-header">
@@ -335,29 +473,42 @@ window.svc_showBookingDateModal = function (svcId) {
 // ── Confirm and add booking to cart ──
 window.bk_confirmDates = function () {
   const s = window.__bkCalState;
-  if (!s || s.selectedDates.size === 0) { toast('اختر يوماً واحداً على الأقل', 'error'); return; }
+  if (!s) return;
 
   const svc = AppData.services.find(sv => sv.id === s.svcId);
   if (!svc) return;
+
+  let varPayload = null;
+  if (s.hasVars && window.VariantsEngine) {
+    const check = window.VariantsEngine.validate('svc_cal_' + s.svcId);
+    if (!check.ok) return;
+    varPayload = window.VariantsEngine.buildSelectionPayload(check.variant, check.resolvedImage);
+  }
+
+  if (s.selectedDates.size === 0) { toast('اختر يوماً واحداً على الأقل', 'error'); return; }
+
   const cat = AppData.cats.find(c => c.id === svc.catId);
   const itemType = 'booking';
-  const cartKey  = `svc_${s.svcId}`;
+  const varKey   = varPayload ? (varPayload.variantId || varPayload.name) : '';
+  const cartKey  = varPayload ? `svc_${s.svcId}__${varKey}` : `svc_${s.svcId}`;
 
   const cart = ph43_getCart();
   if (cart.find(i => i.productId === cartKey)) {
-    toast('هذه الخدمة موجودة بالفعل في السلة', 'warning');
+    toast('هذه الخدمة بهذا الخيار موجودة بالفعل في السلة', 'warning');
     return;
   }
 
   const sortedDates = [...s.selectedDates].sort();
 
-  const calcPrice = svc_calculatePriceForPeriod(svc, s.period);
+  const calcPrice = varPayload ? Number(varPayload.price || 0) : svc_calculatePriceForPeriod(svc, s.period);
+  const varLabel = varPayload ? varPayload.name : null;
 
   cart.push({
     productId: cartKey,
     svcId: s.svcId,
     type: itemType,
-    name: svc.name,
+    name: varLabel ? `${svc.name} (${varLabel})` : svc.name,
+    baseName: svc.name,
     icon: svc.icon || '📅',
     price: calcPrice,
     qty: 1,
@@ -368,6 +519,10 @@ window.bk_confirmDates = function () {
     commonIssues: svc.commonIssues || [],
     bookingDates: sortedDates,
     bookingPeriod: s.period,
+    tierName: varLabel,
+    variantId: varPayload ? varPayload.variantId : null,
+    variantLabel: varLabel,
+    variantAttrs: varPayload ? varPayload.attrs : null,
   });
 
   ph43_setCart(cart);
@@ -385,12 +540,33 @@ window.bk_confirmDates = function () {
 };
 
 // ── Show date range picker for rental ──
-window.rental_showDateModal = function (productId, storeId) {
+window.rental_showDateModal = function (productId, storeId, preselectedVariant = null) {
   const p     = (AppData.rentalProducts || []).find(x => x.id === productId);
   const store = (AppData.rentalStores   || []).find(x => x.id === storeId);
   if (!p || !store) return;
 
   const todayStr = bk_todayStr();
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : false;
+  const priceSum = window.VariantsEngine ? window.VariantsEngine.getPriceSummary(p) : { hasVariants: false, minPrice: p.price || 0, hasUniformPrice: true };
+  const stripPriceText = hasVars
+    ? (priceSum.hasUniformPrice ? `${priceSum.minPrice.toLocaleString('ar-YE')} ﷼` : `يبدأ من ${priceSum.minPrice.toLocaleString('ar-YE')} ﷼`)
+    : (p.price ? p.price.toLocaleString('ar-YE') + ' ﷼' : '—');
+
+  const varSelectorHtml = hasVars && window.VariantsEngine
+    ? window.VariantsEngine.renderSelectorHTML('rent_cart_' + productId, p, {
+        heroImgId: 'rent-modal-hero-img',
+        currency: '﷼',
+        preselected: preselectedVariant,
+        onChange: (matchedVar, _sels, isComplete) => {
+          const sp = document.getElementById('rent-modal-strip-price');
+          if (sp) {
+            sp.textContent = (matchedVar && isComplete)
+              ? `${Number(matchedVar.price || 0).toLocaleString('ar-YE')} ﷼`
+              : stripPriceText;
+          }
+        }
+      })
+    : '';
 
   openModal(`
     <div class="modal-header" style="padding-bottom:10px">
@@ -401,11 +577,13 @@ window.rental_showDateModal = function (productId, storeId) {
 
       <div class="bk-svc-strip">
         <span class="bk-strip-icon">${p.imageBase64
-          ? `<img src="${p.imageBase64}" style="width:24px;height:24px;border-radius:5px;object-fit:cover;vertical-align:middle">`
+          ? `<img id="rent-modal-hero-img" src="${p.imageBase64}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle">`
           : '🏚️'}</span>
         <span class="bk-strip-name">${escHtml(p.name)} <span style="font-weight:400;color:var(--text-muted);font-size:11px">· ${escHtml(store.name)}</span></span>
-        <span class="bk-strip-price">${p.price ? p.price.toLocaleString('ar-YE') + ' ﷼' : '—'}</span>
+        <span class="bk-strip-price" id="rent-modal-strip-price">${stripPriceText}</span>
       </div>
+
+      ${varSelectorHtml}
 
       <div class="bk-rental-row">
         <div class="form-group">
@@ -478,35 +656,46 @@ window.rental_calcDuration = function () {
 };
 
 window.rental_confirmDates = function (productId, storeId) {
-  const start  = document.getElementById('rent-modal-start')?.value;
-  const end    = document.getElementById('rent-modal-end')?.value;
-  if (!start) { toast('اختر تاريخ البداية', 'error'); return; }
-  if (!end)   { toast('اختر تاريخ الانتهاء', 'error'); return; }
-  if (end < start) { toast('تاريخ الانتهاء يجب أن يكون بعد البداية', 'error'); return; }
-
   const p     = (AppData.rentalProducts || []).find(x => x.id === productId);
   const store = (AppData.rentalStores   || []).find(x => x.id === storeId);
   if (!p || !store) return;
 
-  const cartKey = `rental_${productId}`;
+  let varPayload = null;
+  if (window.VariantsEngine && window.VariantsEngine.hasVariants(p)) {
+    const check = window.VariantsEngine.validate('rent_cart_' + productId);
+    if (!check.ok) return false;
+    varPayload = window.VariantsEngine.buildSelectionPayload(check.variant, check.resolvedImage);
+  }
+
+  const start  = document.getElementById('rent-modal-start')?.value;
+  const end    = document.getElementById('rent-modal-end')?.value;
+  if (!start) { toast('اختر تاريخ البداية', 'error'); return false; }
+  if (!end)   { toast('اختر تاريخ الانتهاء', 'error'); return false; }
+  if (end < start) { toast('تاريخ الانتهاء يجب أن يكون بعد البداية', 'error'); return false; }
+
+  const varKey  = varPayload ? (varPayload.variantId || varPayload.name) : '';
+  const cartKey = varPayload ? `rental_${productId}__${varKey}` : `rental_${productId}`;
   const cart    = ph43_getCart();
   if (cart.find(i => i.productId === cartKey)) {
-    toast('هذا المنتج موجود بالفعل في السلة', 'warning');
-    return;
+    toast('هذا الخيار من المنتج موجود بالفعل في السلة', 'warning');
+    return false;
   }
 
   const period = window.__rentModalPeriod || 'morning';
   const diff   = Math.round((new Date(end) - new Date(start)) / 86400000);
+  const finalPrice = varPayload ? Number(varPayload.price || 0) : Number(p.price || 0);
+  const displayName = varPayload ? `${p.name} (${varPayload.name})` : p.name;
 
   cart.push({
     productId: cartKey,
     rentalProductId: productId,
     storeId,
     type: 'rental',
-    name: p.name,
+    name: displayName,
+    baseName: p.name,
     icon: '🏚️',
-    image: p.imageBase64 || null,
-    price: p.price || 0,
+    image: varPayload?.imageBase64 || p.imageBase64 || null,
+    price: finalPrice,
     qty: 1,
     storeName: store.name,
     taxPercent: store.taxPercent || 0,
@@ -514,64 +703,89 @@ window.rental_confirmDates = function (productId, storeId) {
     endDate: end,
     rentalDays: diff || 1,
     rentalPeriod: period,
+    tierName: varPayload ? varPayload.name : null,
+    variantId: varPayload ? varPayload.variantId : null,
+    variantLabel: varPayload ? varPayload.name : null,
+    variantAttrs: varPayload ? varPayload.attrs : null,
   });
 
   ph43_setCart(cart);
   closeModal();
 
   const periodLabel = period === 'morning' ? 'صباحاً' : 'مساءً';
-  toast(`✅ أُضيف "${p.name}" للسلة — ${diff || 1} ${diff===1?'يوم':'أيام'} (${periodLabel}) 🛒`, 'success');
+  toast(`✅ أُضيف "${displayName}" للسلة — ${diff || 1} ${diff===1?'يوم':'أيام'} (${periodLabel}) 🛒`, 'success');
 
   document.querySelectorAll(`[data-rental-cart-id="${productId}"]`).forEach(btn => {
-    btn.innerHTML = `✅ <span>في السلة</span>`;
-    btn.disabled = true;
-    btn.style.opacity = '0.75';
+    const cnt = cart.filter(i => i.rentalProductId === productId).length;
+    if (window.VariantsEngine && window.VariantsEngine.hasVariants(p)) {
+      btn.innerHTML = `✅ <span>${cnt} في السلة</span>`;
+    } else {
+      btn.innerHTML = `✅ <span>في السلة</span>`;
+      btn.disabled = true;
+      btn.style.opacity = '0.75';
+    }
   });
+  return true;
 };
 
 // ─── إضافة خدمة/مهنة للسلة ─────────────────────────────
-window.svc_addToCart = function (svcId) {
+window.svc_addToCart = function (svcId, selectedTier = null) {
   const u = State.currentUser;
-  if (!u || u.role !== 'customer') { navigate('login'); return; }
-  if (typeof checkAccountActive === 'function' && !checkAccountActive()) return;
+  if (!u || u.role !== 'customer') { navigate('login'); return false; }
+  if (typeof checkAccountActive === 'function' && !checkAccountActive()) return false;
 
   const svc = AppData.services.find(s => s.id === svcId);
-  if (!svc) return;
+  if (!svc) return false;
   if (typeof ph48_isAvailable === 'function' && !ph48_isAvailable(svc)) {
     toast('هذه الخدمة غير متاحة للطلب حالياً', 'warning');
-    return;
+    return false;
+  }
+
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(svc) : (svc.tiers && svc.tiers.length > 0);
+  if (hasVars && !selectedTier) {
+    if (typeof window.bookService === 'function') window.bookService(svcId);
+    return false;
   }
 
   const cat = AppData.cats.find(c => c.id === svc.catId);
   const isProfession = cat?.section === 'professions' || cat?.section === 'services';
 
-  const cartKey = `svc_${svcId}`;
+  const varKey  = selectedTier ? (selectedTier.variantId || selectedTier.id || selectedTier.name || selectedTier.label) : '';
+  const cartKey = selectedTier ? `svc_${svcId}__${varKey}` : `svc_${svcId}`;
   const cart    = ph43_getCart();
   if (cart.find(i => i.productId === cartKey)) {
-    toast('هذه الخدمة موجودة بالفعل في السلة', 'warning');
-    return;
+    toast('هذه الخدمة بهذا الخيار موجودة بالفعل في السلة', 'warning');
+    return false;
   }
 
   if (!isProfession) {
     // Booking items → show date picker first
     svc_showBookingDateModal(svcId);
-    return;
+    return false;
   }
+
+  const varLabel = selectedTier ? (selectedTier.label || selectedTier.name) : null;
+  const finalPrice = selectedTier ? Number(selectedTier.price || 0) : (svc.finalPrice || svc.price || 0);
 
   // Profession items → add directly, date asked at checkout
   cart.push({
     productId: cartKey,
     svcId,
     type: 'profession',
-    name: svc.name,
+    name: varLabel ? `${svc.name} (${varLabel})` : svc.name,
+    baseName: svc.name,
     icon: svc.icon || '💼',
-    price: svc.finalPrice || svc.price || 0,
+    price: finalPrice,
     qty: 1,
-    priceLabel: (!svc.finalPrice && !svc.price) ? 'السعر بعد المعاينة' : null,
+    priceLabel: (!finalPrice) ? 'السعر بعد المعاينة' : null,
     providerName: svc.providerName || svc.provider || '',
     providerUid: svc.providerUid || '',
     requiresDelivery: svc.requiresDelivery !== false,
     commonIssues: svc.commonIssues || [],
+    tierName: varLabel,
+    variantId: selectedTier?.variantId || selectedTier?.id || null,
+    variantLabel: varLabel,
+    variantAttrs: selectedTier?.attrs || null,
   });
 
   ph43_setCart(cart);
@@ -581,6 +795,7 @@ window.svc_addToCart = function (svcId) {
     btn.disabled = true;
     btn.style.opacity = '0.75';
   });
+  return true;
 };
 
 // ─── إضافة منتج تأجير للسلة ─────────────────────────────
@@ -592,25 +807,35 @@ window.rental_addToCart = function (productId, storeId) {
   const store = (AppData.rentalStores   || []).find(x => x.id === storeId);
   if (!p || !store) return;
 
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : false;
   const cartKey = `rental_${productId}`;
   const cart    = ph43_getCart();
-  if (cart.find(i => i.productId === cartKey)) {
+  if (!hasVars && cart.find(i => i.productId === cartKey)) {
     toast('هذا المنتج موجود بالفعل في السلة', 'warning');
     return;
   }
 
-  // Always show date picker first for rentals
+  // Always show date picker (with mandatory variant selector if variants exist)
   rental_showDateModal(productId, storeId);
 };
 
 // ─── دالة جلب موقع المنتج من مزوديه ───────────────────────────
-window.ph47_getProductLocationHtml = function(assignedVendors) {
+window.ph47_getProductLocationHtml = function(assignedVendors, vendorLocations = null) {
+  // الخصوصية الصارمة: مواقع المزودين والمتاجر تظهر للإدارة والمندوب فقط
+  if (!['admin', 'staff', 'driver'].includes(window.State?.currentUser?.role || '')) return '';
+
   const vendors = assignedVendors || [];
   const locations = [...new Set(
     vendors.map(vid => {
+      const vl = vendorLocations && vendorLocations[vid];
+      if (vl) {
+        const vParts = [vl.govName, vl.zoneName, vl.subzoneName].filter(Boolean);
+        if (vParts.length) return vParts.join(' › ');
+        if (vl.address) return vl.address;
+      }
       // البحث في users أولاً ثم pdb_entries
       const user  = (AppData.users||[]).find(u => u.id===vid || u.uid===vid);
-      const entry = (AppData.pdbEntries||[]).find(e => e.linkedUserId===vid);
+      const entry = (AppData.pdbEntries||[]).find(e => e.linkedUserId===vid || e.userId===vid);
       const subzone = user?.subzoneName || entry?.subzoneName;
       const zone    = user?.zoneName    || entry?.zoneName;
       const gov     = user?.govName     || entry?.govName;
@@ -675,7 +900,7 @@ function ph43_renderCartBody() {
     const items = cart.filter(i => (i.type || 'store') === sec.type);
     if (!items.length) return;
 
-    const secTotal = items.reduce((s, i) => s + ((i.price || 0) * (i.qty || 1)), 0);
+    const secTotal = items.reduce((s, i) => s + window.ph43_itemSubtotal(i), 0);
     const secTotalText = secTotal > 0 ? secTotal.toLocaleString('ar-YE') + ' ﷼' : '';
 
     html += `
@@ -709,7 +934,8 @@ function ph43_renderCartBody() {
               ? `<img src="${item.image}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;flex-shrink:0;border:1px solid var(--glass-border)">`
               : `<div style="width:48px;height:48px;border-radius:10px;background:var(--bg-secondary);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">📦</div>`}
             <div style="flex:1;min-width:0">
-              <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:2px">${escHtml(item.name)}</div>
+              <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:2px">${escHtml(item.baseName || item.name)}</div>
+              ${(item.variantLabel || item.tierName) ? `<div class="ve-cart-variant-pill">🎛️ ${escHtml(item.variantLabel || item.tierName)}</div>` : ''}
               ${item.storeName ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">🏪 ${escHtml(item.storeName)}</div>` : ''}
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 ${unitPrice ? `<span style="font-size:11px;color:var(--text-muted)">${unitPrice} ﷼ × ${item.qty}</span>` : ''}
@@ -744,11 +970,12 @@ function ph43_renderCartBody() {
             <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px">
               <div style="width:44px;height:44px;border-radius:10px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.18);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${item.icon || '📅'}</div>
               <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:13px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.name)}</div>
-                ${item.providerName ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">👤 ${escHtml(item.providerName)}</div>` : ''}
+                <div style="font-weight:700;font-size:13px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.baseName || item.name)}</div>
+                ${(item.variantLabel || item.tierName) ? `<div class="ve-cart-variant-pill">🎛️ ${escHtml(item.variantLabel || item.tierName)}</div>` : ''}
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">🛡️ إدارة محجوز</div>
                 <div style="display:flex;align-items:center;gap:6px">
-                  <span style="font-weight:800;font-size:13px;color:#3b82f6">${priceText}</span>
-                  ${isPriceSet && dates.length > 1 ? `<span style="font-size:10px;color:var(--text-muted)">× ${dates.length} أيام</span>` : ''}
+                  <span style="font-weight:800;font-size:13px;color:#3b82f6">${isPriceSet ? window.ph43_itemSubtotal(item).toLocaleString('ar-YE') + ' ﷼' : priceText}</span>
+                  ${isPriceSet && dates.length > 1 ? `<span style="font-size:10px;color:var(--text-muted)">(${item.price.toLocaleString('ar-YE')} × ${dates.length} أيام)</span>` : ''}
                 </div>
               </div>
               <button onclick="ph43_removeFromCart('${item.productId}')" style="width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(244,63,94,0.35);background:rgba(244,63,94,0.07);color:#f43f5e;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0" title="إزالة">✕</button>
@@ -774,7 +1001,8 @@ function ph43_renderCartBody() {
                   : `<div style="width:44px;height:44px;background:rgba(16,185,129,0.1);display:flex;align-items:center;justify-content:center;font-size:22px">🏚️</div>`}
               </div>
               <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:13px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.name)}</div>
+                <div style="font-weight:700;font-size:13px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.baseName || item.name)}</div>
+                ${(item.variantLabel || item.tierName) ? `<div class="ve-cart-variant-pill">🎛️ ${escHtml(item.variantLabel || item.tierName)}</div>` : ''}
                 ${item.storeName ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">🏪 ${escHtml(item.storeName)}</div>` : ''}
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                   <span style="font-size:11px;color:var(--text-muted)">${priceText} / يوم</span>
@@ -811,8 +1039,9 @@ function ph43_renderCartBody() {
           <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-top:1px solid ${sec.border};background:var(--bg-card)">
             <div style="width:44px;height:44px;border-radius:10px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.18);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${item.icon || '💼'}</div>
             <div style="flex:1;min-width:0">
-              <div style="font-weight:700;font-size:13px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.name)}</div>
-              ${item.providerName ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">👤 ${escHtml(item.providerName)}</div>` : ''}
+              <div style="font-weight:700;font-size:13px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.baseName || item.name)}</div>
+              ${(item.variantLabel || item.tierName) ? `<div class="ve-cart-variant-pill">🎛️ ${escHtml(item.variantLabel || item.tierName)}</div>` : ''}
+              <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">🛡️ إدارة محجوز</div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 <span style="font-weight:800;font-size:13px;color:#8b5cf6">${priceText}</span>
                 <span style="font-size:10px;background:rgba(139,92,246,0.1);color:#8b5cf6;border-radius:20px;padding:1px 7px;font-weight:700">مهنة متخصصة</span>
@@ -828,33 +1057,51 @@ function ph43_renderCartBody() {
     html += `</div>`;
   });
 
-  // ملخص الإجمالي
+  // ملخص الإجمالي والكوبون
   const total      = ph43_cartTotal();
+  const discount   = ph43_getCartCouponDiscount(total);
+  const netTotal   = Math.max(0, total - discount);
   const totalItems = cart.length;
   const hasApprox  = cart.some(i => i.type === 'booking' || i.type === 'profession' || i.type === 'rental');
+  const couponsAllowed = (typeof ph17_settings === 'function' ? ph17_settings()?.couponsEnabled !== false : true);
 
   html += `
+  ${couponsAllowed ? `
+  <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:6px;margin-bottom:8px">
+    <div style="font-size:12px;font-weight:700;margin-bottom:8px">🎟️ كود الخصم (الكوبون)</div>
+    <div style="display:flex;gap:8px">
+      <input class="form-control" id="ph43-cart-coupon-code" placeholder="أدخل كود الخصم..." value="${escAttr(window.__ph43CartCoupon?.code || '')}" style="text-transform:uppercase;flex:1">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="ph43_applyCartCoupon()">تطبيق</button>
+      ${window.__ph43CartCoupon ? `<button type="button" class="btn btn-danger btn-sm" onclick="ph43_removeCartCoupon()">✕</button>` : ''}
+    </div>
+    ${window.__ph43CartCoupon && discount > 0 ? `<div style="margin-top:6px;font-size:12px;color:#10b981;font-weight:700">✅ كوبون ${escHtml(window.__ph43CartCoupon.code)} مُطبق: خصم ${discount.toLocaleString('ar-YE')} ﷼</div>` : ''}
+  </div>` : ''}
   <div style="background:linear-gradient(135deg,rgba(139,92,246,0.07),rgba(139,92,246,0.02));border-radius:14px;border:1px solid rgba(139,92,246,0.18);padding:14px;margin-top:4px">
     <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:10px">ملخص الطلب</div>
     ${SECTIONS.filter(s => cart.some(i => (i.type||'store') === s.type)).map(s => {
       const sItems = cart.filter(i => (i.type||'store') === s.type);
-      const sTotal = sItems.reduce((acc, i) => acc + ((i.price||0)*(i.qty||1)), 0);
+      const sTotal = sItems.reduce((acc, i) => acc + window.ph43_itemSubtotal(i), 0);
       return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <span style="font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:5px"><span>${s.icon}</span>${s.label}</span>
         <span style="font-size:12px;font-weight:700;color:${s.color}">${sTotal > 0 ? sTotal.toLocaleString('ar-YE') + ' ﷼' : '—'}</span>
       </div>`;
     }).join('')}
+    ${discount > 0 ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#10b981">
+        <span style="font-size:12px">🎟️ خصم الكوبون</span>
+        <span style="font-size:12px;font-weight:800">- ${discount.toLocaleString('ar-YE')} ﷼</span>
+      </div>` : ''}
     <div style="height:1px;background:rgba(139,92,246,0.15);margin:10px 0"></div>
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div>
-        <div style="font-weight:800;font-size:15px">الإجمالي</div>
+        <div style="font-weight:800;font-size:15px">الإجمالي${discount > 0 ? ' بعد الخصم' : ''}</div>
         <div style="font-size:10px;color:var(--text-muted);margin-top:1px">${totalItems} ${totalItems === 1 ? 'عنصر' : 'عناصر'}</div>
       </div>
-      <span style="font-weight:800;font-size:20px;background:var(--gradient-main);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${total.toLocaleString('ar-YE')} ﷼</span>
+      <span style="font-weight:800;font-size:20px;background:var(--gradient-main);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${netTotal.toLocaleString('ar-YE')} ﷼</span>
     </div>
     ${hasApprox ? `<div style="font-size:10px;color:var(--text-muted);margin-top:8px;padding:6px 8px;background:rgba(0,0,0,0.1);border-radius:6px">⚠️ أسعار الخدمات والمهن قد تخضع للتأكيد النهائي من المزود</div>` : ''}
   </div>
-  ${typeof fs_getShippingHintHTML === 'function' ? fs_getShippingHintHTML(total, 'stores') : ''}`;
+  ${typeof fs_getShippingHintHTML === 'function' ? fs_getShippingHintHTML(netTotal, 'stores') : ''}`;
 
   body.innerHTML = html;
 
@@ -864,6 +1111,45 @@ function ph43_renderCartBody() {
       <button class="btn btn-primary btn-block btn-lg" onclick="ph43_proceedCheckout()" style="font-size:14px">💳 متابعة الدفع</button>
     </div>`;
 }
+
+window.ph43_applyCartCoupon = async function () {
+  const codeEl = document.getElementById('ph43-cart-coupon-code') || document.getElementById('checkout-coupon-code');
+  const code = (codeEl?.value || '').trim().toUpperCase();
+  if (!code) { toast('أدخل كود الكوبون', 'warning'); return; }
+  if ((!window.__ph14_coupons || !window.__ph14_coupons.length) && typeof window.ph14_loadCoupons === 'function') {
+    await window.ph14_loadCoupons();
+  }
+  const subtotal = ph43_cartTotal();
+  if (typeof window.ph30_validateCupon === 'function') {
+    const res = window.ph30_validateCupon(code, subtotal);
+    if (!res.valid) {
+      toast(res.message || 'كوبون غير صالح', 'error');
+      return;
+    }
+    const c = res.cupon;
+    const mergedOrders = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+    const uid = State.currentUser?.uid;
+    const usesByMe = Math.max(
+      (Array.isArray(c.usedBy) ? c.usedBy.filter(id => id === uid).length : 0),
+      mergedOrders.filter(o => o.couponId === c.id && o.customerId === uid).length
+    );
+    if (c.maxPerUser && usesByMe >= c.maxPerUser) {
+      toast('لقد تجاوزت الحد الأقصى لاستخدام هذا الكوبون', 'error');
+      return;
+    }
+    window.__ph43CartCoupon = c;
+    toast(`✅ تم تطبيق الكوبون (${res.discount.toLocaleString('ar-YE')} ﷼ خصم)`, 'success');
+    if (document.getElementById('ph43-cart-body')) ph43_renderCartBody();
+    if (document.getElementById('checkout-summary-total')) ph43_refreshCheckoutSummary?.();
+  }
+};
+
+window.ph43_removeCartCoupon = function () {
+  window.__ph43CartCoupon = null;
+  toast('تم إزالة الكوبون', 'info');
+  if (document.getElementById('ph43-cart-body')) ph43_renderCartBody();
+  if (document.getElementById('checkout-summary-total')) ph43_refreshCheckoutSummary?.();
+};
 
 // ───────────────────────────────────────────────────────
 // SECTION 3 — Checkout Flow
@@ -953,20 +1239,36 @@ window.ph43_proceedCheckout = async function () {
     `<div style="font-size:13px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--border)">🏦 <strong>${b.bankName}</strong><br><span style="font-family:monospace;font-size:14px">${b.accountNumber}</span><br><span style="color:var(--text-muted)">اسم المستفيد: ${b.ownerName}</span></div>`
   ).join('');
 
+  const cartSubtotal = ph43_cartTotal();
+  const cartDiscount = ph43_getCartCouponDiscount(cartSubtotal);
+  const cartTaxEst = rentalItems.reduce((sum, item) => sum + Math.round(window.ph43_itemSubtotal(item) * (item.taxPercent || 0) / 100), 0);
+  const estPayable = Math.max(0, cartSubtotal - cartDiscount + cartTaxEst);
+
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">📋 إتمام الطلب${window.ui_helpBtn('checkout')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
-    <div style="background:linear-gradient(135deg,rgba(139,92,246,0.08),rgba(139,92,246,0.02));border-radius:14px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:14px">
+    <div style="background:linear-gradient(135deg,rgba(139,92,246,0.08),rgba(139,92,246,0.02));border-radius:14px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;gap:14px">
       <div style="font-size:32px">🛍️</div>
-      <div>
+      <div style="flex:1">
         <div style="font-size:12px;color:var(--text-muted)">${cart.length} عنصر في السلة</div>
-        <div style="font-weight:800;font-size:22px;color:var(--primary)">${ph43_cartTotal().toLocaleString('ar-YE')} ريال</div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:1px">+ رسوم التوصيل إن وجدت</div>
+        <div id="checkout-summary-total" style="font-weight:800;font-size:22px;color:var(--primary)">${estPayable.toLocaleString('ar-YE')} ريال</div>
+        <div id="checkout-summary-sub" style="font-size:11px;color:var(--text-muted);margin-top:2px">
+          ${cartTaxEst > 0 ? `شامل ${cartTaxEst.toLocaleString('ar-YE')} ر ضريبة تأجير · ` : ''}
+          ${cartDiscount > 0 ? `بعد خصم ${cartDiscount.toLocaleString('ar-YE')} ر · ` : ''}
+          + رسوم التوصيل إن وجدت
+        </div>
       </div>
     </div>
-    ${typeof fs_getShippingHintHTML === 'function' ? fs_getShippingHintHTML(ph43_cartTotal(), 'stores') : ''}
+    ${(typeof ph17_settings === 'function' ? ph17_settings()?.couponsEnabled !== false : true) ? `
+      <div style="display:flex;gap:8px;margin-bottom:14px">
+        <input class="form-control" id="checkout-coupon-code" placeholder="🎟️ كود خصم (اختياري)..." value="${escAttr(window.__ph43CartCoupon?.code || '')}" style="text-transform:uppercase;flex:1">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="ph43_applyCartCoupon()">تطبيق</button>
+        ${window.__ph43CartCoupon ? `<button type="button" class="btn btn-danger btn-sm" onclick="ph43_removeCartCoupon()">✕</button>` : ''}
+      </div>
+    ` : ''}
+    ${typeof fs_getShippingHintHTML === 'function' ? fs_getShippingHintHTML(Math.max(0, cartSubtotal - cartDiscount), 'stores') : ''}
 
     ${schedulingHtml}
 
@@ -991,10 +1293,10 @@ window.ph43_proceedCheckout = async function () {
         <button class="bk-pay-btn" id="bk-pay-cod" onclick="bkSelectPayment('cod')"><div style="font-weight:700">عند الاستلام</div><div style="font-size:11px;color:var(--text-muted)">+5 ريال</div></button>
         <button class="bk-pay-btn" id="bk-pay-bank" onclick="bkSelectPayment('bank_transfer')"><div style="font-weight:700">تحويل بنكي</div><div style="font-size:11px;color:var(--text-muted)">إيداع مسبق</div></button>
       </div>
-      <div id="bk-bank-info" style="display:none;margin-top:14px;padding:12px;background:rgba(59,130,246,0.05);border:1px solid rgba(59,130,246,0.2);border-radius:8px">
-        <div style="font-weight:700;margin-bottom:8px;color:var(--primary)">يرجى التحويل إلى أحد الحسابات التالية:</div>
-        ${bankHtml}
-        <div style="font-size:12px;color:var(--text-muted);margin-top:8px">سيتم إكمال الطلب، يرجى إرفاق صورة الإيصال لاحقاً من صفحة طلباتي.</div>
+      <div id="bk-bank-info" style="display:none;margin-top:14px">
+        ${typeof BankDepositEngine !== 'undefined'
+          ? BankDepositEngine.renderInlineBankBox('cartbk', { title: 'بيانات التحويل البنكي للسلة ورفع الإيصال' })
+          : `<div style="padding:12px;background:rgba(59,130,246,0.05);border:1px solid rgba(59,130,246,0.2);border-radius:8px">${bankHtml}<div style="font-size:12px;color:var(--text-muted);margin-top:8px">سيتم إكمال الطلب، يرجى إرفاق صورة الإيصال لاحقاً من صفحة طلباتي.</div></div>`}
       </div>
     </div>
     <button class="btn btn-primary btn-block btn-lg" style="margin-top:8px" onclick="ph43_confirmOrder()">✅ تأكيد الطلب</button>
@@ -1007,6 +1309,19 @@ window.ph43_proceedCheckout = async function () {
       if (el) el.innerText = bal + ' ريال متاح';
     }).catch(() => {});
   }
+};
+
+window.ph43_refreshCheckoutSummary = function () {
+  const cart = ph43_getCart();
+  const rentalItems = cart.filter(i => i.type === 'rental');
+  const subtotal = ph43_cartTotal();
+  const discount = ph43_getCartCouponDiscount(subtotal);
+  const taxEst = rentalItems.reduce((sum, item) => sum + Math.round(window.ph43_itemSubtotal(item) * (item.taxPercent || 0) / 100), 0);
+  const net = Math.max(0, subtotal - discount + taxEst);
+  const el = document.getElementById('checkout-summary-total');
+  if (el) el.textContent = net.toLocaleString('ar-YE') + ' ريال';
+  const sub = document.getElementById('checkout-summary-sub');
+  if (sub) sub.textContent = `${taxEst > 0 ? `شامل ${taxEst.toLocaleString('ar-YE')} ر ضريبة تأجير · ` : ''}${discount > 0 ? `بعد خصم ${discount.toLocaleString('ar-YE')} ر · ` : ''}+ رسوم التوصيل إن وجدت`;
 };
 
 window.ph43_confirmOrder = async function () {
@@ -1067,8 +1382,12 @@ window.ph43_confirmOrder = async function () {
   if (!isPickup && storeItems.length && typeof ph47_calculateMultiVendorDeliveryFee === 'function' && customerSubzone) {
     // ── المنطق الجديد: أقل سعر توصيل من حي المزود إلى حي العميل ──
     const enrichedItems = storeItems.map(i => {
-      const p = (AppData.storeProducts || []).find(sp => sp.id === i.productId);
-      return { ...i, assignedVendors: p?.assignedVendors || [] };
+      const p = (AppData.storeProducts || []).find(sp =>
+        sp.id === i.baseProductId || sp.id === i.productId ||
+        (String(i.productId || '').includes('__') && sp.id === String(i.productId).split('__')[0]) ||
+        (String(i.productId || '').includes('_') && sp.id === String(i.productId).split('_')[0])
+      );
+      return { ...i, productId: p?.id || i.baseProductId || i.productId, assignedVendors: p?.assignedVendors || [] };
     });
     const result = ph47_calculateMultiVendorDeliveryFee(enrichedItems, customerSubzone);
     deliveryFee    = result.totalFee;
@@ -1089,16 +1408,74 @@ window.ph43_confirmOrder = async function () {
 
   const codFee   = payMethod === 'cod' ? 5 : 0;
 
-  // ── التوصيل المجاني للمتاجر ───────────────────────────────────
-  const _storeSubtotal = ph43_cartTotal();
-  if (deliveryFee > 0 && typeof fs_isFreeShipping === 'function' && fs_isFreeShipping(_storeSubtotal, 'stores')) {
+  // ── التوصيل المجاني + الكوبون + الضريبة الحقيقية شاملة عدد أيام التأجير/الحجز ──
+  const _cartSubtotal   = ph43_cartTotal();
+  const couponObj       = window.__ph43CartCoupon || null;
+  const couponDiscount  = ph43_getCartCouponDiscount(_cartSubtotal);
+  if (deliveryFee > 0 && typeof fs_isFreeShipping === 'function' && fs_isFreeShipping(Math.max(0, _cartSubtotal - couponDiscount), 'stores')) {
     deliveryFee = 0;
     toast('🎉 مبروك! حصلت على توصيل مجاني', 'success');
   }
 
-  const grandTotal = _storeSubtotal + deliveryFee + codFee;
+  const _rentalTaxTotal = rentalItems.reduce((sum, item) => sum + Math.round(window.ph43_itemSubtotal(item) * (item.taxPercent || 0) / 100), 0);
+  const grandTotal = Math.max(0, _cartSubtotal - couponDiscount) + _rentalTaxTotal + deliveryFee + codFee;
 
-  if (payMethod === 'wallet') {
+function _ph43ResolveStoreProd(item) {
+  if (!item) return null;
+  const rawId = String(item.productId || '');
+  return (AppData.storeProducts || []).find(p =>
+    p.id === item.baseProductId || p.id === rawId ||
+    (rawId.includes('__') && p.id === rawId.split('__')[0]) ||
+    (rawId.includes('_') && p.id === rawId.split('_')[0])
+  ) || null;
+}
+function _ph43MatchProdVariant(item, prod) {
+  if (!prod || !item) return null;
+  const vid = item.variantId;
+  const vLbl = item.variantLabel || item.tierName;
+  if (!vid && !vLbl) return null;
+  const vars = Array.isArray(prod.variants) && prod.variants.length ? prod.variants : null;
+  if (vars) {
+    const m = vars.find(v => (vid && v.id === vid) || (vLbl && (v.label === vLbl || v.name === vLbl)));
+    if (m) return { listKey: 'variants', obj: m };
+  }
+  const tiers = Array.isArray(prod.tiers) && prod.tiers.length ? prod.tiers : null;
+  if (tiers) {
+    const m = tiers.find(t => (vid && (t.variantId === vid || t.id === vid)) || (vLbl && (t.name === vLbl || t.label === vLbl)));
+    if (m) return { listKey: 'tiers', obj: m };
+  }
+  return null;
+}
+function _ph43ResolveMaxStock(item, prod) {
+  const vm = _ph43MatchProdVariant(item, prod);
+  if (vm) {
+    const vRaw = vm.obj?.stockQty !== undefined ? vm.obj.stockQty : vm.obj?.stock;
+    if (vRaw !== undefined && vRaw !== null && vRaw !== '') return Number(vRaw);
+    if (vm.obj?.stockStatus === 'out_of_stock') return 0;
+  }
+  const raw = item?.maxStock !== undefined && item?.maxStock !== null && item?.maxStock !== ''
+    ? item.maxStock
+    : (prod?.stockQty !== undefined && prod?.stockQty !== null && prod?.stockQty !== '' ? prod.stockQty : prod?.stock);
+  return (raw !== undefined && raw !== null && raw !== '') ? Number(raw) : NaN;
+}
+
+  // التحقق من توفر الكميات في المخزون قبل إنشاء الطلبات
+  for (const item of storeItems) {
+    const prod = _ph43ResolveStoreProd(item);
+    const maxStock = _ph43ResolveMaxStock(item, prod);
+    if (Number.isFinite(maxStock) && maxStock >= 0 && Number(item.qty || 1) > maxStock) {
+      toast(`⛔ الكمية المطلوبة من "${item.name}" (${item.qty}) تتجاوز المتاح (${maxStock})`, 'error');
+      return;
+    }
+  }
+
+  let bankPrep = null;
+  if (payMethod === 'bank_transfer' && grandTotal > 0 && typeof BankDepositEngine !== 'undefined') {
+    bankPrep = await BankDepositEngine.collectAndValidateFromUI('cartbk', grandTotal);
+    if (!bankPrep.ok) return;
+  }
+
+  if (payMethod === 'wallet' && grandTotal > 0) {
     const bal = await getBalance(u.uid);
     if (bal < grandTotal) {
       toast(`رصيدك (${bal} ريال) غير كافٍ. المطلوب: ${grandTotal} ريال`, 'error');
@@ -1108,6 +1485,9 @@ window.ph43_confirmOrder = async function () {
 
   showLoader('جاري تأكيد الطلبات...');
   const orderIds = [];
+  const createdPaidOrders = [];
+  let remainingDiscount = couponDiscount;
+  let remainingCodFee = codFee;
 
   try {
     const matchedAddr = (window.__ph41_addresses || []).find(a => a.address === addr);
@@ -1116,27 +1496,124 @@ window.ph43_confirmOrder = async function () {
     // ── طلبات متاجر محجوز ─────────────────────────────
     if (storeItems.length) {
       const orderId    = await generateOrderId();
-      const storeSubtotal = storeItems.reduce((s, i) => s + i.price * i.qty, 0);
+      const storeSubtotal = storeItems.reduce((s, i) => s + window.ph43_itemSubtotal(i), 0);
+      const appliedDisc = Math.min(remainingDiscount, storeSubtotal);
+      remainingDiscount -= appliedDisc;
+      const appliedCod = remainingCodFee;
+      remainingCodFee = 0;
+      const storeOrderTotal = Math.max(0, storeSubtotal - appliedDisc) + deliveryFee + appliedCod;
       const storeNames = [...new Set(storeItems.map(i => i.storeName))].join(' & ');
-      await fsAdd('orders', {
-        orderId, type: 'store_order',
-        items: storeItems.map(i => ({ productId: i.productId, name: i.name, qty: i.qty, price: i.price, storeId: i.storeId, storeName: i.storeName, _bestVendorId: i._bestVendorId || null })),
-        svcName: `طلب متاجر: ${storeNames}`, svcIcon: '🏪',
-        servicePrice: storeSubtotal, deliveryFee, codFee,
-        total: storeSubtotal + deliveryFee + codFee,
-        paymentMethod: payMethod,
-        customerId: u.uid, customerName: u.name, customerAddr: isPickup ? '' : addr,
-        customerSubzone, customerZone, customerGov, customerGovId,
-        vendorDeliveryMap: vendorFeeMap,
-        vendorId: null, vendorName: storeNames,
-        driverId: null, driverName: null,
-        deliveryType: isPickup ? 'pickup' : 'delivery',
-        note, status: 'pending', housePics,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        orderRegionId: State.currentUser?.regionId || u?.regionId || null,
-      });
-      if (payMethod === 'wallet') await deductWallet(u.uid, storeSubtotal + deliveryFee + codFee, `طلب متاجر: ${orderId}`, orderId);
+      const orderProds = storeItems.map(i => (AppData.storeProducts || []).find(p => p.id === (i.baseProductId || i.productId))).filter(Boolean);
+      const chosenVids = storeItems.map(i => i._bestVendorId).filter(Boolean);
+      const vendorLocationsSnapshot = window.VLoc ? VLoc.snapshotForOrder(orderProds, chosenVids) : {};
+      let storeDeducted = false;
+      if (payMethod === 'wallet' && storeOrderTotal > 0) {
+        await deductWallet(u.uid, storeOrderTotal, `طلب متاجر: ${orderId}`, orderId);
+        storeDeducted = true;
+      }
+      let dbStoreId = '';
+      try {
+        dbStoreId = await fsAdd('orders', {
+          orderId, type: 'store_order',
+          items: storeItems.map(i => ({
+            productId: i.baseProductId || i.productId,
+            variantId: i.variantId || i.productId,
+            variantLabel: i.variantLabel || i.tierName || null,
+            variantAttrs: i.variantAttrs || null,
+            tierName: i.tierName || i.variantLabel || null,
+            sku: i.sku || null,
+            name: i.name,
+            qty: i.qty,
+            price: i.price,
+            storeId: i.storeId,
+            storeName: i.storeName,
+            _bestVendorId: i._bestVendorId || null
+          })),
+          svcName: `طلب متاجر: ${storeNames}`, svcIcon: '🏪',
+          servicePrice: storeSubtotal, deliveryFee, codFee: appliedCod,
+          couponId: appliedDisc > 0 ? (couponObj?.id || '') : '',
+          couponCode: appliedDisc > 0 ? (couponObj?.code || '') : '',
+          couponDiscount: appliedDisc,
+          couponAttribution: appliedDisc > 0 ? 'platform' : '',
+          total: storeOrderTotal,
+          paymentMethod: payMethod,
+          paymentStatus: payMethod === 'wallet' ? 'paid' : (payMethod === 'cod' ? 'cod' : 'verifying'),
+          depositVerified: payMethod === 'wallet',
+          bankRefNumber: bankPrep ? bankPrep.refNo : '',
+          bankName: bankPrep ? bankPrep.bankName : '',
+          customerId: u.uid, userId: u.uid, customerName: u.name, customerAddr: isPickup ? '' : addr,
+          customerSubzone, customerZone, customerGov, customerGovId,
+          vendorDeliveryMap: vendorFeeMap,
+          vendorLocations: vendorLocationsSnapshot,
+          vendorId: null, vendorName: storeNames,
+          driverId: null, driverName: null,
+          deliveryType: isPickup ? 'pickup' : 'delivery',
+          note,
+          status: (payMethod === 'bank_transfer' && storeOrderTotal > 0) ? 'pending_payment' : 'pending',
+          housePics,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          orderRegionId: State.currentUser?.regionId || u?.regionId || null,
+        });
+        // خصم المخزون الرقمي per-variant + base stock إذا كان معرفاً للمنتج
+        const touchedProds = new Map();
+        for (const item of storeItems) {
+          const prod = _ph43ResolveStoreProd(item);
+          if (!prod) continue;
+          const qtyOrdered = Math.max(1, Number(item.qty || 1));
+          const patch = {};
+          const vm = _ph43MatchProdVariant(item, prod);
+
+          if (vm && vm.obj) {
+            const curVarStock = vm.obj.stockQty !== undefined && vm.obj.stockQty !== null && vm.obj.stockQty !== '' ? Number(vm.obj.stockQty) : NaN;
+            if (Number.isFinite(curVarStock) && curVarStock > 0) {
+              const nextVarStock = Math.max(0, curVarStock - qtyOrdered);
+              vm.obj.stockQty = nextVarStock;
+              if (nextVarStock === 0) vm.obj.stockStatus = 'out_of_stock';
+              // Mirror into tiers array as well if both arrays exist
+              if (Array.isArray(prod.variants)) {
+                const mv = prod.variants.find(v => v.id === vm.obj.id || v.label === vm.obj.label);
+                if (mv) { mv.stockQty = nextVarStock; if (nextVarStock === 0) mv.stockStatus = 'out_of_stock'; }
+                patch.variants = prod.variants;
+              }
+              if (Array.isArray(prod.tiers)) {
+                const mt = prod.tiers.find(t => (vm.obj.id && (t.variantId === vm.obj.id || t.id === vm.obj.id)) || t.name === (vm.obj.label || vm.obj.name));
+                if (mt) { mt.stockQty = nextVarStock; if (nextVarStock === 0) mt.stockStatus = 'out_of_stock'; }
+                patch.tiers = prod.tiers;
+              }
+              if (Array.isArray(prod.variants) && prod.variants.length > 0 && prod.variants.every(v => v.stockQty === 0 || v.stockStatus === 'out_of_stock')) {
+                patch.stockStatus = 'out_of_stock';
+                prod.stockStatus = 'out_of_stock';
+              }
+            }
+          } else {
+            const cur = prod.stockQty !== undefined && prod.stockQty !== null && prod.stockQty !== '' ? Number(prod.stockQty)
+              : (prod.stock !== undefined && prod.stock !== null && prod.stock !== '' ? Number(prod.stock) : NaN);
+            if (Number.isFinite(cur) && cur > 0) {
+              const nextStock = Math.max(0, cur - qtyOrdered);
+              if (prod.stockQty !== undefined && prod.stockQty !== null && prod.stockQty !== '') {
+                patch.stockQty = nextStock; prod.stockQty = nextStock;
+              } else {
+                patch.stock = nextStock; prod.stock = nextStock;
+              }
+              if (nextStock === 0) { patch.stockStatus = 'out_of_stock'; prod.stockStatus = 'out_of_stock'; }
+            }
+          }
+
+          if (Object.keys(patch).length) {
+            const prev = touchedProds.get(prod.id) || { prod, patch: {} };
+            Object.assign(prev.patch, patch);
+            touchedProds.set(prod.id, prev);
+          }
+        }
+        for (const [pid, entry] of touchedProds.entries()) {
+          try { await fsUpdate('store_products', pid, entry.patch); } catch (_) {}
+        }
+      } catch (e) {
+        if (storeDeducted && typeof creditWallet === 'function') await creditWallet(u.uid, storeOrderTotal, `استرداد تلقائي — تعذّر تسجيل طلب #${orderId}`, orderId).catch(()=>{});
+        throw e;
+      }
       orderIds.push(orderId);
+      if (storeOrderTotal > 0) createdPaidOrders.push({ orderId, dbOrderId: dbStoreId, amount: storeOrderTotal });
     }
 
     // ── طلبات خدمات الحجز ────────────────────────────
@@ -1146,30 +1623,60 @@ window.ph43_confirmOrder = async function () {
       const period = item.bookingPeriod || 'morning';
       const periodLabel = period === 'evening' ? 'مساءً' : period === 'morning' ? 'صباحاً' : 'يوم كامل';
       const orderId = await generateOrderId();
-      await fsAdd('orders', {
-        orderId, type: 'booking_order',
-        svcId: item.svcId, svcName: item.name, svcIcon: item.icon || '📅',
-        providerUid: item.providerUid || svc?.providerUid || '',
-        providerName: item.providerName || svc?.providerName || '',
-        vendorId: item.providerUid || svc?.providerUid || '',
-        customerId: u.uid, customerName: u.name, customerAddr: isPickup ? '' : addr,
-        customerSubzone, customerZone, customerGov, customerGovId,
-        userId: u.uid, userName: u.name,
-        servicePrice: item.price || 0, total: item.price || 0,
-        paymentMethod: payMethod,
-        date: dates[0] || '',
-        dates,
-        period,
-        time: periodLabel,
-        note,
-        requiresDelivery: item.requiresDelivery,
-        deliveryType: isPickup ? 'pickup' : 'delivery',
-        status: 'pending',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        orderRegionId: State.currentUser?.regionId || u?.regionId || null,
-      });
-      if (payMethod === 'wallet' && item.price) await deductWallet(u.uid, item.price, `حجز خدمة: ${orderId}`, orderId);
+      const bPrice = window.ph43_itemSubtotal(item);
+      const appliedDisc = Math.min(remainingDiscount, bPrice);
+      remainingDiscount -= appliedDisc;
+      const appliedCod = remainingCodFee;
+      remainingCodFee = 0;
+      const bTotal = Math.max(0, bPrice - appliedDisc) + appliedCod;
+      let bDeducted = false;
+      if (payMethod === 'wallet' && bTotal > 0) {
+        await deductWallet(u.uid, bTotal, `حجز خدمة: ${orderId}`, orderId);
+        bDeducted = true;
+      }
+      let dbBookId = '';
+      try {
+        dbBookId = await fsAdd('orders', {
+          orderId, type: 'booking_order',
+          svcId: item.svcId, svcName: item.baseName || item.name, svcIcon: item.icon || '📅',
+          tierName: item.tierName || item.variantLabel || null,
+          variantId: item.variantId || null,
+          variantLabel: item.variantLabel || item.tierName || null,
+          variantAttrs: item.variantAttrs || null,
+          providerUid: item.providerUid || svc?.providerUid || '',
+          providerName: item.providerName || svc?.providerName || '',
+          vendorId: item.providerUid || svc?.providerUid || '',
+          customerId: u.uid, customerName: u.name, customerAddr: isPickup ? '' : addr,
+          customerSubzone, customerZone, customerGov, customerGovId,
+          userId: u.uid, userName: u.name,
+          servicePrice: bPrice, codFee: appliedCod,
+          couponId: appliedDisc > 0 ? (couponObj?.id || '') : '',
+          couponCode: appliedDisc > 0 ? (couponObj?.code || '') : '',
+          couponDiscount: appliedDisc,
+          couponAttribution: appliedDisc > 0 ? 'platform' : '',
+          total: bTotal,
+          paymentMethod: payMethod,
+          paymentStatus: payMethod === 'wallet' ? 'paid' : (payMethod === 'cod' ? 'cod' : 'verifying'),
+          depositVerified: payMethod === 'wallet',
+          bankRefNumber: bankPrep ? bankPrep.refNo : '',
+          bankName: bankPrep ? bankPrep.bankName : '',
+          date: dates[0] || '',
+          dates,
+          period,
+          time: periodLabel,
+          note,
+          requiresDelivery: item.requiresDelivery,
+          deliveryType: isPickup ? 'pickup' : 'delivery',
+          status: (payMethod === 'bank_transfer' && bTotal > 0) ? 'pending_payment' : 'pending',
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          orderRegionId: State.currentUser?.regionId || u?.regionId || null,
+        });
+      } catch (e) {
+        if (bDeducted && typeof creditWallet === 'function') await creditWallet(u.uid, bTotal, `استرداد تلقائي — تعذّر تسجيل حجز #${orderId}`, orderId).catch(()=>{});
+        throw e;
+      }
       orderIds.push(orderId);
+      if (bTotal > 0) createdPaidOrders.push({ orderId, dbOrderId: dbBookId, amount: bTotal });
     }
 
     // ── طلبات المهن ──────────────────────────────────
@@ -1180,7 +1687,11 @@ window.ph43_confirmOrder = async function () {
       const orderId  = await generateOrderId();
       await fsAdd('orders', {
         orderId, type: 'profession_order',
-        svcId: item.svcId, svcName: item.name, svcIcon: item.icon || '💼',
+        svcId: item.svcId, svcName: item.baseName || item.name, svcIcon: item.icon || '💼',
+        tierName: item.tierName || item.variantLabel || null,
+        variantId: item.variantId || null,
+        variantLabel: item.variantLabel || item.tierName || null,
+        variantAttrs: item.variantAttrs || null,
         providerUid: item.providerUid || '',
         providerName: item.providerName || '',
         vendorId: item.providerUid || '',
@@ -1199,33 +1710,89 @@ window.ph43_confirmOrder = async function () {
       orderIds.push(orderId);
     }
 
-    // ── طلبات التأجير ────────────────────────────────
+    // ── طلبات التأجير (تُحسب المدة كاملةً rentalDays × السعر اليومي) ──
     for (const item of rentalItems) {
       const startDate  = item.startDate || '';
       const endDate    = item.endDate   || '';
-      const rentalDays = item.rentalDays || 1;
+      const rentalDays = Math.max(1, Number(item.rentalDays || 1));
       const period     = item.rentalPeriod || 'morning';
-      const tax        = Math.round(item.price * (item.taxPercent || 0) / 100);
-      const rentalTotal = item.price + tax;
+      const baseRental = window.ph43_itemSubtotal(item);
+      const tax        = Math.round(baseRental * (item.taxPercent || 0) / 100);
+      const appliedDisc = Math.min(remainingDiscount, baseRental);
+      remainingDiscount -= appliedDisc;
+      const appliedCod = remainingCodFee;
+      remainingCodFee = 0;
+      const rentalTotal = Math.max(0, baseRental - appliedDisc) + tax + appliedCod;
       const orderId    = await generateOrderId();
-      await fsAdd('orders', {
-        orderId, type: 'rental_order',
-        rentalProductId: item.rentalProductId,
-        svcName: item.name, svcIcon: '🏚️',
-        storeName: item.storeName, storeId: item.storeId,
-        customerId: u.uid, customerName: u.name, customerAddr: addr,
-        customerSubzone, customerZone, customerGov, customerGovId,
-        servicePrice: item.price, taxAmount: tax, total: rentalTotal,
-        paymentMethod: payMethod,
-        startDate, endDate, rentalDays, period, note,
-        status: 'pending',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        orderRegionId: State.currentUser?.regionId || u?.regionId || null,
-      });
-      if (payMethod === 'wallet') await deductWallet(u.uid, rentalTotal, `حجز تأجير: ${orderId}`, orderId);
+      let rDeducted = false;
+      if (payMethod === 'wallet' && rentalTotal > 0) {
+        await deductWallet(u.uid, rentalTotal, `حجز تأجير: ${orderId}`, orderId);
+        rDeducted = true;
+      }
+      let dbRentId = '';
+      try {
+        dbRentId = await fsAdd('orders', {
+          orderId, type: 'rental_order',
+          rentalProductId: item.rentalProductId,
+          tierName: item.tierName || item.variantLabel || null,
+          variantId: item.variantId || null,
+          variantLabel: item.variantLabel || item.tierName || null,
+          variantAttrs: item.variantAttrs || null,
+          svcName: item.name, svcIcon: '🏚️',
+          storeName: item.storeName, storeId: item.storeId,
+          customerId: u.uid, userId: u.uid, customerName: u.name, customerAddr: isPickup ? '' : addr,
+          customerSubzone, customerZone, customerGov, customerGovId,
+          servicePrice: baseRental, taxAmount: tax, codFee: appliedCod,
+          couponId: appliedDisc > 0 ? (couponObj?.id || '') : '',
+          couponCode: appliedDisc > 0 ? (couponObj?.code || '') : '',
+          couponDiscount: appliedDisc,
+          couponAttribution: appliedDisc > 0 ? 'platform' : '',
+          total: rentalTotal,
+          paymentMethod: payMethod,
+          paymentStatus: payMethod === 'wallet' ? 'paid' : (payMethod === 'cod' ? 'cod' : 'verifying'),
+          depositVerified: payMethod === 'wallet',
+          bankRefNumber: bankPrep ? bankPrep.refNo : '',
+          bankName: bankPrep ? bankPrep.bankName : '',
+          startDate, endDate, rentalDays, period, note,
+          deliveryType: isPickup ? 'pickup' : 'delivery',
+          status: (payMethod === 'bank_transfer' && rentalTotal > 0) ? 'pending_payment' : 'pending',
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          orderRegionId: State.currentUser?.regionId || u?.regionId || null,
+        });
+      } catch (e) {
+        if (rDeducted && typeof creditWallet === 'function') await creditWallet(u.uid, rentalTotal, `استرداد تلقائي — تعذّر تسجيل تأجير #${orderId}`, orderId).catch(()=>{});
+        throw e;
+      }
       orderIds.push(orderId);
+      if (rentalTotal > 0) createdPaidOrders.push({ orderId, dbOrderId: dbRentId, amount: rentalTotal });
     }
 
+    if (couponObj?.id && couponDiscount > 0 && typeof db !== 'undefined' && db?.collection) {
+      try {
+        const upd = {
+          uses: (firebase.firestore.FieldValue?.increment ? firebase.firestore.FieldValue.increment(1) : (Number(couponObj.uses || 0) + 1)),
+          updatedAt: new Date()
+        };
+        if (u?.uid && firebase.firestore.FieldValue?.arrayUnion) {
+          upd.usedBy = firebase.firestore.FieldValue.arrayUnion(u.uid);
+        }
+        await db.collection('coupons').doc(couponObj.id).update(upd);
+      } catch (_) {}
+    }
+
+    if (payMethod === 'bank_transfer' && bankPrep && createdPaidOrders.length && typeof BankDepositEngine !== 'undefined') {
+      await BankDepositEngine.recordDepositSubmission({
+        orderId: createdPaidOrders[0].orderId,
+        dbOrderId: createdPaidOrders[0].dbOrderId,
+        linkedOrderIds: createdPaidOrders.map(o => o.dbOrderId).filter(Boolean),
+        depositType: 'order_payment',
+        depositPurpose: `دفع سلة طلبات (${createdPaidOrders.map(o => o.orderId).join(' ، ')})`,
+        amount: grandTotal,
+        ...bankPrep
+      });
+    }
+
+    window.__ph43CartCoupon = null;
     ph43_setCart([]);
     hideLoader(); closeModal();
     const count = orderIds.length;
@@ -1312,10 +1879,10 @@ window.ph43_renderStoresList = function () {
     <div class="sec-layout">
       ${typeof renderSectionSidebar === 'function' ? renderSectionSidebar() : ''}
       <main class="sec-main">
-        <div class="search-wrap" style="margin-bottom:20px;">
-          <div class="search-box" style="padding:0; border:none; background:transparent">
+        <div class="search-wrap" style="margin-bottom:16px;">
+          <div class="search-box" style="padding:0; border:none; background:transparent; position:relative;">
             <input class="search-input" id="stores-search" oninput="ph43_filterStores()" placeholder="ابحث عن متجر..." style="border-radius:12px">
-            <span class="search-icon" style="right:16px; left:auto">🔍</span>
+            <span class="search-icon">🔍</span>
           </div>
         </div>
 
@@ -1528,8 +2095,6 @@ window.ph43_renderStorePage = function () {
           ? `<img src="${store.bannerBase64}" class="ph43-store-hero-img" alt="">`
           : `<div class="ph43-store-hero-gradient"></div>`}
         <div class="ph43-store-hero-overlay"></div>
-      </div>
-      <div class="ph43-store-hero-content">
         <div class="ph43-store-hero-nav">
           <button class="ph43-hero-back-btn" onclick="State.storeActiveCat=null;navigate('listing',{section:'stores'})">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -1545,6 +2110,8 @@ window.ph43_renderStorePage = function () {
             </button>
           </div>
         </div>
+      </div>
+      <div class="ph43-store-hero-content">
         <div class="ph43-store-hero-identity">
           <div class="ph43-store-hero-logo">
             ${store.logoBase64 ? `<img src="${store.logoBase64}" alt="">` : (store.icon || '🏪')}
@@ -1611,7 +2178,7 @@ window.ph43_renderStorePage = function () {
         <strong>${cartCount}</strong> منتج في السلة
       </div>
       <div style="display:flex;align-items:center;gap:6px;font-weight:800">
-        ${(ph43_cartTotal() + 15).toLocaleString('ar-YE')} ريال
+        ${ph43_cartTotal().toLocaleString('ar-YE')} ريال
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><polyline points="15 18 9 12 15 6"></polyline></svg>
       </div>
     </div>` : ''}
@@ -1625,40 +2192,42 @@ window.ph43_renderProductCard = function(p, storeId, u) {
   const prodUnavail    = typeof ph48_unavailOverlayHtml  === 'function' ? ph48_unavailOverlayHtml(p)  : '';
   const isProdAvail    = typeof ph48_isAvailable         === 'function' ? ph48_isAvailable(p)         : true;
 
-  const hasTiers = p.tiers && p.tiers.length > 0;
-  const cartItems = ph43_getCart().filter(i => i.productId === p.id || i.productId.startsWith(p.id + '_'));
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : (p.tiers && p.tiers.length > 0);
+  const vSummary = (hasVars && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(p) : null;
+  const prodUnavailCombined = !isProdAvail || (hasVars && vSummary && vSummary.allOutOfStock);
+  const cartItems = ph43_getCart().filter(i => i.baseProductId === p.id || i.productId === p.id || i.productId.startsWith(p.id + '__') || i.productId.startsWith(p.id + '_'));
   const inCartQty = cartItems.reduce((sum, item) => sum + item.qty, 0);
   // عدد المشترين من هذا المنتج
   const buyCount = (AppData.orders||[]).filter(o =>
     o.status !== 'cancelled' &&
-    Array.isArray(o.items) && o.items.some(i => i.productId === p.id)
+    Array.isArray(o.items) && o.items.some(i => i.productId === p.id || i.baseProductId === p.id)
   ).length;
 
   const activeOffer = typeof ph_getActiveOffer === 'function' ? ph_getActiveOffer(p.id) : null;
   const offerPct = activeOffer ? (activeOffer.discountPercent || (activeOffer.originalPrice > 0 ? Math.round(((activeOffer.originalPrice - activeOffer.discountedPrice) / activeOffer.originalPrice) * 100) : 0)) : 0;
 
   let priceHtml = '';
+  const defaultCardPrice = window.VariantsEngine
+    ? window.VariantsEngine.renderCardPriceHtml(p)
+    : (hasVars
+        ? `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${Math.min(...p.tiers.map(t => t.price || 0)).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
+        : `<div class="ph-price-block"><span class="ph-price-num">${(p.price || 0).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`);
+
   if (activeOffer && typeof ph_offerPriceHtml === 'function') {
-    const fallback = hasTiers
-      ? `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${Math.min(...p.tiers.map(t => t.price || 0)).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
-      : `<div class="ph-price-block"><span class="ph-price-num">${(p.price || 0).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`;
-    priceHtml = ph_offerPriceHtml(activeOffer, fallback);
-  } else if (hasTiers) {
-    const minPrice = Math.min(...p.tiers.map(t => t.price || 0));
-    priceHtml = `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${minPrice.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`;
+    priceHtml = ph_offerPriceHtml(activeOffer, defaultCardPrice);
   } else {
-    priceHtml = `<div class="ph-price-block"><span class="ph-price-num">${(p.price || 0).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`;
+    priceHtml = defaultCardPrice;
   }
 
   let btnHtml = '';
   if (u?.role === 'customer') {
-    if (!isProdAvail) {
+    if (prodUnavailCombined) {
       btnHtml = `<button class="ph43-add-cart-btn ia-btn-disabled" style="background:rgba(100,116,139,0.3)">
-        🚭 <span>${(p.stockStatus === 'out_of_stock') ? 'نفذت الكمية' : (p.stockStatus === 'coming_soon') ? 'قريباً' : 'غير متاح'}</span>
+        🚫 <span>${(p.stockStatus === 'out_of_stock' || (hasVars && vSummary?.allOutOfStock)) ? 'نفذت الكمية' : (p.stockStatus === 'coming_soon') ? 'قريباً' : 'غير متاح'}</span>
       </button>`;
-    } else if (hasTiers) {
-      btnHtml = `<button class="ph43-add-cart-btn${inCartQty > 0 ? ' in-cart' : ''}" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9)" onclick="ph43_showProductDetails('${p.id}','${storeId}')">
-        🛒 <span>${inCartQty > 0 ? `${inCartQty} في السلة` : 'اختر الفئة'}</span>
+    } else if (hasVars) {
+      btnHtml = `<button class="ph43-add-cart-btn${inCartQty > 0 ? ' in-cart' : ''}" data-ph43-pid="${p.id}" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9)" onclick="ph43_showProductDetails('${p.id}','${storeId}')">
+        🛒 <span>${inCartQty > 0 ? `${inCartQty} في السلة` : 'اختر المواصفات'}</span>
       </button>`;
     } else {
       btnHtml = `<button class="ph43-add-cart-btn${inCartQty > 0 ? ' in-cart' : ''}" data-ph43-pid="${p.id}" onclick="ph43_addToCart('${p.id}','${storeId}')">
@@ -1695,10 +2264,10 @@ window.ph43_renderProductCard = function(p, storeId, u) {
   // ── زر المشاركة العائم ───────────────────────────────────────────
   const shareFloatBtn = `
     <button
-      class="fav-heart-btn"
+      class="fav-heart-btn ph43-card-share-btn"
       title="مشاركة المنتج"
       onclick="event.stopPropagation(); ph34_shareItem('product', '${p.id}', { storeId: '${storeId}' });"
-      style="inset-inline-end:${u?.role === 'customer' ? '54' : '12'}px; background:rgba(139,92,246,0.15);">
+      style="inset-inline-end:${u?.role === 'customer' ? '54' : '12'}px; background:rgba(139,92,246,0.18);">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;stroke:#8b5cf6">
         <circle cx="18" cy="5" r="3"></circle>
         <circle cx="6" cy="12" r="3"></circle>
@@ -1724,7 +2293,8 @@ window.ph43_renderProductCard = function(p, storeId, u) {
       <div class="ph43-product-body">
         <div class="ph43-product-name">${escHtml(p.name)}</div>
         ${stockChipHtml ? `<div style="margin-top:4px">${stockChipHtml}</div>` : ''}
-        ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.assignedVendors) : ''}
+        ${window.VariantsEngine ? window.VariantsEngine.renderCardBadgesHtml(p) : ''}
+        ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.assignedVendors, p.vendorLocations) : ''}
         ${p.sku ? `<div class="ph43-product-sku">#${escHtml(p.sku)}</div>` : ''}
         ${p.desc ? `<div class="ph43-product-desc">${escHtml(p.desc)}</div>` : ''}
       </div>
@@ -1734,8 +2304,9 @@ window.ph43_renderProductCard = function(p, storeId, u) {
         ${priceHtml}
         ${buyCount > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#10b981;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:20px;padding:2px 8px;margin-top:5px">👥 ${buyCount.toLocaleString('ar-YE')} شراء</span>` : ''}
       </div>
-      <div class="ph43-product-actions">
+      <div class="ph43-product-actions" style="flex-wrap:wrap;">
         ${btnHtml}
+        ${!prodUnavailCombined && typeof window.insp_renderButton === 'function' ? window.insp_renderButton('store', p.id, storeId) : ''}
         ${waUrlStore ? `
           <a class="btn-wa-inquiry" href="${waUrlStore}" target="_blank" rel="noopener" title="استفسار عبر واتساب" style="padding:8px 10px;border-radius:10px;">
             <svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
@@ -1753,23 +2324,52 @@ window.ph43_filterProducts = function () {
   });
 };
 
+window.ph43_confirmDetailAddToCart = function(pid, storeId) {
+  const p = (AppData.storeProducts || []).find(x => x.id === pid);
+  if (!p) return;
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : (p.tiers && p.tiers.length > 0);
+  if (hasVars && window.VariantsEngine) {
+    const check = window.VariantsEngine.validate('store_' + pid);
+    if (!check.ok) return false;
+    const payload = window.VariantsEngine.buildSelectionPayload(check.variant, check.resolvedImage);
+    const added = ph43_addToCart(pid, storeId, payload);
+    if (added !== false) closeModal();
+    return added;
+  }
+  const added = ph43_addToCart(pid, storeId);
+  if (added !== false) closeModal();
+  return added;
+};
+
+window.ph43_openDetailInspection = function(pid, storeId) {
+  if (typeof window.insp_openRequestModal !== 'function') return;
+  let preTier = null;
+  if (window.VariantsEngine) {
+    const st = window.VariantsEngine.getSelectorState('store_' + pid);
+    if (st && st.matchedVariant) {
+      preTier = window.VariantsEngine.buildSelectionPayload(st.matchedVariant);
+    }
+  }
+  closeModal();
+  window.insp_openRequestModal('store', pid, storeId, { tier: preTier });
+};
+
 window.ph43_showProductDetails = function(pid, storeId) {
   const p = (AppData.storeProducts || []).find(x => x.id === pid);
   if (!p) return;
   const u = State.currentUser;
-  const hasTiers = p.tiers && p.tiers.length > 0;
-  
-  if (hasTiers) {
-    window.__ph43_selectedProductTier = { idx: 0, price: p.tiers[0].price, name: p.tiers[0].name };
-  } else {
-    window.__ph43_selectedProductTier = null;
-  }
+  const hasTiers = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : (p.tiers && p.tiers.length > 0);
+  window.__ph43_selectedProductTier = null;
 
   // ── نظام التنبيهات (ph48) ─────────────────────────────────────────
   const alertBadgeHtml = typeof ph48_badgeHtml          === 'function' ? ph48_badgeHtml(p)           : '';
   const stockChipHtml  = typeof ph48_stockChipHtml       === 'function' ? ph48_stockChipHtml(p)        : '';
   const prodUnavail    = typeof ph48_unavailOverlayHtml  === 'function' ? ph48_unavailOverlayHtml(p)  : '';
   const isProdAvail    = typeof ph48_isAvailable         === 'function' ? ph48_isAvailable(p)         : true;
+
+  const vSum = (hasTiers && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(p) : null;
+  const allVarsOut = Boolean(hasTiers && vSum && vSum.allOutOfStock);
+  const availCombined = isProdAvail && !allVarsOut;
 
   const priceBlock = hasTiers ? '' : (() => {
     const activeOfferModal = typeof ph_getActiveOffer === 'function' ? ph_getActiveOffer(p.id) : null;
@@ -1785,55 +2385,72 @@ window.ph43_showProductDetails = function(pid, storeId) {
     </div>`;
   })();
 
-  const selectorBlock = hasTiers ? ph43_renderProductTierSelector(p) : '';
+  const selectorBlock = hasTiers
+    ? (window.VariantsEngine
+        ? window.VariantsEngine.renderSelectorHTML('store_' + p.id, p, {
+            heroImgId: 'ph43-detail-hero-img',
+            currency: 'ريال',
+            onChange: (matchedVariant) => {
+              window.__ph43_selectedProductTier = matchedVariant
+                ? window.VariantsEngine.buildSelectionPayload(matchedVariant)
+                : null;
+            }
+          })
+        : ph43_renderProductTierSelector(p))
+    : '';
   const cartItem = ph43_getCart().find(i => i.productId === p.id);
 
-  let btnActionStr = '';
-  if (hasTiers) {
-    btnActionStr = `ph43_addToCart('${p.id}','${storeId}', window.__ph43_selectedProductTier); closeModal()`;
-  } else {
-    btnActionStr = `ph43_addToCart('${p.id}','${storeId}'); closeModal()`;
-  }
-
-  let btnLabel = hasTiers ? '🛒 أضف الفئة المختارة للسلة' : (cartItem ? '🛒 إضافة المزيد للكمية الموجودة بالسلة' : '🛒 أضف للسلة');
+  const btnActionStr = `ph43_confirmDetailAddToCart('${p.id}','${storeId}')`;
+  const btnLabel = hasTiers ? '🛒 أضف الاختيار للسلة' : (cartItem ? '🛒 إضافة المزيد للكمية الموجودة بالسلة' : '🛒 أضف للسلة');
 
   const videoBlock = (p.videoUrl && typeof window.mUpload_renderVideoPlayer === 'function')
     ? `<div style="margin-top:12px;margin-bottom:16px">${window.mUpload_renderVideoPlayer(p.videoUrl, p.imageBase64 || '')}</div>`
     : '';
 
   openModal(`
-    <div style="text-align:center; margin-bottom:16px; position:relative">
+    <div class="modal-header">
+      <h2 class="modal-title">${escHtml(p.name)}</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-content-body" style="padding:18px 20px 22px;gap:12px">
+    <div style="text-align:center; margin-bottom:4px; position:relative">
       ${alertBadgeHtml}
       ${p.imageBase64 
-        ? `<img src="${p.imageBase64}" style="max-width:100%; max-height:250px; border-radius:12px; object-fit:contain; background:#f9fafb; padding:8px;">`
-        : `<div style="font-size:64px; padding:32px; background:#f3f4f6; border-radius:12px; width:100px; height:100px; margin:0 auto; display:flex; align-items:center; justify-content:center">📦</div>`}
+        ? `<img id="ph43-detail-hero-img" class="ph43-detail-hero-img" src="${p.imageBase64}" style="max-width:100%; max-height:210px; border-radius:14px; object-fit:contain; transition:opacity 0.2s">`
+        : `<div style="font-size:56px; padding:24px; background:var(--ve-surface, rgba(139,92,246,0.08)); border-radius:14px; width:96px; height:96px; margin:0 auto; display:flex; align-items:center; justify-content:center">📦</div>`}
       ${prodUnavail}
     </div>
     ${videoBlock}
-    <div style="font-size:22px; font-weight:800; margin-bottom:6px; text-align:right; display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end">
+    <div style="font-size:19px; font-weight:800; margin-bottom:2px; text-align:right; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-start">
       <span>${escHtml(p.name)}</span>
-      ${p.sku ? `<span style="font-family:monospace;font-size:13px;font-weight:700;background:rgba(139,92,246,0.12);color:#8b5cf6;border:1px solid rgba(139,92,246,0.25);border-radius:6px;padding:3px 8px;letter-spacing:0.5px;">#${escHtml(p.sku)}</span>` : ''}
+      ${p.sku ? `<span style="font-family:monospace;font-size:12px;font-weight:700;background:rgba(139,92,246,0.12);color:#8b5cf6;border:1px solid rgba(139,92,246,0.25);border-radius:6px;padding:2px 8px;letter-spacing:0.5px;">#${escHtml(p.sku)}</span>` : ''}
     </div>
-    ${(() => { const bc = (AppData.orders||[]).filter(o => o.status !== 'cancelled' && Array.isArray(o.items) && o.items.some(i => i.productId === p.id)).length; return bc > 0 ? `<div style="margin-bottom:10px;text-align:right"><span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#10b981;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:20px;padding:3px 12px">\ud83d\udc65 ${bc.toLocaleString('ar-YE')} شخص اشترى هذا المنتج</span></div>` : ''; })()}
-    ${stockChipHtml ? `<div style="margin-bottom:10px; text-align:right;">${stockChipHtml}</div>` : ''}
-    ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.assignedVendors) : ''}
-    ${p.desc ? `<div style="font-size:15px; line-height:1.6; color:var(--text-secondary); margin-bottom:16px; white-space:pre-wrap; text-align:right">${escHtml(p.desc)}</div>` : ''}
+    ${(() => { const bc = (AppData.orders||[]).filter(o => o.status !== 'cancelled' && Array.isArray(o.items) && o.items.some(i => i.productId === p.id || i.baseProductId === p.id)).length; return bc > 0 ? `<div style="margin-bottom:6px;text-align:right"><span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#10b981;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:20px;padding:3px 12px">\ud83d\udc65 ${bc.toLocaleString('ar-YE')} شخص اشترى هذا المنتج</span></div>` : ''; })()}
+    ${stockChipHtml ? `<div style="margin-bottom:6px; text-align:right;">${stockChipHtml}</div>` : ''}
+    ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.assignedVendors, p.vendorLocations) : ''}
+    ${p.desc ? `<div style="font-size:13.5px; line-height:1.55; color:var(--text-secondary); margin-bottom:4px; white-space:pre-wrap; text-align:right">${escHtml(p.desc)}</div>` : ''}
     
     ${priceBlock}
     ${selectorBlock}
     
-    ${u?.role === 'customer'
-      ? `<div style="display:flex; gap:10px; margin-top:8px;">
-           ${isProdAvail ? `
-             <button class="btn btn-primary btn-lg" style="flex:4; display:flex; justify-content:center; gap:8px; margin:0;" onclick="${btnActionStr}">
+    ${(u?.role === 'customer' || u?.role === 'admin')
+      ? `<div style="display:flex; gap:10px; margin-top:8px; flex-wrap:wrap;">
+           ${availCombined ? `
+             <button class="btn btn-primary btn-lg" style="flex:3; min-width:140px; display:flex; justify-content:center; gap:8px; margin:0;" onclick="${btnActionStr}">
                <span>${btnLabel}</span>
              </button>
+             ${typeof window.insp_renderButton === 'function' && window.isInspectionEnabled?.() ? `
+               <button type="button" class="btn btn-lg inspection-request-btn insp-btn-modal" data-feature="inspection"
+                 onclick="ph43_openDetailInspection('${p.id}','${storeId}')">
+                 <span>🔍</span><span>طلب معاينة قبل الشراء</span>
+               </button>
+             ` : ''}
            ` : `
              <button class="btn btn-primary btn-lg ia-btn-disabled" style="flex:4; display:flex; justify-content:center; gap:8px; margin:0; background:rgba(100,116,139,0.3)" onclick="event.stopPropagation(); typeof toast==='function'&&toast('هذا المنتج غير متاح للطلب حالياً','warning')">
-               <span>🚫 ${(p.stockStatus === 'out_of_stock') ? 'نفذت الكمية' : (p.stockStatus === 'coming_soon') ? 'قريباً' : 'غير متاح'}</span>
+               <span>🚫 ${(p.stockStatus === 'out_of_stock' || allVarsOut) ? 'نفذت الكمية' : (p.stockStatus === 'coming_soon') ? 'قريباً' : 'غير متاح'}</span>
              </button>
            `}
-           <button class="btn-share" onclick="ph34_shareItem('product', '${p.id}', { storeId: '${storeId}' })" title="مشاركة المنتج" style="flex:1; justify-content:center; padding:12px;">
+           <button class="btn-share" onclick="ph34_shareItem('product', '${p.id}', { storeId: '${storeId}' })" title="مشاركة المنتج" style="flex:0 0 auto; justify-content:center; padding:12px 14px;">
              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:20px; height:20px;"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
            </button>
          </div>`
@@ -1849,6 +2466,7 @@ window.ph43_showProductDetails = function(pid, storeId) {
        </a>
      </div>` : '';
     })()}
+    </div>
   `);
 };
 
@@ -1961,11 +2579,16 @@ function ph43_renderAdminStoreDetail(storeId) {
                   ${p.unit ? `<div style="font-size:11px;color:var(--text-muted)">${escHtml(p.unit)}</div>` : ''}
                 </td>
                 <td>${cat ? `<span class="badge badge-purple">${cat.icon || '📦'} ${escHtml(cat.name)}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
-                <td style="font-weight:700">${
-                  (p.tiers && p.tiers.length > 0)
-                    ? `<span style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(139,92,246,0.12),rgba(139,92,246,0.04));color:var(--primary);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700">🏷️ ${p.tiers.length} فئات</span><div style="font-size:11px;color:var(--text-muted);margin-top:3px">من ${Math.min(...p.tiers.map(t=>t.price||0)).toLocaleString('ar-YE')} ريال</div>`
-                    : `<span style="color:var(--primary)">${(p.price || 0).toLocaleString('ar-YE')} ريال</span>`
-                }</td>
+                <td style="font-weight:700">${(() => {
+                  if (window.VariantsEngine && window.VariantsEngine.hasVariants(p)) {
+                    const sum = window.VariantsEngine.getPriceSummary(p);
+                    return `<span style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(139,92,246,0.12),rgba(139,92,246,0.04));color:var(--primary);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700">🎛️ ${sum.variantCount} تشكيلة</span><div style="font-size:11px;color:var(--text-muted);margin-top:3px">${sum.hasUniformPrice ? `${sum.minPrice.toLocaleString('ar-YE')} ريال` : `من ${sum.minPrice.toLocaleString('ar-YE')} ريال`}</div>`;
+                  }
+                  if (p.tiers && p.tiers.length > 0) {
+                    return `<span style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(139,92,246,0.12),rgba(139,92,246,0.04));color:var(--primary);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700">🏷️ ${p.tiers.length} فئات</span><div style="font-size:11px;color:var(--text-muted);margin-top:3px">من ${Math.min(...p.tiers.map(t=>t.price||0)).toLocaleString('ar-YE')} ريال</div>`;
+                  }
+                  return `<span style="color:var(--primary)">${(p.price || 0).toLocaleString('ar-YE')} ريال</span>`;
+                })()}</td>
                 <td><span class="badge ${p.active !== false ? 'badge-teal' : 'badge-rose'}">${p.active !== false ? '✅ نشط' : '⏸️'}</span></td>
                 <td>
                   <button class="btn btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff" onclick="ph43_showProductTiersModal('${p.id}','${storeId}')" title="فئات المنتج">🏷️</button>
@@ -2302,7 +2925,7 @@ window.ph43_showAddProductModal = function (storeId) {
               <div style="text-align:center; padding:20px; color:var(--text-muted);">لا يوجد مزودون مسجلون</div>
             ` : providers.map(p => `
               <label style="display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; background:rgba(255,255,255,0.01); cursor:pointer;">
-                <input type="checkbox" class="ph46-store-provider-cb" value="${p.uid}" style="width:18px; height:18px;">
+                <input type="checkbox" class="ph46-store-provider-cb" value="${p.uid || p.id}" style="width:18px; height:18px;">
                 <div style="flex:1;">
                   <div style="font-weight:700; font-size:13px;">${escHtml(p.name)}</div>
                   <div style="font-size:11px; color:var(--text-muted);">${p.phone || ''}</div>
@@ -2312,6 +2935,8 @@ window.ph43_showAddProductModal = function (storeId) {
           </div>
         </div>
       </div>
+
+      ${window.VLoc ? VLoc.renderSectionWrapper('vloc-store-add-cards') : ''}
 
       <!-- قسم العروض والخصومات -->
       <div style="margin-top:20px;border:1px solid rgba(239,68,68,0.25);background:linear-gradient(135deg,rgba(239,68,68,0.04),rgba(245,158,11,0.03));border-radius:16px;padding:16px">
@@ -2355,6 +2980,9 @@ window.ph43_showAddProductModal = function (storeId) {
 
   openModal(modalHtml);
   window.__ph46_selectedStoreCatId = State.adminStoreCat || null;
+  if (window.VLoc) {
+    VLoc.init({}, { cbSelector: '.ph46-store-provider-cb', containerId: 'vloc-store-add-cards' });
+  }
 };
 
 window.ph46_toggleOfferFields = function (show) {
@@ -2379,6 +3007,13 @@ window.ph46_saveAdminStoreProducts = async function(storeId) {
   if (checkedItems.length === 0) { toast('يرجى اختيار منتج واحد على الأقل من الكتالوج الموحد', 'warning'); return; }
   if (checkedProviders.length === 0) { toast('يرجى اختيار شريك/مزود واحد على الأقل', 'warning'); return; }
 
+  let vendorLocations = {};
+  if (window.VLoc) {
+    const collectedLocs = VLoc.validateAndCollect(checkedProviders);
+    if (!collectedLocs) return;
+    vendorLocations = collectedLocs;
+  }
+
   showLoader();
   try {
     // ── قراءة بيانات التوفر والتنبيه من النموذج ──────────────────────
@@ -2394,12 +3029,13 @@ window.ph46_saveAdminStoreProducts = async function(storeId) {
       const item = (AppData.catalogItems || []).find(i => i.id === itemId);
       if (!item) continue;
 
+      const varSum = window.VariantsEngine ? window.VariantsEngine.getPriceSummary(item) : null;
       const productData = {
         storeId: storeId,
         catId: catId || null,
         name: item.name,
         desc: item.desc || '',
-        price: item.price || 0,
+        price: varSum && varSum.hasVariants ? (item.price || varSum.minPrice || 0) : (item.price || 0),
         unit: 'حبة',
         imageBase64: item.mainImage || null,
         videoUrl: item.videoUrl || null,
@@ -2408,8 +3044,12 @@ window.ph46_saveAdminStoreProducts = async function(storeId) {
         sku: item.sku || null,
         stockStatus: formStockStatus,
         alertBadge: formAlertBadge,
-        assignedVendors: checkedProviders
+        assignedVendors: checkedProviders,
+        vendorLocations
       };
+      if (Array.isArray(item.optionGroups) && item.optionGroups.length) productData.optionGroups = item.optionGroups;
+      if (Array.isArray(item.variants) && item.variants.length) productData.variants = item.variants;
+      if (Array.isArray(item.tiers) && item.tiers.length) productData.tiers = item.tiers;
 
       const prodId = await fsAdd('store_products', productData);
       addCount++;
@@ -2468,6 +3108,7 @@ window.ph43_showEditProductModal = function (productId, storeId) {
       <div><div style="font-weight:700;font-size:14px">🔑 منتج رقمي (أكواد)</div><div style="font-size:12px;color:var(--text-muted)">كروت شبكة، شرائح، قسائم رقمية</div></div>
     </div>
     ${_renderVendorPicker(p.assignedVendors||[])}
+    ${window.VLoc ? VLoc.renderSectionWrapper('vloc-store-edit-cards') : ''}
     <div class="form-group" style="margin-top:12px">
       ${typeof window.mUpload_renderMediaFields === 'function'
         ? window.mUpload_renderMediaFields({
@@ -2515,9 +3156,13 @@ window.ph43_showEditProductModal = function (productId, storeId) {
       </div>
     </div>
 
+    ${window.VariantsEngine ? window.VariantsEngine.renderInlineSection('edit_store_' + productId, p, { section: 'stores', basePrice: p.price || 0 }) : ''}
     ${typeof ph48_adminSectionHtml === 'function' ? ph48_adminSectionHtml(p) : ''}
     <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="ph43_updateProduct('${productId}','${storeId}')">💾 حفظ التعديلات</button>
   `);
+  if (window.VLoc) {
+    VLoc.init(p.vendorLocations || {}, { cbSelector: '.svc-vendor-cb', containerId: 'vloc-store-edit-cards' });
+  }
 };
 
 window.ph43_toggleEditOfferFields = function (show) {
@@ -2547,7 +3192,20 @@ window.ph43_updateProduct = async function (productId, storeId) {
   const active = document.getElementById('prod-active')?.checked !== false;
   const isDigital = document.getElementById('prod-is-digital')?.checked === true;
   const assignedVendors = Array.from(document.querySelectorAll('.svc-vendor-cb:checked')).map(cb=>cb.value);
-  const upd = { catId, name, desc, price, unit, active, isDigital, assignedVendors };
+  let vendorLocations = {};
+  if (assignedVendors.length > 0 && window.VLoc) {
+    const collectedLocs = VLoc.validateAndCollect(assignedVendors);
+    if (!collectedLocs) return;
+    vendorLocations = collectedLocs;
+  }
+  const upd = { catId, name, desc, price, unit, active, isDigital, assignedVendors, vendorLocations };
+
+  if (window.VariantsEngine) {
+    const vCheck = window.VariantsEngine.validateAdminPayload('edit_store_' + productId);
+    if (!vCheck.ok) { toast(vCheck.message, 'warning'); return; }
+    const vPayload = window.VariantsEngine.collectAdminPayload('edit_store_' + productId, { keepDisabledEmpty: true });
+    if (vPayload) Object.assign(upd, vPayload);
+  }
 
   // ── بيانات التنبيهات وحالة التوفر (ph48) ─────────────────────────
   if (typeof ph48_collectAlertData === 'function') {
@@ -2632,6 +3290,10 @@ window.ph43_deleteProduct = async function (productId) {
 
 // ─── Phase 43: Store Products Booking Tiers ───────────
 window.ph43_showProductTiersModal = function (productId, storeId) {
+  if (window.VariantsEngine && typeof window.VariantsEngine.openBuilderModal === 'function') {
+    window.VariantsEngine.openBuilderModal('store_products', productId, { storeId });
+    return;
+  }
   const p = (AppData.storeProducts || []).find(x => x.id === productId);
   if (!p) return;
   const tiers = p.tiers || [];
@@ -2811,8 +3473,10 @@ window.ph43_reloadStoreData = async function () {
   AppData.storeProducts = storeProducts;
 };
 
-// ─── Periodically refresh cart badge ─────────────────
-setInterval(ph43_updateCartBadge, 1000);
+// ─── Event-driven cart badge sync (replaces 1s polling) ─
+window.addEventListener('mahjooz:rendered', ph43_updateCartBadge);
+if (document.readyState !== 'loading') setTimeout(ph43_updateCartBadge, 200);
+else document.addEventListener('DOMContentLoaded', ph43_updateCartBadge);
 
 // ───────────────────────────────────────────────────────
 // SECTION 7 — Styles
@@ -2902,8 +3566,8 @@ setInterval(ph43_updateCartBadge, 1000);
     @media(max-width:480px) { .ph43-vtbtn span:not(svg) { display:none; } .ph43-vtbtn { padding:7px 10px; } }
 
     /* ── Store Listing Grid ── */
-    .ph43-stores-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:16px; }
-    .ph43-store-card { background:var(--bg-card); border:1px solid var(--glass-border); border-radius:18px; overflow:hidden; cursor:pointer; transition:all 0.22s; }
+    .ph43-stores-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr)); gap:16px; align-items:stretch; }
+    .ph43-store-card { background:var(--bg-card); border:1px solid var(--glass-border); border-radius:18px; overflow:hidden; cursor:pointer; transition:all 0.22s; display:flex; flex-direction:column; height:100%; min-width:0; }
     .ph43-store-card:hover { transform:translateY(-4px); box-shadow:var(--shadow-lg); border-color:rgba(139,92,246,0.4); }
     .ph43-store-card-header { position:relative; height:110px; overflow:hidden; background:var(--bg-secondary); }
     .ph43-store-banner { width:100%; height:100%; object-fit:cover; }
@@ -2917,8 +3581,8 @@ setInterval(ph43_updateCartBadge, 1000);
     .ph43-store-btn { width:100%; border-radius:11px !important; padding:9px !important; font-size:13px !important; }
 
     /* ── List View ── */
-    .ph43-stores-list { display:flex; flex-direction:column; gap:10px; }
-    .ph43-store-list-item { display:flex; align-items:center; gap:14px; background:var(--bg-card); border:1px solid var(--glass-border); border-radius:14px; padding:14px 16px; cursor:pointer; transition:all 0.2s; }
+    .ph43-stores-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr)); gap:12px; }
+    .ph43-store-list-item { display:flex; align-items:center; gap:14px; background:var(--bg-card); border:1px solid var(--glass-border); border-radius:14px; padding:14px 16px; cursor:pointer; transition:all 0.2s; min-width:0; }
     .ph43-store-list-item:hover { border-color:rgba(139,92,246,0.35); box-shadow:0 4px 14px rgba(0,0,0,0.08); transform:translateX(-2px); }
     .ph43-list-logo { width:52px; height:52px; border-radius:13px; background:var(--bg-secondary); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; border:1px solid var(--border); }
     .ph43-list-info { flex:1; min-width:0; }
@@ -2927,8 +3591,8 @@ setInterval(ph43_updateCartBadge, 1000);
     .ph43-list-meta { display:flex; gap:10px; font-size:11px; color:var(--text-muted); flex-wrap:wrap; }
     .ph43-list-arrow { font-size:18px; color:var(--primary); flex-shrink:0; padding:0 4px; }
 
-    /* ── Slideshow View (redesigned) ── */
-    .ph43-slideshow-view { display:flex; flex-direction:column; gap:18px; }
+    /* ── Slideshow View (redesigned multi-column on desktop) ── */
+    .ph43-slideshow-view { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr)); gap:18px; align-items:stretch; }
 
     .ph43-sl-card {
       background:var(--bg-card);
@@ -3035,15 +3699,15 @@ setInterval(ph43_updateCartBadge, 1000);
     .ph43-store-hero-img { width:100%; height:100%; object-fit:cover; display:block; }
     .ph43-store-hero-overlay { position:absolute; inset:0; background:linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.65) 100%); }
     .ph43-store-hero-content { position:relative; padding:0; }
-    .ph43-store-hero-nav { position:absolute; top:-180px; left:0; right:0; display:flex; align-items:center; justify-content:space-between; padding:16px 20px; z-index:10; }
+    .ph43-store-hero-nav { position:absolute; top:12px; left:0; right:0; display:flex; align-items:center; justify-content:space-between; padding:0 16px; z-index:10; }
     .ph43-hero-back-btn { display:inline-flex; align-items:center; gap:6px; background:rgba(0,0,0,0.35); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:10px; padding:7px 14px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; transition:all 0.2s; }
     .ph43-hero-back-btn:hover { background:rgba(0,0,0,0.55); }
     .ph43-hero-cart-btn { display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg,#8b5cf6,#6d28d9); border:none; color:#fff; border-radius:10px; padding:7px 14px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; transition:all 0.2s; box-shadow:0 4px 12px rgba(139,92,246,0.4); }
     .ph43-hero-cart-btn:hover { transform:scale(1.05); }
     .ph43-hero-share-btn { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; background:rgba(0,0,0,0.35); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:10px; cursor:pointer; transition:all 0.2s; }
     .ph43-hero-share-btn:hover { background:rgba(0,0,0,0.55); }
-    .ph43-store-hero-identity { display:flex; align-items:flex-end; gap:16px; padding:0 20px 0; margin-top:-40px; position:relative; z-index:5; }
-    .ph43-store-hero-logo { width:72px; height:72px; border-radius:16px; background:var(--bg-card); border:3px solid var(--bg-card); box-shadow:0 8px 24px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; font-size:32px; overflow:hidden; flex-shrink:0; }
+    .ph43-store-hero-identity { display:flex; align-items:flex-start; gap:14px; padding:12px 20px 14px; margin-top:0; position:relative; z-index:5; background:var(--bg-card); }
+    .ph43-store-hero-logo { width:68px; height:68px; margin-top:-36px; border-radius:16px; background:var(--bg-card); border:3px solid var(--bg-card); box-shadow:0 8px 24px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; font-size:32px; overflow:hidden; flex-shrink:0; }
     .ph43-store-hero-logo img { width:100%; height:100%; object-fit:cover; }
     .ph43-store-hero-text { flex:1; min-width:0; padding-bottom:4px; }
     .ph43-store-hero-name { font-size:22px; font-weight:800; color:var(--text-main); margin:0 0 4px; line-height:1.2; }
@@ -3071,7 +3735,7 @@ setInterval(ph43_updateCartBadge, 1000);
     .ph43-search-inline input::placeholder { color:var(--text-muted); }
 
     /* ══ Product Cards Premium ══ */
-    .ph43-product-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px; }
+    .ph43-product-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr)); gap:14px; }
     .ph43-product-card { background:var(--bg-card); border:1px solid var(--glass-border); border-radius:16px; overflow:hidden; transition:transform 0.22s cubic-bezier(0.4,0,0.2,1), box-shadow 0.22s, border-color 0.22s; display:flex; flex-direction:column; }
     .ph43-product-card:hover { box-shadow:0 12px 32px rgba(0,0,0,0.22); transform:translateY(-4px); border-color:rgba(139,92,246,0.3); }
     .ph43-product-img-wrap { position:relative; overflow:hidden; }
@@ -3082,14 +3746,14 @@ setInterval(ph43_updateCartBadge, 1000);
     .ph43-product-name { font-weight:700; font-size:13.5px; line-height:1.4; color:var(--text-main); margin-bottom:4px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     .ph43-product-sku { display:inline-block; font-family:ui-monospace,monospace; font-size:10px; font-weight:700; background:rgba(139,92,246,0.08); color:var(--primary); border:1px solid rgba(139,92,246,0.18); border-radius:4px; padding:1px 6px; margin-top:3px; margin-bottom:3px; letter-spacing:0.5px; }
     .ph43-product-desc { font-size:11.5px; color:var(--text-secondary); line-height:1.55; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:4px; }
-    .ph43-product-footer { padding:10px 12px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--glass-border); margin-top:auto; }
-    .ph43-product-price-block { display:flex; align-items:baseline; gap:4px; flex-shrink:0; flex-wrap:wrap; }
+    .ph43-product-footer { padding:10px 12px 12px; display:flex; flex-direction:column; align-items:stretch; gap:8px; border-top:1px solid var(--glass-border); margin-top:auto; }
+    .ph43-product-price-block { display:flex; align-items:baseline; gap:4px; flex-wrap:wrap; min-width:0; width:100%; }
     /* Legacy (keep for backward compat) */
     .ph43-price-num { font-size:16px; font-weight:800; color:var(--primary); }
     .ph43-price-cur { font-size:11px; font-weight:600; color:var(--text-muted); }
     .ph43-price-label { font-size:10px; font-weight:600; color:var(--text-muted); margin-inline-end:2px; }
-    .ph43-product-actions { display:flex; align-items:center; gap:5px; flex-shrink:0; }
-    .ph43-add-cart-btn { display:inline-flex; align-items:center; gap:4px; padding:7px 12px; border-radius:10px; border:none; background:var(--gradient-main); color:#fff; cursor:pointer; font-size:11.5px; font-weight:700; transition:all 0.18s; white-space:nowrap; font-family:inherit; }
+    .ph43-product-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%; min-width:0; }
+    .ph43-add-cart-btn { display:inline-flex; align-items:center; justify-content:center; gap:4px; flex:1 1 auto; padding:7px 10px; border-radius:10px; border:none; background:var(--gradient-main); color:#fff; cursor:pointer; font-size:11.5px; font-weight:700; transition:all 0.18s; white-space:nowrap; max-width:100%; font-family:inherit; }
     .ph43-add-cart-btn:hover { transform:scale(1.06); box-shadow:0 4px 14px rgba(139,92,246,0.4); }
     .ph43-add-cart-btn.in-cart { background:linear-gradient(135deg,#10b981,#059669); }
     .ph43-add-cart-btn.ia-btn-disabled { background:rgba(100,116,139,0.25) !important; cursor:not-allowed; }
@@ -3114,15 +3778,50 @@ setInterval(ph43_updateCartBadge, 1000);
 
     /* ══ Responsive ══ */
     @media(max-width:660px) {
-      .ph43-store-hero-bg { height:160px; }
-      .ph43-store-hero-identity { margin-top:-36px; padding:0 14px 0; gap:12px; }
-      .ph43-store-hero-logo { width:60px; height:60px; font-size:26px; border-radius:12px; }
-      .ph43-store-hero-name { font-size:18px; }
-      .ph43-product-grid { grid-template-columns:repeat(2,1fr); gap:10px; }
-      .ph43-stores-grid { grid-template-columns:1fr; }
-      .ph43-sticky-cart { min-width:unset; left:12px; right:12px; transform:none; bottom:12px; border-radius:14px; }
+      .ph43-store-hero-bg { height:120px; }
+      .ph43-store-hero-nav { top:10px; padding:0 12px; }
+      .ph43-hero-back-btn, .ph43-hero-cart-btn { padding:5px 10px; font-size:12px; }
+      .ph43-hero-share-btn { width:32px; height:32px; }
+      .ph43-store-hero-identity { margin-top:0; padding:10px 12px 10px; gap:10px; }
+      .ph43-store-hero-logo { width:52px; height:52px; margin-top:-28px; font-size:22px; border-radius:12px; }
+      .ph43-store-hero-name { font-size:16px; }
+      .ph43-store-hero-desc { font-size:11.5px; -webkit-line-clamp:1; margin-bottom:5px; }
+      .ph43-store-hero-badge { font-size:10.5px; padding:2px 8px; }
+      .ph43-cat-tabs-bar { top:65px; padding:0 10px; }
+      .ph43-cat-tabs-scroll { padding:8px 0; gap:4px; }
+      .ph43-cat-tab { padding:5px 11px; font-size:12px; }
+      .ph43-products-topbar { margin-bottom:10px; gap:8px; }
+      .ph43-products-title { font-size:15px; }
+      .ph43-search-inline { max-width:100%; padding:6px 10px; }
+      .ph43-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      .ph43-product-card { border-radius:14px; }
+      .ph43-product-img, .ph43-product-img-placeholder { height:102px; }
+      .ph43-product-body { padding:8px 9px 6px; }
+      .ph43-product-name { font-size:12.5px; line-height:1.32; margin-bottom:3px; }
+      .ph43-product-sku { font-size:9px; padding:1px 5px; margin-top:2px; margin-bottom:2px; }
+      .ph43-product-desc { font-size:10.5px; line-height:1.4; -webkit-line-clamp:1; margin-top:2px; }
+      .ph43-product-footer { padding:7px 9px 9px; gap:6px; }
+      .ph43-product-actions { gap:4px; }
+      .ph43-add-cart-btn { min-height:30px; padding:5px 8px; font-size:11px; border-radius:8px; gap:3px; }
+      .ph43-add-cart-btn.insp-btn-card { flex:0 0 auto; padding:5px 8px; font-size:10.5px; background:rgba(139,92,246,0.14); color:var(--primary); border:1px solid rgba(139,92,246,0.28); }
+      .ph43-product-actions .btn-wa-inquiry { padding:5px 8px !important; min-height:30px; border-radius:8px !important; }
+      .ph43-stores-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      .ph43-store-card { border-radius:14px; }
+      .ph43-store-card-header { height:78px; }
+      .ph43-store-card-avatar { width:34px; height:34px; font-size:17px; bottom:-12px; right:10px; border-radius:9px; }
+      .ph43-store-card-body { padding:16px 10px 10px; }
+      .ph43-store-name { font-size:13px; line-height:1.3; margin-bottom:3px; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+      .ph43-store-desc { font-size:10.5px; -webkit-line-clamp:1; margin-bottom:6px; }
+      .ph43-store-meta { font-size:10px; gap:6px; margin-bottom:7px; }
+      .ph43-store-btn { padding:6px 8px !important; min-height:30px !important; font-size:11px !important; border-radius:9px !important; }
+      .ph43-store-card .btn-share { padding:5px 8px !important; min-height:30px !important; border-radius:9px !important; }
+      .ph43-sl-head { height:112px; }
+      .ph43-store-list-item { padding:10px 12px; gap:10px; }
+      .ph43-list-logo { width:44px; height:44px; border-radius:11px; }
+      .ph43-list-name { font-size:13.5px; }
+      .ph43-sticky-cart { min-width:unset; left:10px; right:10px; transform:none; bottom:74px; padding:10px 14px; border-radius:13px; font-size:13px; }
       .ph43-sticky-cart:hover { transform:none; }
-      .ph43-products-section { padding:16px 12px 100px; }
+      .ph43-products-section { padding:12px 10px 96px; }
     }
 
     /* ── Product Tiers (فئات الحجز والمميزات) ── */

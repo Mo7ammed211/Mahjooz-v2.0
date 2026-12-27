@@ -19,18 +19,19 @@ window.ph43_calculateDistance = function(lat1, lon1, lat2, lon2) {
 
 // ─── ترتيب المزودين حسب أقل سعر توصيل لحي العميل ────────────────
 // هذا يستبدل Haversine بمنطق أسعار التوصيل الفعلية
-window.ph47_sortVendorsByDeliveryFee = function(vendorIds, customerSubzone) {
+window.ph47_sortVendorsByDeliveryFee = function(vendorIds, customerSubzone, productVendorLocations = null) {
   if (!customerSubzone || !vendorIds || !vendorIds.length) {
     return vendorIds.map(id => ({ id, subzone: '', fee: 999999, routeFound: false }));
   }
   return vendorIds
     .map(vid => {
+      const vLoc  = productVendorLocations && productVendorLocations[vid];
       // البحث في users أولاً (للمزودين المرتبطين بحساب)
       const user  = (AppData.users || []).find(u => u.id === vid || u.uid === vid);
       // البحث في pdb_entries (قاعدة بيانات المزودين)
-      const entry = (AppData.pdbEntries || []).find(e => e.linkedUserId === vid);
-      const vendorSubzone = user?.subzoneName || entry?.subzoneName || '';
-      const vendorZone    = user?.zoneName    || entry?.zoneName    || '';
+      const entry = (AppData.pdbEntries || []).find(e => e.linkedUserId === vid || e.userId === vid);
+      const vendorSubzone = vLoc?.subzoneName || user?.subzoneName || entry?.subzoneName || '';
+      const vendorZone    = vLoc?.zoneName    || user?.zoneName    || entry?.zoneName    || '';
 
       // احسب سعر التوصيل إذا كانت دالة dp_calculateFee متاحة
       let fee = 999999;
@@ -61,7 +62,9 @@ window.ph47_calculateMultiVendorDeliveryFee = function(cartItems, customerSubzon
     if (!vendors.length) continue;
 
     // جد المزود الأقرب لهذا المنتج
-    const sorted = ph47_sortVendorsByDeliveryFee(vendors, customerSubzone);
+    const prodObj = (AppData.storeProducts || []).find(p => p.id === item.productId) ||
+                    (AppData.rentalProducts || []).find(p => p.id === item.productId);
+    const sorted = ph47_sortVendorsByDeliveryFee(vendors, customerSubzone, prodObj?.vendorLocations || null);
     const best   = sorted[0];
     if (!best) continue;
 
@@ -149,23 +152,46 @@ window.ph43_approveAndAutoRoute = async function(orderId) {
     // Collect all assigned vendors for items in this order
     let candidateIds = [];
     
-    // Auto-routing bypass for Tier-Level Vendor Routing
+    // Auto-routing bypass for Tier-Level Vendor Routing & Inspection Orders
     if (o.vendorId) {
       candidateIds.push(o.vendorId);
+    }
+    if (o.isInspectionOrder) {
+      if (Array.isArray(o.candidateVendors)) candidateIds.push(...o.candidateVendors);
+      if (o.rentalProductId) {
+        const rp = AppData.rentalProducts?.find(x => x.id === o.rentalProductId);
+        if (rp && Array.isArray(rp.vendors)) candidateIds.push(...rp.vendors);
+      } else if (o.productId) {
+        const sp = AppData.storeProducts?.find(x => x.id === o.productId);
+        if (sp && Array.isArray(sp.assignedVendors)) candidateIds.push(...sp.assignedVendors);
+      }
     } else if (o.type === 'store_order' && o.items) {
       o.items.forEach(item => {
         const p = AppData.storeProducts?.find(x => x.id === item.productId);
         if (p && p.assignedVendors) candidateIds.push(...p.assignedVendors);
       });
-    } else {
+    } else if (!o.vendorId) {
       const s = AppData.services?.find(x => x.id === o.svcId);
       if (s && s.assignedVendors) candidateIds.push(...s.assignedVendors);
     }
 
     // Unique IDs
-    candidateIds = [...new Set(candidateIds)];
+    candidateIds = [...new Set(candidateIds.filter(Boolean))];
 
     if (!candidateIds.length) {
+      if (o.isInspectionOrder) {
+        // إذا لم يُربط مزود محدد بالمنتج: أتح للمدير اعتماده وتوجيهه مباشرة للمتجر/المندوب أو اختيار المزود
+        await fsUpdate('orders', orderId, {
+          status: 'pending_provider',
+          vendorNotifiedAt: new Date(),
+          adminApprovedAt: new Date(),
+          routingLog: [...(o.routingLog || []), { at: new Date(), msg: 'تمت موافقة الإدارة على طلب المعاينة.' }]
+        });
+        toast('✅ تمت موافقة الإدارة على طلب المعاينة (يرجى تعيين مزود/مندوب عند الحاجة)', 'success');
+        hideLoader();
+        await render();
+        return;
+      }
       toast('لا يوجد مزودين معتمدين لهذه الخدمة/المنتجات. يرجى تعيينهم أولاً.', 'warning');
       hideLoader(); return;
     }
@@ -176,15 +202,31 @@ window.ph43_approveAndAutoRoute = async function(orderId) {
     const orderRegion = o.orderRegionId || o.regionId || State.currentUser?.regionId || null;
     const customerSubzone = o.customerSubzone || '';
     let pool;
+    const _orderVLocs = { ...(o.vendorLocations || {}) };
+    if (Array.isArray(o.items)) {
+      o.items.forEach(it => {
+        const sp = AppData.storeProducts?.find(x => x.id === it.productId);
+        if (sp?.vendorLocations) Object.assign(_orderVLocs, sp.vendorLocations);
+      });
+    }
+    if (o.productId) {
+      Object.assign(_orderVLocs, (AppData.storeProducts?.find(x => x.id === o.productId)?.vendorLocations) || {});
+    }
+    if (o.rentalProductId) {
+      Object.assign(_orderVLocs, (AppData.rentalProducts?.find(x => x.id === o.rentalProductId)?.vendorLocations) || {});
+    }
     if (customerSubzone && typeof ph47_sortVendorsByDeliveryFee === 'function') {
       // الترتيب الجديد حسب أسعار التوصيل
-      pool = ph47_sortVendorsByDeliveryFee(candidateIds, customerSubzone).map(x => x.id);
+      pool = ph47_sortVendorsByDeliveryFee(candidateIds, customerSubzone, _orderVLocs).map(x => x.id);
     } else {
       // احتياطي: إذا لم يتوفر حي العميل → الترتيب الجغرافي القديم
       pool = candidateIds.map(id => {
-        const v = AppData.users.find(u => u.id === id);
-        const dist = ph43_calculateDistance(custLat, custLng, v?.lat || 0, v?.lng || 0);
-        const vendorRegion = v?.regionId || null;
+        const vLoc = _orderVLocs[id];
+        const v = AppData.users.find(u => u.id === id || u.uid === id);
+        const lat = Number.isFinite(vLoc?.lat) ? vLoc.lat : (v?.lat || 0);
+        const lng = Number.isFinite(vLoc?.lng) ? vLoc.lng : (v?.lng || 0);
+        const dist = ph43_calculateDistance(custLat, custLng, lat, lng);
+        const vendorRegion = vLoc?.zoneId || v?.regionId || null;
         const sameRegion   = !!(orderRegion && vendorRegion && orderRegion === vendorRegion);
         return { id, dist, sameRegion };
       })
@@ -207,6 +249,8 @@ window.ph43_approveAndAutoRoute = async function(orderId) {
     await fsUpdate('orders', orderId, {
       vendorPool: pool,
       currentVendorIdx: 0,
+      vendorId: firstVendorId,
+      vendorName: firstVendor?.name || '—',
       providerUid: firstVendorId,
       providerName: firstVendor?.name || '—',
       status: 'pending_provider',

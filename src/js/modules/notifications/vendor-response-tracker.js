@@ -338,7 +338,7 @@
         try {
           if (Notification.permission === 'granted') {
             new Notification('⏰ مزوّد لم يستجب', {
-              body: msg, icon: '/icons/icon-192.png', dir: 'rtl', lang: 'ar',
+              body: msg, icon: '/icons/icon-192.svg', dir: 'rtl', lang: 'ar',
             });
           }
         } catch (_) {}

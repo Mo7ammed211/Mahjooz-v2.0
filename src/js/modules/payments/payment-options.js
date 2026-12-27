@@ -21,6 +21,10 @@ const __ph20_originalLoadAllData = window.loadAllData;
 window.loadAllData = async function() {
   if (__ph20_originalLoadAllData) await __ph20_originalLoadAllData.apply(this, arguments);
   
+  const uid = window.State?.currentUser?.uid || '';
+  const role = window.State?.currentUser?.role || '';
+  const isStaffOrAdmin = role === 'admin' || role === 'staff';
+
   const safe = async (col) => {
     try {
       return await Promise.race([
@@ -29,14 +33,29 @@ window.loadAllData = async function() {
       ]);
     } catch(e) { return []; }
   };
+
+  const loadScopedDeposits = async () => {
+    if (!uid) return [];
+    if (isStaffOrAdmin) return await safe('bank_deposits');
+    try {
+      const snap = await Promise.race([
+        db.collection('bank_deposits').where('customerId', '==', uid).get(),
+        new Promise(r => setTimeout(() => r(null), 4500))
+      ]);
+      if (!snap || !snap.docs) return [];
+      return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (e) {
+      return [];
+    }
+  };
   
   const [methods, deposits, settings] = await Promise.all([
     safe('payment_methods'),
-    safe('bank_deposits'),
+    loadScopedDeposits(),
     safe('platform_settings')
   ]);
   
-  // Initialize default payment methods if empty
+  // Initialize default payment methods only if privileged user and empty
   if (methods.length === 0) {
     const defaults = [
       { id: 'wallet', name: 'المحفظة', icon: '💰', active: true, type: 'wallet', createdAt: new Date() },
@@ -44,7 +63,9 @@ window.loadAllData = async function() {
       { id: 'bank_transfer', name: 'إيداع بنكي', icon: '🏦', active: true, type: 'bank_transfer', note: 'يرجى إرفاق الإيصال', createdAt: new Date() }
     ];
     for (let d of defaults) {
-      await fsSet('payment_methods', d.id, d);
+      if (role === 'admin') {
+        try { await fsSet('payment_methods', d.id, d); } catch (_) {}
+      }
       methods.push(d);
     }
   }
@@ -57,7 +78,9 @@ window.loadAllData = async function() {
   if (mainSetting) {
     AppData.platformSettings = mainSetting;
   } else {
-    await fsSet('platform_settings', 'main', { deliveryFee: 15 });
+    if (role === 'admin') {
+      try { await fsSet('platform_settings', 'main', { deliveryFee: 15 }); } catch (_) {}
+    }
     AppData.platformSettings = { deliveryFee: 15 };
   }
 };
@@ -352,202 +375,89 @@ window.deletePaymentMethod = async function(id) {
 }
 
 
-// ─── ADMIN: BANK DEPOSITS ─────────────────────────────
+// ─── ADMIN: BANK DEPOSITS (مربوط مع محرك كشف التزوير) ─────
 function renderAdminBankDeposits() {
-  const deposits = (AppData.bankDeposits || []).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-  
+  const deposits = (AppData.bankDeposits || []).slice().sort((a,b)=>{
+    const ta = a.createdAt?.seconds || (a.createdAt ? new Date(a.createdAt).getTime()/1000 : 0);
+    const tb = b.createdAt?.seconds || (b.createdAt ? new Date(b.createdAt).getTime()/1000 : 0);
+    return tb - ta;
+  });
+
+  const fraudCount = deposits.filter(d => d.status === 'fraud' || (d.riskScore || 0) >= 50).length;
+
   return `
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
-      <h2>🏦 الإيداعات البنكية (طلبات الدفع)</h2>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:20px">
+      <h2>🏦 الإيداعات البنكية والفحص الجنائي</h2>
+      ${fraudCount ? `<span class="badge badge-rose" style="font-size:12px;padding:6px 12px">🚨 ${fraudCount} تنبيه مخاطر/تلاعب</span>` : ''}
     </div>
     ${deposits.length ? `<div class="table-wrap"><table class="admin-table">
-      <thead><tr><th>رقم الطلب</th><th>العميل</th><th>المبلغ</th><th>الحساب المحول إليه</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
-      <tbody>${deposits.map(d=>`<tr>
-        <td style="font-weight:700">${d.orderId}</td>
-        <td>${d.customerName}</td>
-        <td style="font-weight:700;color:var(--primary)">${d.amount} ريال</td>
-        <td>${d.bankName||'—'}</td>
-        <td>${fmtDate(d.createdAt)}</td>
-        <td>
-          ${d.status==='pending' ? '<span class="badge badge-gold">⏳ بانتظار المراجعة</span>' : 
-            d.status==='approved' ? '<span class="badge badge-teal">✅ تم القبول</span>' : 
-            '<span class="badge badge-rose">❌ مرفوض</span>'}
-        </td>
-        <td>
-          <button class="btn btn-sm btn-secondary" onclick="viewDepositDetails('${d.id}')">👁️ عرض التفاصيل</button>
-        </td>
-      </tr>`).join('')}</tbody>
+      <thead><tr><th>رقم الطلب</th><th>العميل</th><th>المبلغ</th><th>رقم المرجع / البنك</th><th>المخاطر</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody>${deposits.map(d => {
+        const rs = Number(d.riskScore || 0);
+        const riskBadge = rs >= 75 ? '<span class="badge badge-rose">🔴 حرج ' + rs + '%</span>'
+          : rs >= 50 ? '<span class="badge" style="background:rgba(234,88,12,0.15);color:#ea580c">🟠 مرتفع ' + rs + '%</span>'
+          : rs >= 25 ? '<span class="badge badge-gold">🟡 متوسط ' + rs + '%</span>'
+          : '<span class="badge badge-teal">🟢 طبيعي</span>';
+        const stBadge = d.status === 'pending' ? '<span class="badge badge-gold">⏳ بانتظار المراجعة</span>'
+          : d.status === 'approved' ? '<span class="badge badge-teal">✅ معتمد</span>'
+          : d.status === 'fraud' ? '<span class="badge badge-rose">🚨 إيصال مزور</span>'
+          : '<span class="badge badge-rose">❌ مرفوض</span>';
+        return `<tr>
+          <td style="font-weight:700">${escHtml(d.orderNum || d.orderId || '—')}</td>
+          <td>${escHtml(d.customerName || '—')}</td>
+          <td style="font-weight:700;color:var(--primary)">${Number(d.amount || 0).toLocaleString('ar-YE')} ر.ي</td>
+          <td>
+            <div style="font-family:monospace;font-size:12px;font-weight:700">${escHtml(d.refNo || d.referenceNumber || '—')}</div>
+            <div style="font-size:11px;color:var(--text-muted)">${escHtml(d.bankName || '—')}</div>
+          </td>
+          <td>${riskBadge}</td>
+          <td>${stBadge}</td>
+          <td>
+            <button class="btn btn-sm btn-primary" onclick="viewDepositDetails('${escAttr(d.id)}')">🔬 فحص ومراجعة</button>
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
     </table></div>` : `<div class="empty-state"><div class="empty-icon">🏦</div><div class="empty-title">لا يوجد إيداعات حالياً</div></div>`}
   `;
 }
 
 window.viewDepositDetails = function(id) {
-  const d = AppData.bankDeposits.find(x => x.id === id);
+  const d = (AppData.bankDeposits || []).find(x => x.id === id);
+  if (typeof BankDepositEngine !== 'undefined') {
+    return BankDepositEngine.openForensicInspectorModal({
+      bankDepositId: id,
+      depositDocId: d?.depositDocId || '',
+      rechargeReqId: d?.rechargeReqId || '',
+      orderId: d?.dbOrderId || d?.orderId || ''
+    });
+  }
   if (!d) return;
-  
-  openModal(`
-    <div class="modal-header"><h2 class="modal-title">تفاصيل الإيداع</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
-    <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin-bottom:16px">
-      <div class="info-row"><span>رقم الطلب المرتبط</span><strong>${d.orderId}</strong></div>
-      <div class="info-row"><span>المبلغ</span><strong style="color:var(--primary);font-size:18px">${d.amount} ريال</strong></div>
-      <div class="info-row"><span>الحساب البنكي</span><strong>${d.bankName}</strong></div>
-      <div class="info-row"><span>ملاحظات العميل</span><strong>${d.customerNote||'لا يوجد'}</strong></div>
-      <div class="info-row"><span>تاريخ الإرسال</span><strong>${fmtDateTime(d.createdAt)}</strong></div>
-    </div>
-    
-    ${d.receiptBase64 ? `
-      <div style="margin-bottom:16px">
-        <label class="form-label">صورة إيصال التحويل:</label>
-        <img src="${d.receiptBase64}" style="width:100%;border-radius:8px;border:1px solid var(--border)">
-      </div>
-    ` : '<div class="empty-state" style="padding:20px;margin-bottom:16px">لا يوجد إيصال مرفق</div>'}
-    
-    ${d.status === 'pending' ? `
-      <div style="display:flex;gap:12px;margin-top:20px">
-        <button class="btn btn-success" style="flex:1" onclick="approveDeposit('${d.id}', '${d.orderId}')">✅ الموافقة وتأكيد الطلب</button>
-        <button class="btn btn-danger" style="flex:1" onclick="rejectDeposit('${d.id}')">❌ رفض الإيداع</button>
-      </div>
-    ` : ''}
-  `);
-}
+  openModal(`<div class="modal-header"><h2 class="modal-title">تفاصيل الإيداع</h2><button class="modal-close" onclick="closeModal()">✕</button></div><pre>${escHtml(JSON.stringify(d, null, 2))}</pre>`);
+};
 
 window.approveDeposit = async function(depositId, orderId) {
   if (!confirm('هل أنت متأكد من الموافقة على هذا الإيداع وتأكيد الطلب؟')) return;
-  showLoader('جاري التأكيد...');
-
-  try {
-    const deposit = AppData.bankDeposits.find(d => d.id === depositId);
-
-    await fsUpdate('bank_deposits', depositId, {
-      status: 'approved',
-      approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      approvedBy: State.currentUser?.displayName || State.currentUser?.name || State.currentUser?.email || 'الإدارة',
-    });
-
-    const orderRef = AppData.orders?.find(o => o.orderId === orderId);
-    if (orderRef) {
-      await fsUpdate('orders', orderRef.id, { paymentStatus: 'paid', status: 'accepted' });
-    }
-
-    /* ── إشعار الـ Firestore للعميل ── */
-    const customerId = deposit?.customerId || orderRef?.customerId;
-    if (customerId && typeof saveNotificationToFirestore === 'function') {
-      await saveNotificationToFirestore(customerId, {
-        title: '✅ تم قبول إيداعك وتأكيد طلبك!',
-        body:  `إيداعك بمبلغ ${(deposit?.amount || 0).toLocaleString('ar-YE')} ر.ي تم استلامه والموافقة عليه. رقم الطلب: ${orderId}`,
-        type:  'deposit_approved',
-        icon:  '✅',
-        data:  {
-          depositId,
-          orderId,
-          amount:   deposit?.amount || 0,
-          bankName: deposit?.bankName || '',
-        },
-      });
-    }
-
-    /* ── توست محلي في حال كان الأدمن وعميل واحد ── */
-    if (typeof notificationManager !== 'undefined') {
-      notificationManager.showNotification('✅ تم قبول الإيداع', {
-        body: `إيداع بمبلغ ${(deposit?.amount || 0).toLocaleString('ar-YE')} ر.ي — رقم الطلب: ${orderId}`,
-      });
-    }
-
-    toast('✅ تم اعتماد الإيداع وإشعار العميل بنجاح', 'success');
-    closeModal();
-    await loadAllData();
-    await render();
-  } catch(e) {
-    console.error('[approveDeposit]', e);
-    toast('حدث خطأ أثناء اعتماد الإيداع', 'error');
-  } finally {
-    hideLoader?.();
+  if (typeof BankDepositEngine !== 'undefined') {
+    return await BankDepositEngine.approveDepositUnified({ bankDepositId: depositId, orderId: orderId || '' });
   }
 };
 
 window.rejectDeposit = async function(depositId) {
   const deposit = AppData.bankDeposits?.find(d => d.id === depositId);
-
-  /* ── نافذة سبب الرفض ── */
-  openModal(`
-    <div class="modal-header">
-      <h2 class="modal-title">❌ رفض الإيداع</h2>
-      <button class="modal-close" onclick="closeModal()">✕</button>
-    </div>
-    <div style="padding:8px 0 16px;font-family:'Cairo',sans-serif">
-      <div style="background:rgba(239,68,68,0.08);border:1.5px solid rgba(239,68,68,0.25);border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:13px;color:#ef4444;font-weight:700">
-        ⚠️ سيتم إشعار العميل برفض الإيداع وعرض السبب له
-      </div>
-      ${deposit ? `
-      <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px">
-        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-          <span style="color:var(--text-muted)">العميل</span>
-          <strong>${deposit.customerName || '—'}</strong>
-        </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-          <span style="color:var(--text-muted)">المبلغ</span>
-          <strong style="color:#ef4444">${(deposit.amount||0).toLocaleString('ar-YE')} ر.ي</strong>
-        </div>
-        <div style="display:flex;justify-content:space-between">
-          <span style="color:var(--text-muted)">رقم الطلب</span>
-          <strong>${deposit.orderId || '—'}</strong>
-        </div>
-      </div>` : ''}
-      <div class="form-group">
-        <label class="form-label">سبب الرفض <span style="color:var(--text-muted);font-weight:400">(اختياري — سيظهر للعميل)</span></label>
-        <textarea id="deposit-reject-reason"
-          class="form-control"
-          rows="3"
-          placeholder="مثال: الإيصال غير واضح، المبلغ غير متطابق، تم التحويل لحساب خاطئ..."
-          style="resize:vertical;font-family:'Cairo',sans-serif"></textarea>
-      </div>
-      <div style="display:flex;gap:10px;margin-top:20px">
-        <button class="btn btn-danger" style="flex:1" onclick="confirmRejectDeposit('${depositId}')">❌ تأكيد الرفض وإشعار العميل</button>
-        <button class="btn btn-secondary" style="flex:1" onclick="closeModal()">إلغاء</button>
-      </div>
-    </div>
-  `);
+  if (typeof BankDepositEngine !== 'undefined') {
+    return BankDepositEngine.openForensicInspectorModal({
+      bankDepositId: depositId,
+      depositDocId: deposit?.depositDocId || '',
+      rechargeReqId: deposit?.rechargeReqId || '',
+      orderId: deposit?.dbOrderId || deposit?.orderId || ''
+    });
+  }
 };
 
 window.confirmRejectDeposit = async function(depositId) {
-  const reason = (document.getElementById('deposit-reject-reason')?.value || '').trim();
-  const deposit = AppData.bankDeposits?.find(d => d.id === depositId);
-
-  try {
-    await fsUpdate('bank_deposits', depositId, {
-      status:     'rejected',
-      rejectedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      rejectedBy: State.currentUser?.displayName || State.currentUser?.name || State.currentUser?.email || 'الإدارة',
-      rejectReason: reason || '',
-    });
-
-    /* ── إشعار الـ Firestore للعميل ── */
-    const customerId = deposit?.customerId;
-    if (customerId && typeof saveNotificationToFirestore === 'function') {
-      const bodyText = reason
-        ? `إيداعك بمبلغ ${(deposit?.amount || 0).toLocaleString('ar-YE')} ر.ي تم رفضه. السبب: ${reason}`
-        : `إيداعك بمبلغ ${(deposit?.amount || 0).toLocaleString('ar-YE')} ر.ي تم رفضه. يرجى التواصل مع الدعم.`;
-      await saveNotificationToFirestore(customerId, {
-        title: '❌ تم رفض إيداعك',
-        body:  bodyText,
-        type:  'deposit_rejected',
-        icon:  '❌',
-        data:  {
-          depositId,
-          orderId:    deposit?.orderId || '',
-          amount:     deposit?.amount  || 0,
-          rejectReason: reason,
-        },
-      });
-    }
-
-    toast('تم رفض الإيداع وإشعار العميل', 'info');
-    closeModal();
-    await loadAllData();
-    await render();
-  } catch(e) {
-    console.error('[rejectDeposit]', e);
-    toast('حدث خطأ أثناء رفض الإيداع', 'error');
+  const reason = (document.getElementById('deposit-reject-reason')?.value || document.getElementById('bde-action-reason')?.value || '').trim();
+  if (typeof BankDepositEngine !== 'undefined') {
+    return await BankDepositEngine.rejectDepositUnified({ bankDepositId: depositId }, reason || 'مرفوض من الإدارة');
   }
 };
 
@@ -589,7 +499,8 @@ window.confirmBooking = async function(svcId) {
   }
 
   // ── التوصيل المجاني ───────────────────────────────────────────
-  const _svcPrice = s?.price || 0;
+  const tier      = window.__ph40_selectedTier;
+  const _svcPrice = tier ? Number(tier.price || 0) : Number(s?.price || 0);
   const _sectionId = s?.section || s?.sectionId || s?.category || 'professions';
   if (deliveryFee > 0 && typeof fs_isFreeShipping === 'function' && fs_isFreeShipping(_svcPrice, _sectionId)) {
     deliveryFee = 0;
@@ -598,8 +509,63 @@ window.confirmBooking = async function(svcId) {
 
   const total = _svcPrice + deliveryFee;
 
+  // إذا اختار العميل التحويل البنكي وأرفق الإيصال مباشرة في نموذج الحجز نفسه: نُعالج الطلب فوراً دون إجباره على الرفع مرتين
+  if (State.selectedPaymentMethod === 'bank_transfer' && typeof BankDepositEngine !== 'undefined') {
+    const preFile = document.getElementById('bk-bank-receipt')?.files?.[0];
+    const preRef  = document.getElementById('bk-bank-ref')?.value?.trim() || '';
+    if (preFile || preRef) {
+      const bankPrep = await BankDepositEngine.collectAndValidateFromUI('bk', total);
+      if (!bankPrep.ok) return;
+
+      showLoader('جاري تسجيل الحجز وفحص الإيصال...');
+      try {
+        const orderId = await generateOrderId();
+        const assignedVendorId = tier?.vendorId || s?.vendorId || s?.providerUid || null;
+        const assignedVendorUser = assignedVendorId ? (AppData.users||[]).find(x => x.uid === assignedVendorId || x.id === assignedVendorId) : null;
+        const dbOrderId = await fsAdd('orders', {
+          orderId, svcId,
+          svcName: s?.name, svcIcon: s?.icon,
+          tierName: tier?.name || null,
+          servicePrice: _svcPrice, deliveryFee, total,
+          customerId: u.uid, userId: u.uid, customerName: u.name, customerAddr: addr,
+          vendorId: assignedVendorId,
+          vendorName: assignedVendorUser?.name || s?.provider || s?.providerName || '—',
+          date, time, note,
+          status: 'pending_payment',
+          paymentMethod: 'bank_transfer',
+          paymentType: 'bank_transfer',
+          paymentStatus: 'verifying',
+          depositVerified: false,
+          bankRefNumber: bankPrep.refNo,
+          bankName: bankPrep.bankName,
+          deliveryType: isPickup ? 'pickup' : 'delivery',
+          orderRegionId: u?.regionId || State.currentUser?.regionId || null
+        });
+        await BankDepositEngine.recordDepositSubmission({
+          orderId, dbOrderId,
+          depositType: 'order_payment',
+          depositPurpose: `حجز خدمة: ${s?.name || ''}${tier?.name ? ' — ' + tier.name : ''}`,
+          amount: total,
+          ...bankPrep
+        });
+        window.__ph40_selectedTier = null;
+        hideLoader();
+        closeModal();
+        toast(`✅ تم إرسال الحجز والإيصال للمراجعة! العملية: ${orderId}`, 'success');
+        await loadAllData();
+        await navigate('myorders');
+      } catch (e) {
+        hideLoader();
+        toast('حدث خطأ أثناء تأكيد الحجز: ' + (e?.message || ''), 'error');
+      }
+      return;
+    }
+  }
+
   const orderDetails = {
     svcId, date, time, addr, note, total, deliveryFee, deliveryRoute, s, u,
+    tierName: tier?.name || null,
+    tierVendorId: tier?.vendorId || null,
     deliveryType: isPickup ? 'pickup' : 'delivery',
   };
 
@@ -610,11 +576,13 @@ window.confirmBooking = async function(svcId) {
 
 // ─── DYNAMIC PAYMENT MODAL ──────────────────────────────
 window.showDynamicPaymentModal = async function(orderDetails) {
-  const methods = AppData.paymentMethods.filter(m => m.active);
+  const methods = (AppData.paymentMethods || []).filter(m => m.active);
   const walletBal = await getBalance(orderDetails.u.uid);
   
   State.pendingOrder = orderDetails;
-  State.selectedPaymentMethod = methods.length > 0 ? methods[0].id : '';
+  const defaultMethod = methods.find(m => m.type === State.selectedPaymentMethod) || methods[0];
+  State.selectedPaymentMethod = defaultMethod ? defaultMethod.id : '';
+  State.selectedPaymentType   = defaultMethod ? defaultMethod.type : '';
 
   openModal(`
     <div class="modal-header">
@@ -644,32 +612,27 @@ window.showDynamicPaymentModal = async function(orderDetails) {
     
     ${methods.length ? `
       <div class="payment-methods" style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px">
-        ${methods.map((m, i) => `
-          <button class="payment-method ${i===0?'active':''}" style="display:flex;align-items:center;padding:16px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-card);text-align:right;width:100%;transition:all 0.2s" onclick="selectDynPaymentMethod(this, '${m.id}', '${m.type}')">
+        ${methods.map(m => {
+          const isActive = m.id === State.selectedPaymentMethod;
+          return `
+          <button class="payment-method ${isActive?'active':''}" style="display:flex;align-items:center;padding:16px;border:1px solid ${isActive?'var(--primary)':'var(--border)'};border-radius:var(--radius-sm);background:var(--bg-card);text-align:right;width:100%;transition:all 0.2s" onclick="selectDynPaymentMethod(this, '${m.id}', '${m.type}')">
             <div style="font-size:28px;margin-left:16px">${m.icon}</div>
             <div style="flex:1">
               <div style="font-weight:700;font-size:16px">${m.name}</div>
               ${m.type === 'wallet' ? `<div style="font-size:13px;color:${walletBal>=orderDetails.total?'#10b981':'#f43f5e'}">الرصيد المتاح: ${walletBal} ريال</div>` : ''}
               ${m.note ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px">${m.note}</div>` : ''}
             </div>
-            <div class="check-icon" style="font-size:20px;display:${i===0?'block':'none'}">✅</div>
-          </button>
-        `).join('')}
+            <div class="check-icon" style="font-size:20px;display:${isActive?'block':'none'}">✅</div>
+          </button>`;
+        }).join('')}
       </div>
     ` : '<p style="color:#f43f5e">لا توجد طرق دفع متاحة حالياً</p>'}
     
-    <!-- Bank Transfer Fields (Hidden by default) -->
-    <div id="bank-transfer-fields" style="display:${methods[0]?.type==='bank_transfer'?'block':'none'};margin-bottom:20px;background:var(--bg-main);padding:16px;border-radius:var(--radius-sm);border:1px dashed var(--border)">
-      ${renderBankSelection()}
-      <div class="form-group" style="margin-top:12px">
-        <label class="form-label">ملاحظات التحويل (اختياري)</label>
-        <textarea class="form-control" id="dyn-pm-note" rows="2" placeholder="رقم الحوالة، اسم المحول..."></textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label">إرفاق إيصال التحويل <span class="req">*</span></label>
-        <input class="form-control" id="dyn-pm-receipt" type="file" accept="image/*" onchange="previewDynReceipt(this)">
-      </div>
-      <div id="dyn-receipt-preview"></div>
+    <!-- حقول التحويل البنكي الموحدة مع فحص التزوير -->
+    <div id="bank-transfer-fields" style="display:${State.selectedPaymentType==='bank_transfer'?'block':'none'};margin-bottom:20px;">
+      ${typeof BankDepositEngine !== 'undefined'
+        ? BankDepositEngine.renderInlineBankBox('dyn', { title: 'بيانات التحويل البنكي ورفع الإيصال', amount: orderDetails.total })
+        : `${renderBankSelection()}<div class="form-group" style="margin-top:12px"><label class="form-label">ملاحظات التحويل</label><textarea class="form-control" id="dyn-pm-note" rows="2"></textarea></div><div class="form-group"><label class="form-label">إرفاق إيصال التحويل <span class="req">*</span></label><input class="form-control" id="dyn-pm-receipt" type="file" accept="image/*" onchange="previewDynReceipt(this)"></div><div id="dyn-receipt-preview"></div>`}
     </div>
     
     <button class="btn btn-primary btn-block btn-lg" onclick="processDynamicPayment()" ${methods.length===0?'disabled':''}>
@@ -726,6 +689,7 @@ window.processDynamicPayment = async function() {
   const method = AppData.paymentMethods.find(m => m.id === methodId);
   const type = State.selectedPaymentType || method?.type || 'wallet';
   
+  let bankPrep = null;
   let receiptBase64 = null;
   let bankName = null;
   let customerNote = null;
@@ -739,38 +703,49 @@ window.processDynamicPayment = async function() {
     }
   }
   
-  // Bank Transfer Validation
+  // Bank Transfer Validation via unified anti-fraud engine
   if (type === 'bank_transfer') {
-    const file = document.getElementById('dyn-pm-receipt')?.files[0];
-    if (!file) { toast('يرجى إرفاق إيصال التحويل', 'error'); return; }
-    
-    bankName = document.getElementById('dyn-pm-bank')?.value;
-    if (!bankName) { toast('يرجى اختيار الحساب البنكي', 'error'); return; }
-    
-    customerNote = document.getElementById('dyn-pm-note')?.value.trim();
-    
-    receiptBase64 = await new Promise(res => {
-      const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(file);
-    });
+    if (typeof BankDepositEngine !== 'undefined') {
+      bankPrep = await BankDepositEngine.collectAndValidateFromUI('dyn', details.total, {
+        currentOrderId: details.dbOrderId || details.orderId || ''
+      });
+      if (!bankPrep.ok) return;
+      bankName = bankPrep.bankName;
+      customerNote = bankPrep.senderNote;
+      receiptBase64 = bankPrep.receiptBase64;
+    } else {
+      const file = document.getElementById('dyn-pm-receipt')?.files[0];
+      if (!file) { toast('يرجى إرفاق إيصال التحويل', 'error'); return; }
+      bankName = document.getElementById('dyn-pm-bank')?.value;
+      if (!bankName) { toast('يرجى اختيار الحساب البنكي', 'error'); return; }
+      customerNote = document.getElementById('dyn-pm-note')?.value.trim();
+      receiptBase64 = await new Promise(res => {
+        const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(file);
+      });
+    }
   }
   
   showLoader('جاري معالجة الطلب...');
-  
+  let walletDeducted = false;
+  let generatedOrderId = details.isExistingOrder ? details.orderId : null;
+
   try {
     const isUpdate = !!details.isExistingOrder;
     const orderId = isUpdate ? details.orderId : await generateOrderId();
-    const vendor = AppData.users.find(x => x.email === details.s?.vendorEmail) || null;
+    generatedOrderId = orderId;
     
-    // Status depends on payment method
     let orderStatus = 'pending';
     let paymentStatus = 'unpaid';
     
     if (type === 'wallet') {
-      orderStatus = isUpdate ? 'approved' : 'pending'; // Profession order becomes approved immediately after agreement + payment
+      orderStatus = isUpdate ? 'approved' : 'pending';
       paymentStatus = 'paid';
-      await deductWallet(details.u.uid, details.total, `حجز خدمة: ${details.s.name}`, orderId);
+      if ((details.total || 0) > 0) {
+        await deductWallet(details.u.uid, details.total, `حجز خدمة: ${details.s.name}`, orderId);
+        walletDeducted = true;
+      }
     } else if (type === 'bank_transfer') {
-      orderStatus = isUpdate ? 'pending_payment' : 'pending_payment'; 
+      orderStatus = 'pending_payment';
       paymentStatus = 'verifying';
     } else if (type === 'cod') {
       orderStatus = isUpdate ? 'approved' : 'pending';
@@ -780,78 +755,102 @@ window.processDynamicPayment = async function() {
     const matchedAddr = (window.__ph41_addresses || []).find(a => a.address === details.addr);
     const housePics = matchedAddr ? (matchedAddr.pics || []) : (details.u?.housePics || []);
 
-    // 1. Create or Update the order
     const orderObj = {
       orderId, 
       svcId: details.svcId, 
       svcName: details.s?.name, 
       svcIcon: details.s?.icon,
+      tierName: details.tierName || null,
       servicePrice: details.total - (details.deliveryFee||0), 
       deliveryFee: details.deliveryFee || 0, 
       total: details.total,
       customerId: details.u.uid, 
+      userId: details.u.uid,
       customerName: details.u.name, 
       customerAddr: details.addr,
-      vendorId: details.s?.vendorId || details.s?.providerUid || null, 
+      vendorId: details.tierVendorId || details.s?.vendorId || details.s?.providerUid || null, 
       vendorName: details.s?.provider || details.s?.providerName || '—',
       date: details.date, 
       time: details.time, 
       note: details.note, 
       status: orderStatus,
+      paymentMethod: type,
       paymentMethodId: methodId,
       paymentType: type,
       paymentStatus: paymentStatus,
+      depositVerified: type === 'wallet',
+      bankRefNumber: bankPrep ? bankPrep.refNo : '',
+      bankName: bankName || '',
       housePics: housePics,
       orderRegionId: details.u?.regionId || State.currentUser?.regionId || null
     };
 
+    let targetDbOrderId = details.dbOrderId || '';
     if (isUpdate) {
       await fsUpdate('orders', details.dbOrderId, orderObj);
     } else {
-      await fsAdd('orders', { ...orderObj, createdAt: new Date(), driverId: null, driverName: null });
+      targetDbOrderId = await fsAdd('orders', { ...orderObj, createdAt: new Date(), driverId: null, driverName: null });
     }
 
-    // 2. Create the deposit record if bank transfer
     if (type === 'bank_transfer') {
-      const depRef = await fsAdd('bank_deposits', {
-        orderId,
-        customerId: details.u.uid,
-        customerName: details.u.name,
-        amount: details.total,
-        bankName,
-        customerNote,
-        receiptBase64,
-        status: 'pending', // pending admin approval
-        createdAt: new Date()
-      });
-      await fsAdd('depositDocs', {
-        userId: details.u.uid,
-        userName: details.u.name,
-        userPhone: details.u.phone || '',
-        userRole: details.u.role || 'customer',
-        depositType: 'order_payment',
-        referenceId: orderId,
-        amount: parseFloat(details.total),
-        bankName: bankName || 'إيداع بنكي لدفع طلب',
-        transferDate: new Date().toISOString().split('T')[0],
-        receiptUrl: receiptBase64,
-        status: 'pending',
-        createdAt: new Date()
-      });
-      // Notify Admin
+      if (bankPrep && typeof BankDepositEngine !== 'undefined') {
+        await BankDepositEngine.recordDepositSubmission({
+          orderId,
+          dbOrderId: targetDbOrderId,
+          depositType: 'order_payment',
+          depositPurpose: `دفع خدمة: ${details.s?.name || orderId}`,
+          amount: details.total,
+          user: details.u,
+          ...bankPrep
+        });
+      } else {
+        await fsAdd('bank_deposits', {
+          orderId,
+          dbOrderId: targetDbOrderId,
+          customerId: details.u.uid,
+          customerName: details.u.name,
+          amount: details.total,
+          bankName,
+          customerNote,
+          receiptBase64,
+          status: 'pending',
+          createdAt: new Date()
+        });
+        await fsAdd('depositDocs', {
+          userId: details.u.uid,
+          userName: details.u.name,
+          userPhone: details.u.phone || '',
+          userRole: details.u.role || 'customer',
+          depositType: 'order_payment',
+          referenceId: targetDbOrderId || orderId,
+          orderNum: orderId,
+          amount: parseFloat(details.total),
+          bankName: bankName || 'إيداع بنكي لدفع طلب',
+          transferDate: new Date().toISOString().split('T')[0],
+          receiptUrl: receiptBase64,
+          status: 'pending',
+          createdAt: new Date()
+        });
+      }
       if (typeof notificationManager !== 'undefined') {
         notificationManager.notifyAdmin(`تم استلام إيداع بنكي جديد لطلب ${orderId}`, 'deposit');
       }
     }
     
+    window.__ph40_selectedTier = null;
+    if (typeof hideLoader === 'function') hideLoader();
     closeModal();
-    toast(isUpdate ? `✅ تم الدفع بنجاح لطلب رقم ${orderId}` : `تم إرسال طلبك! رقم العملية: ${orderId} ✅`, 'success');
+    toast(isUpdate ? `✅ تم إرسال إثبات الدفع لطلب رقم ${orderId}` : `تم إرسال طلبك! رقم العملية: ${orderId} ✅`, 'success');
     State.pendingOrder = null;
     await loadAllData();
     await navigate('myorders');
 
   } catch(e) {
     console.error(e);
-    toast('حدث خطأ أثناء معالجة الطلب', 'error');
+    if (walletDeducted && (details.total || 0) > 0 && typeof creditWallet === 'function') {
+      await creditWallet(details.u.uid, details.total, `استرداد تلقائي — تعذّر إتمام الطلب #${generatedOrderId}`, generatedOrderId).catch(()=>{});
+    }
+    if (typeof hideLoader === 'function') hideLoader();
+    toast(e?.message || 'حدث خطأ أثناء معالجة الطلب', 'error');
   }
 }

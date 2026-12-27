@@ -42,28 +42,47 @@
   window.ph53_archiveOrder = async function (orderId, reason = 'completed') {
     try {
       const order = (AppData.orders || []).find(o => o.id === orderId || o.orderId === orderId);
-      if (!order) {
+      if (!order || !order.id) {
         console.warn(`[Archive] Order ${orderId} not found in AppData.`);
         return false;
       }
-      
+
+      if (typeof AccountingEngine !== 'undefined' && ['completed', 'delivered', 'received_by_customer', 'inspection_accepted_paid', 'returned'].includes(String(reason || order.status || '').toLowerCase())) {
+        try { await AccountingEngine.settleCompletedOrder(order, reason); } catch (_) {}
+      }
+
+      const ARCHIVE_VALID_STATUSES = ['completed', 'delivered', 'returned', 'cancelled', 'rejected', 'inspection_accepted_paid'];
+      const terminalStatus = ARCHIVE_VALID_STATUSES.includes(String(reason || '').toLowerCase())
+        ? String(reason).toLowerCase()
+        : (order.status || 'completed');
+
       const archivedObj = {
         ...order,
-        archivedAt: new Date(),
+        status: terminalStatus,
+        archivedAt: firebase.firestore.FieldValue.serverTimestamp(),
         archiveReason: reason
       };
-      
-      // 1. إضافة الطلب إلى مجموعة الأرشيف
-      await fsAdd('archivedOrders', archivedObj);
-      
-      // 2. حذف الطلب من مجموعة الطلبات النشطة
-      await fsDelete('orders', order.id);
-      
+      delete archivedObj.id;
+
+      // 1. أرشفة ذرية تحافظ على نفس معرّف الطلب في مجموعة الأرشيف وتحذف من النشطة في معاملة واحدة
+      const batch = db.batch();
+      const archRef = db.collection('archivedOrders').doc(order.id);
+      const ordRef  = db.collection('orders').doc(order.id);
+      batch.set(archRef, archivedObj);
+      batch.delete(ordRef);
+      await batch.commit();
+
+      // 2. تحديث الذاكرة المحلية فوراً بدون إعادة تحميل كامل القاعدة
+      AppData.orders = (AppData.orders || []).filter(o => o.id !== order.id);
+      AppData.archivedOrders = AppData.archivedOrders || [];
+      const localArchived = { ...order, status: terminalStatus, archivedAt: new Date(), archiveReason: reason };
+      const existingIdx = AppData.archivedOrders.findIndex(o => o.id === order.id);
+      if (existingIdx >= 0) AppData.archivedOrders[existingIdx] = localArchived;
+      else AppData.archivedOrders.unshift(localArchived);
+      window._forceDataReload = true;
+
       // 3. إضافة سجل تدقيق
       await ph53_logAdminAction('archive_order', order.orderId || order.id, `أرشفة الطلب #${order.orderId || order.id} بسبب: ${reason}`);
-      
-      // 4. تحديث البيانات محلياً
-      await loadAllData();
       return true;
     } catch (e) {
       console.error('[Archive] Failed to archive order:', e);
@@ -76,6 +95,7 @@
      3. تهيئة نصوص الاتفاقيات الافتراضية
      ========================================== */
   window.ph53_ensureAgreementTemplates = async function () {
+    if (window.State?.currentUser?.role !== 'admin') return;
     try {
       const providerTpl = await fsGet('platform_settings', 'provider_agreement_terms');
       if (!providerTpl) {
@@ -211,25 +231,41 @@
     const pendingDocs = docs.filter(d => d.status === 'pending');
     const approvedDocs = docs.filter(d => d.status === 'approved');
     const rejectedDocs = docs.filter(d => d.status === 'rejected');
+    const fraudDocs    = docs.filter(d => d.status === 'fraud' || (d.riskScore || 0) >= 75);
 
     let displayDocs = docs;
     if (activeSubTab === 'pending') displayDocs = pendingDocs;
     else if (activeSubTab === 'approved') displayDocs = approvedDocs;
     else if (activeSubTab === 'rejected') displayDocs = rejectedDocs;
+    else if (activeSubTab === 'fraud') displayDocs = fraudDocs;
+
+    displayDocs = displayDocs.slice().sort((a, b) => {
+      const ta = a.createdAt?.seconds || (a.createdAt ? new Date(a.createdAt).getTime()/1000 : 0);
+      const tb = b.createdAt?.seconds || (b.createdAt ? new Date(b.createdAt).getTime()/1000 : 0);
+      return tb - ta;
+    });
 
     const searchQuery = (State.adminSearch || '').toLowerCase().trim();
     if (searchQuery) {
       displayDocs = displayDocs.filter(d =>
         (d.userName || '').toLowerCase().includes(searchQuery) ||
         (d.referenceId || '').toLowerCase().includes(searchQuery) ||
+        (d.refNo || '').toLowerCase().includes(searchQuery) ||
+        (d.orderNum || '').toLowerCase().includes(searchQuery) ||
         (d.amount || 0).toString().includes(searchQuery) ||
         (d.bankName || '').toLowerCase().includes(searchQuery)
       );
     }
 
-    const typeLabel = { wallet_recharge: '📥 شحن محفظة', order_payment: '📦 دفع طلب حجز' };
-    const statusBadge = { pending: 'badge-gold', approved: 'badge-teal', rejected: 'badge-rose' };
-    const statusText = { pending: '⏳ قيد المراجعة', approved: '✅ تم القبول', rejected: '❌ مرفوض' };
+    const typeLabel = {
+      wallet_recharge: '📥 شحن محفظة',
+      order_payment: '📦 دفع طلب حجز',
+      inspection_order: '🔍 رسوم معاينة',
+      inspection_initial: '🔍 رسوم معاينة',
+      inspection_remaining: '💳 استكمال معاينة'
+    };
+    const statusBadge = { pending: 'badge-gold', approved: 'badge-teal', rejected: 'badge-rose', fraud: 'badge-rose' };
+    const statusText = { pending: '⏳ قيد المراجعة', approved: '✅ تم القبول', rejected: '❌ مرفوض', fraud: '🚨 مزور / تلاعب' };
 
     return `
       <style>
@@ -280,6 +316,10 @@
             <span>❌ المرفوضة</span>
             <span class="order-tab-badge" style="font-size:10px;background:rgba(255,255,255,0.15);padding:1px 6px;border-radius:99px;">${rejectedDocs.length}</span>
           </button>
+          <button class="dep-tab-btn ${activeSubTab === 'fraud' ? 'active' : ''}" onclick="State.depositDocsTab='fraud';render();">
+            <span>🚨 اشتباه/تزوير</span>
+            <span class="order-tab-badge" style="font-size:10px;background:rgba(239,68,68,0.3);padding:1px 6px;border-radius:99px;">${fraudDocs.length}</span>
+          </button>
         </div>
 
         ${displayDocs.length ? `
@@ -290,15 +330,21 @@
                   <th>المستخدم</th>
                   <th>النوع</th>
                   <th>المبلغ</th>
-                  <th>الحساب / البنك</th>
-                  <th>الرقم المرجعي</th>
+                  <th>البنك والمرجع</th>
+                  <th>درجة المخاطر</th>
                   <th>تاريخ الإيداع</th>
                   <th>الحالة</th>
                   <th style="text-align:center">إجراءات</th>
                 </tr>
               </thead>
               <tbody>
-                ${displayDocs.map(d => `
+                ${displayDocs.map(d => {
+                  const rs = Number(d.riskScore || 0);
+                  const rBadge = rs >= 75 ? '<span class="badge badge-rose">🔴 حرج ' + rs + '%</span>'
+                    : rs >= 50 ? '<span class="badge" style="background:rgba(234,88,12,0.15);color:#ea580c">🟠 مرتفع ' + rs + '%</span>'
+                    : rs >= 25 ? '<span class="badge badge-gold">🟡 متوسط ' + rs + '%</span>'
+                    : '<span class="badge badge-teal">🟢 طبيعي</span>';
+                  return `
                   <tr>
                     <td>
                       <div style="font-weight:600">${escHtml(d.userName)}</div>
@@ -308,17 +354,20 @@
                       <span style="font-weight:600">${typeLabel[d.depositType] || d.depositType}</span>
                     </td>
                     <td style="font-weight:800;color:#10b981;font-size:13px">${(d.amount||0).toLocaleString('ar-YE')} ر.ي</td>
-                    <td><div style="font-weight:500">🏦 ${escHtml(d.bankName)}</div></td>
-                    <td><span style="font-family:monospace;font-size:12px">${d.referenceId || '—'}</span></td>
+                    <td>
+                      <div style="font-weight:500">🏦 ${escHtml(d.bankName)}</div>
+                      <div style="font-family:monospace;font-size:11px;color:var(--text-muted)">مرجع: ${escHtml(d.refNo || d.orderNum || d.referenceId || '—')}</div>
+                    </td>
+                    <td>${rBadge}</td>
                     <td style="color:var(--text-secondary)">${d.transferDate || '—'}</td>
-                    <td><span class="badge ${statusBadge[d.status]}">${statusText[d.status]}</span></td>
+                    <td><span class="badge ${statusBadge[d.status] || 'badge-gold'}">${statusText[d.status] || d.status}</span></td>
                     <td style="text-align:center">
                       <div style="display:flex;gap:5px;justify-content:center">
-                        <button class="btn btn-sm btn-secondary" onclick="ph53_viewDepositDoc('${d.id}')">تفاصيل وصورة</button>
+                        <button class="btn btn-sm btn-primary" onclick="ph53_viewDepositDoc('${escAttr(d.id)}')">🔬 فحص ومراجعة</button>
                       </div>
                     </td>
-                  </tr>
-                `).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -334,205 +383,49 @@
 
   window.ph53_viewDepositDoc = function (id) {
     const d = (AppData.depositDocs || []).find(x => x.id === id);
+    if (typeof BankDepositEngine !== 'undefined') {
+      return BankDepositEngine.openForensicInspectorModal({
+        depositDocId: id,
+        bankDepositId: d?.bankDepositId || '',
+        rechargeReqId: d?.rechargeReqId || '',
+        orderId: d?.referenceId || ''
+      });
+    }
     if (!d) return;
-
-    const typeLabel = { wallet_recharge: 'شحن رصيد المحفظة', order_payment: 'دفع حجز طلب' };
-
-    openModal(`
-      <div class="modal-header">
-        <h2 class="modal-title">📄 تفاصيل مستند الإيداع</h2>
-        <button class="modal-close" onclick="closeModal()">✕</button>
-      </div>
-      <div style="padding: 10px; text-align: right; direction: rtl; font-family:'Cairo',sans-serif; color:#fff">
-        
-        <div style="background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:16px;font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <div><span style="color:var(--text-muted)">اسم المودع:</span> <strong>${escHtml(d.userName)}</strong></div>
-          <div><span style="color:var(--text-muted)">رقم الجوال:</span> <strong>${escHtml(d.userPhone)}</strong></div>
-          <div><span style="color:var(--text-muted)">المبلغ المودع:</span> <strong style="color:#10b981;font-size:16px">${(d.amount||0).toLocaleString('ar-YE')} ر.ي</strong></div>
-          <div><span style="color:var(--text-muted)">نوع الإيداع:</span> <strong>${typeLabel[d.depositType] || d.depositType}</strong></div>
-          <div style="grid-column: 1/-1"><span style="color:var(--text-muted)">الحساب المحول إليه:</span> <strong>🏦 ${escHtml(d.bankName)}</strong></div>
-          <div><span style="color:var(--text-muted)">الرقم المرجعي:</span> <code>${d.referenceId || '—'}</code></div>
-          <div><span style="color:var(--text-muted)">تاريخ المعاملة:</span> <strong>${d.transferDate || '—'}</strong></div>
-          ${d.status !== 'pending' ? `<div style="grid-column: 1/-1"><span style="color:var(--text-muted)">المراجع:</span> <strong>${escHtml(d.reviewedBy || '—')}</strong></div>` : ''}
-          ${d.status === 'rejected' && d.rejectReason ? `<div style="grid-column: 1/-1;color:#ef4444"><span style="color:var(--text-muted)">سبب الرفض:</span> <strong>${escHtml(d.rejectReason)}</strong></div>` : ''}
-        </div>
-
-        ${d.receiptUrl ? `
-          <div style="margin-bottom:16px;text-align:center">
-            <label class="form-label" style="display:block;text-align:right;font-weight:700">📸 إيصال التحويل المرفق:</label>
-            <img src="${d.receiptUrl}" style="max-width:100%;max-height:350px;border-radius:12px;border:1.5px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,0.3)">
-          </div>
-        ` : '<div style="background:rgba(255,255,255,0.02);padding:20px;text-align:center;color:var(--text-muted);border-radius:12px;border:1px dashed var(--border);margin-bottom:16px">لا توجد صورة إيصال مرفقة</div>'}
-
-        ${d.status === 'pending' ? `
-          <div style="display:flex;gap:10px;margin-top:20px">
-            <button class="btn btn-success" style="flex:1" onclick="ph53_approveDepositDoc('${d.id}')">✅ قبول واعتماد الإيداع</button>
-            <button class="btn btn-danger" style="flex:1" onclick="ph53_rejectDepositDoc('${d.id}')">❌ رفض المستند</button>
-          </div>
-        ` : ''}
-      </div>
-    `);
+    openModal(`<div class="modal-header"><h2 class="modal-title">📄 تفاصيل مستند الإيداع</h2><button class="modal-close" onclick="closeModal()">✕</button></div><pre>${escHtml(JSON.stringify(d, null, 2))}</pre>`);
   };
 
   window.ph53_approveDepositDoc = async function (docId) {
     const d = (AppData.depositDocs || []).find(x => x.id === docId);
     if (!d) return;
-
-    if (!confirm(`هل أنت متأكد من قبول إيداع ${d.userName} بمبلغ ${d.amount.toLocaleString()} ريال؟`)) return;
-    
-    showLoader('جاري معالجة المعاملة...');
-    try {
-      const adminName = State.currentUser?.name || State.currentUser?.email || 'إداري';
-      
-      // 1. تحديث مستند الإيداع في depositDocs
-      await fsUpdate('depositDocs', docId, {
-        status: 'approved',
-        reviewedBy: adminName,
-        reviewedAt: new Date()
+    if (!confirm(`هل أنت متأكد من قبول إيداع ${d.userName} بمبلغ ${Number(d.amount || 0).toLocaleString()} ريال؟`)) return;
+    if (typeof BankDepositEngine !== 'undefined') {
+      return await BankDepositEngine.approveDepositUnified({
+        depositDocId: docId,
+        bankDepositId: d.bankDepositId || '',
+        rechargeReqId: d.rechargeReqId || '',
+        orderId: d.referenceId || ''
       });
-
-      // 2. تحديث الإجراء الفعلي بناءً على نوع الإيداع
-      if (d.depositType === 'wallet_recharge') {
-        // شحن محفظة العميل
-        await creditWallet(d.userId, parseInt(d.amount), 'شحن محفظة - موافقة إدارية على إيداع بنكي');
-        
-        // البحث عن طلب الشحن recharge_requests وتحديث حالته
-        if (d.referenceId) {
-          await fsUpdate('recharge_requests', d.referenceId, { status: 'approved' });
-        }
-      } else if (d.depositType === 'order_payment') {
-        // تحديث حالة الطلب
-        const order = (AppData.orders || []).find(o => o.orderId === d.referenceId || o.id === d.referenceId);
-        if (order) {
-          await fsUpdate('orders', order.id, { paymentStatus: 'paid', status: 'accepted' });
-        }
-        
-        // البحث عن وثيقة bank_deposits وتحديث حالتها
-        // قد نجدها عن طريق الاستعلام بالـ orderId
-        const bankD = (AppData.bankDeposits || []).find(bd => bd.orderId === d.referenceId);
-        if (bankD) {
-          await fsUpdate('bank_deposits', bankD.id, {
-            status: 'approved',
-            approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            approvedBy: adminName
-          });
-        }
-      }
-
-      // 3. إرسال إشعار للعميل
-      if (typeof saveNotificationToFirestore === 'function') {
-        await saveNotificationToFirestore(d.userId, {
-          title: '✅ تم قبول إيداعك بنجاح!',
-          body: `تم اعتماد إيداعك البنكي بمبلغ ${d.amount.toLocaleString('ar-YE')} ر.ي بنجاح وإضافته لحسابك.`,
-          type: 'deposit_approved',
-          icon: '✅'
-        });
-      }
-
-      // 4. كتابة سجل تدقيق
-      await ph53_logAdminAction('approve_deposit', d.referenceId, `الموافقة على مستند الإيداع #${docId} للعميل ${d.userName} بمبلغ ${d.amount} ريال`);
-
-      toast('✅ تم قبول الإيداع وتعديل الأرصدة بنجاح', 'success');
-      closeModal();
-      await loadAllData();
-      await render();
-    } catch (e) {
-      toast('حدث خطأ أثناء معالجة الإيداع: ' + e.message, 'error');
-    } finally {
-      hideLoader();
     }
   };
 
   window.ph53_rejectDepositDoc = function (docId) {
     const d = (AppData.depositDocs || []).find(x => x.id === docId);
-    if (!d) return;
-
-    openModal(`
-      <div class="modal-header">
-        <h2 class="modal-title">❌ رفض مستند الإيداع</h2>
-        <button class="modal-close" onclick="closeModal()">✕</button>
-      </div>
-      <div style="padding: 10px; text-align: right; direction: rtl; font-family:'Cairo',sans-serif; color:#fff">
-        <div style="background:rgba(239,68,68,0.08);border:1.5px solid rgba(239,68,68,0.25);border-radius:12px;padding:12px;margin-bottom:16px;font-size:13px;color:#ef4444">
-          ⚠️ سيتم إشعار العميل ${d.userName} برفض الإيداع مع إيضاح السبب
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">سبب الرفض *</label>
-          <textarea id="dep-reject-reason" class="form-control" rows="3" placeholder="مثال: الصورة غير واضحة، تفاصيل التحويل غير متطابقة مع البنك..."></textarea>
-        </div>
-
-        <div style="display:flex;gap:10px;margin-top:20px">
-          <button class="btn btn-danger" style="flex:1" onclick="ph53_confirmRejectDepositDoc('${docId}')">❌ تأكيد الرفض والإشعار</button>
-          <button class="btn btn-secondary" style="flex:1" onclick="ph53_viewDepositDoc('${docId}')">رجوع</button>
-        </div>
-      </div>
-    `);
+    if (typeof BankDepositEngine !== 'undefined') {
+      return BankDepositEngine.openForensicInspectorModal({
+        depositDocId: docId,
+        bankDepositId: d?.bankDepositId || '',
+        rechargeReqId: d?.rechargeReqId || '',
+        orderId: d?.referenceId || ''
+      });
+    }
   };
 
   window.ph53_confirmRejectDepositDoc = async function (docId) {
-    const reason = document.getElementById('dep-reject-reason')?.value.trim();
-    if (!reason) {
-      toast('يجب إدخال سبب الرفض', 'warning');
-      return;
-    }
-
-    const d = (AppData.depositDocs || []).find(x => x.id === docId);
-    if (!d) return;
-
-    showLoader('جاري الرفض...');
-    try {
-      const adminName = State.currentUser?.name || State.currentUser?.email || 'إداري';
-      
-      // 1. تحديث مستند الإيداع في depositDocs
-      await fsUpdate('depositDocs', docId, {
-        status: 'rejected',
-        rejectReason: reason,
-        reviewedBy: adminName,
-        reviewedAt: new Date()
-      });
-
-      // 2. تحديث الإجراءات البينية
-      if (d.depositType === 'wallet_recharge' && d.referenceId) {
-        await fsUpdate('recharge_requests', d.referenceId, { status: 'rejected' });
-      } else if (d.depositType === 'order_payment') {
-        const order = (AppData.orders || []).find(o => o.orderId === d.referenceId || o.id === d.referenceId);
-        if (order) {
-          await fsUpdate('orders', order.id, { paymentStatus: 'rejected', status: 'pending_payment' });
-        }
-        
-        const bankD = (AppData.bankDeposits || []).find(bd => bd.orderId === d.referenceId);
-        if (bankD) {
-          await fsUpdate('bank_deposits', bankD.id, {
-            status: 'rejected',
-            rejectedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            rejectedBy: adminName,
-            rejectReason: reason
-          });
-        }
-      }
-
-      // 3. إرسال إشعار
-      if (typeof saveNotificationToFirestore === 'function') {
-        await saveNotificationToFirestore(d.userId, {
-          title: '❌ تم رفض مستند الإيداع الخاص بك',
-          body: `تم رفض الإيداع البنكي بمبلغ ${d.amount.toLocaleString('ar-YE')} ر.ي. السبب: ${reason}`,
-          type: 'deposit_rejected',
-          icon: '❌'
-        });
-      }
-
-      // 4. كتابة سجل تدقيق
-      await ph53_logAdminAction('reject_deposit', d.referenceId, `رفض مستند الإيداع #${docId} للعميل ${d.userName} بمبلغ ${d.amount} ريال. السبب: ${reason}`);
-
-      toast('تم رفض مستند الإيداع وإشعار العميل', 'info');
-      closeModal();
-      await loadAllData();
-      await render();
-    } catch (e) {
-      toast('حدث خطأ أثناء رفض الإيداع: ' + e.message, 'error');
-    } finally {
-      hideLoader();
+    const reason = (document.getElementById('dep-reject-reason')?.value || document.getElementById('bde-action-reason')?.value || '').trim();
+    if (!reason) { toast('يجب إدخال سبب الرفض', 'warning'); return; }
+    if (typeof BankDepositEngine !== 'undefined') {
+      return await BankDepositEngine.rejectDepositUnified({ depositDocId: docId }, reason);
     }
   };
 

@@ -84,25 +84,25 @@ window.ph_offersRenderPage = function () {
     const daysLeft  = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 86400000)) : null;
 
     return `
-    <div style="background:var(--bg-card);border:1px solid var(--glass-border);border-radius:18px;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;position:relative;" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 40px rgba(0,0,0,0.2)'" onmouseout="this.style.transform='';this.style.boxShadow=''">
-      <div style="position:absolute;top:12px;right:12px;z-index:2;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-weight:900;font-size:15px;border-radius:50%;width:52px;height:52px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(239,68,68,0.45);line-height:1">
-        <span style="font-size:11px;display:block;text-align:center">خصم<br>${discount}%</span>
+    <div class="offer-card-pro">
+      <div style="position:absolute;top:12px;right:12px;z-index:2;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-weight:900;font-size:15px;border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(239,68,68,0.45);line-height:1">
+        <span style="font-size:10.5px;display:block;text-align:center">خصم<br>${discount}%</span>
       </div>
-      <div style="height:160px;background:linear-gradient(135deg,rgba(139,92,246,0.13),rgba(16,185,129,0.08));display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden">
-        ${offer.imageBase64 ? `<img src="${offer.imageBase64}" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-size:58px;opacity:0.55">${secIcon}</span>`}
-        <div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,0.62);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:3px 8px">${secIcon} ${secLabel}</div>
-        ${daysLeft !== null ? `<div style="position:absolute;top:8px;left:8px;background:${daysLeft <= 2 ? '#ef4444' : 'rgba(0,0,0,0.62)'};color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:3px 8px">⏰ ${daysLeft === 0 ? 'آخر يوم!' : daysLeft + ' أيام متبقية'}</div>` : ''}
+      <div class="offer-card-media">
+        ${offer.imageBase64 ? `<img src="${offer.imageBase64}" alt="">` : `<span style="font-size:52px;opacity:0.55">${secIcon}</span>`}
+        <div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,0.65);color:#fff;font-size:10.5px;font-weight:700;border-radius:7px;padding:3px 8px">${secIcon} ${secLabel}</div>
+        ${daysLeft !== null ? `<div style="position:absolute;top:8px;left:8px;background:${daysLeft <= 2 ? '#ef4444' : 'rgba(0,0,0,0.65)'};color:#fff;font-size:10.5px;font-weight:700;border-radius:7px;padding:3px 8px">⏰ ${daysLeft === 0 ? 'آخر يوم!' : daysLeft + ' يوم'}</div>` : ''}
       </div>
-      <div style="padding:16px">
-        <div style="font-size:15px;font-weight:800;color:var(--text-main);margin-bottom:5px;line-height:1.4">${escHtml(offer.title)}</div>
-        ${offer.desc ? `<div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escHtml(offer.desc)}</div>` : ''}
-        <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-          <div style="font-size:22px;font-weight:900;color:#10b981">${(offer.discountedPrice || 0).toLocaleString('ar-YE')} <span style="font-size:12px;font-weight:600">ريال</span></div>
-          ${offer.originalPrice ? `<div style="font-size:13px;color:var(--text-muted);text-decoration:line-through">${offer.originalPrice.toLocaleString('ar-YE')} ريال</div>` : ''}
-          ${offer.originalPrice && offer.discountedPrice ? `<div style="font-size:12px;font-weight:700;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:6px;padding:2px 7px">وفّر ${(offer.originalPrice - offer.discountedPrice).toLocaleString('ar-YE')} ريال</div>` : ''}
+      <div class="offer-card-body">
+        <div class="offer-card-title">${escHtml(offer.title)}</div>
+        ${offer.desc ? `<div class="offer-card-desc">${escHtml(offer.desc)}</div>` : ''}
+        <div class="offer-card-prices">
+          <div style="font-size:20px;font-weight:900;color:#10b981">${(offer.discountedPrice || 0).toLocaleString('ar-YE')} <span style="font-size:11px;font-weight:600">ريال</span></div>
+          ${offer.originalPrice ? `<div style="font-size:12px;color:var(--text-muted);text-decoration:line-through">${offer.originalPrice.toLocaleString('ar-YE')} ريال</div>` : ''}
+          ${offer.originalPrice && offer.discountedPrice ? `<div style="font-size:11px;font-weight:700;color:#ef4444;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:6px;padding:2px 6px">وفّر ${(offer.originalPrice - offer.discountedPrice).toLocaleString('ar-YE')}</div>` : ''}
         </div>
-        <button class="btn btn-primary" style="width:100%;border-radius:12px;font-weight:700;font-size:14px" onclick="ph_offerAction('${offer.id}','${offer.sourceType || ''}','${offer.sourceId || ''}','${offer.sourceSection || ''}')">
-          🛒 اطلب الآن بالسعر المخفض
+        <button class="btn btn-primary offer-card-cta" onclick="ph_offerAction('${offer.id}','${offer.sourceType || ''}','${offer.sourceId || ''}','${offer.sourceSection || ''}')">
+          🛒 اطلب بالسعر المخفض
         </button>
       </div>
     </div>`;
@@ -135,9 +135,9 @@ window.ph_offersRenderPage = function () {
         </button>`).join('')}
     </div>
 
-    <div style="padding:0 16px 24px">
+    <div class="listing-container" style="padding:0 16px 24px">
       ${filtered.length ? `
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px">
+        <div class="offer-cards-grid">
           ${filtered.map(renderCard).join('')}
         </div>
       ` : `

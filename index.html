@@ -23,49 +23,96 @@
 
   <title>محجوز | منصة الحجوزات والخدمات</title>
   
-  <!-- Premium Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+  <meta name="color-scheme" content="dark light">
+  <!-- Local Self-Hosted Variable Cairo Font (0ms repeat via SW, ZERO FOUT/swap on loader) -->
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/cairo-arabic.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/cairo-latin.woff2" crossorigin>
+  <style>
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 200 1000;
+      font-display: block;
+      src: url('/fonts/cairo-arabic.woff2') format('woff2');
+      unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 200 1000;
+      font-display: block;
+      src: url('/fonts/cairo-latin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    html, body, #global-loader {
+      font-family: 'Cairo', system-ui, sans-serif;
+    }
+  </style>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   
-  <link rel="stylesheet" href="src/styles/index.css?v=2026a">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
-  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
+  <link rel="stylesheet" href="src/styles/index.css?v=2026g">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon-192.svg">
+  <link rel="shortcut icon" type="image/svg+xml" href="/icons/icon-192.svg">
+  <link rel="apple-touch-icon" href="/icons/icon-512.svg">
 
-  <!-- Firebase SDK v8 (Compat — works with current app.js) -->
+  <!-- Core Firebase SDKs (required immediately for auth + db) -->
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-analytics.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
 
-  <!-- EmailJS — إرسال الإيميلات من المتصفح مباشرة -->
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-
-  <!-- Chart.js for advanced statistics dashboard (Phase 4) -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-
-  <!-- PDF report export (Phase 6) — html2canvas + jsPDF -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
-  <!-- Google Maps JavaScript API (kept for live tracking) -->
-  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyA2BB7KHjEv4H8wQnnoeN88ZjHvAoMKaWc&libraries=places"></script>
-
-  <!-- Mapbox GL JS — for location pickers -->
-  <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet">
-  <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+  <!-- Post-load background loader for optional heavy libraries (keeps DOMContentLoaded fast!) -->
   <script>
     window.MAPBOX_TOKEN = 'pk.' + 'eyJ1Ijoic2hua29vZiIsImEiOiJjbXBleXpqbHEwOHg5MnNzY3IzdGt5eHhtIn0.' + 'wxB_wSXkidBhppBGrE66Jg';
-    mapboxgl.setRTLTextPlugin(
-      'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-rtl-text/v0.2.3/mapbox-gl-rtl-text.js',
-      null,
-      true
-    );
+    window._mahjoozLoadScript = function(src, attrs) {
+      return new Promise(function(resolve) {
+        if (document.querySelector('script[data-lazy-src="' + src + '"]')) { resolve(); return; }
+        var s = document.createElement('script');
+        s.src = src; s.async = true; s.dataset.lazySrc = src;
+        if (attrs) Object.keys(attrs).forEach(function(k) { s.setAttribute(k, attrs[k]); });
+        s.onload = s.onerror = function() { resolve(); };
+        document.head.appendChild(s);
+      });
+    };
+    window._mahjoozLoadStyle = function(href) {
+      if (document.querySelector('link[href="' + href + '"]')) return;
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href;
+      document.head.appendChild(l);
+    };
+    window.addEventListener('load', function() {
+      var run = function() {
+        // Optional Firebase sub-SDKs
+        window._mahjoozLoadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js');
+        window._mahjoozLoadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js').then(function() {
+          try { if (typeof window._initFirebaseMessaging === 'function') window._initFirebaseMessaging(); } catch (e) {}
+        });
+        // Optional UI/export/map libraries
+        window._mahjoozLoadScript('https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js');
+        window._mahjoozLoadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js');
+        window._mahjoozLoadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+        window._mahjoozLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        window._mahjoozLoadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+        window._mahjoozLoadStyle('https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css');
+        window._mahjoozLoadScript('https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js').then(function() {
+          try {
+            if (window.mapboxgl && typeof mapboxgl.setRTLTextPlugin === 'function') {
+              mapboxgl.setRTLTextPlugin(
+                'https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-rtl-text/v0.2.3/mapbox-gl-rtl-text.js',
+                null,
+                true
+              );
+            }
+          } catch (e) {}
+        });
+        window._mahjoozLoadScript('https://maps.googleapis.com/maps/api/js?key=AIzaSyA2BB7KHjEv4H8wQnnoeN88ZjHvAoMKaWc&libraries=places');
+      };
+      if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1500 });
+      else setTimeout(run, 800);
+    });
   </script>
 </head>
 <body>
+  <script>try{if(localStorage.getItem('mahjooz_theme')==='light')document.body.classList.add('light-theme');}catch(e){}</script>
 
   <!-- Premium Unified Loader / Splash Screen -->
   <div id="global-loader">
@@ -77,7 +124,7 @@
         <div class="gl-ring gl-ring1"></div>
         <div class="gl-ring gl-ring2"></div>
         <div class="gl-ring gl-ring3"></div>
-        <div class="gl-logo-icon">📅</div>
+        <img src="/icons/icon-192.svg" alt="محجوز" class="gl-logo-icon">
       </div>
       <div class="gl-brand">محجوز</div>
       <div class="gl-tagline">منصتك الشاملة للخدمات والحجوزات</div>
@@ -111,7 +158,7 @@
 
   <!-- PWA Install Banner -->
   <div id="pwa-install-banner" role="banner" aria-label="تثبيت التطبيق">
-    <div class="pwa-banner-icon">📅</div>
+    <div class="pwa-banner-icon"><img src="/icons/icon-192.svg" alt="محجوز" class="pwa-banner-icon-img"></div>
     <div class="pwa-banner-text">
       <div class="pwa-banner-title">ثبّت تطبيق محجوز</div>
       <div class="pwa-banner-sub">احصل على تجربة أفضل — يعمل بدون متصفح</div>
@@ -136,10 +183,10 @@
        ═══════════════════════════════════════════════════════════ -->
   <!-- ✅ stub مؤقت لأيقونات المساعدة — يُستبدل بالتطبيق الكامل عند تحميل help-system.js -->
   <script>window.ui_helpBtn = function(k,s){return '';};window.ui_showHelpModal = function(k){};</script>
-  <script src="src/js/core/firebase-config.js"></script>  <!-- إعداد Firebase -->
+  <script src="src/js/core/firebase-config.js?v=2.0.1"></script>  <!-- إعداد Firebase -->
   <script src="src/js/core/i18n.js"></script>             <!-- الترجمة عربي/إنجليزي -->
   <script src="src/js/features/notifications.js?v=2.8.3"></script><!-- نظام الإشعارات -->
-  <script src="src/js/core/core.js?v=2.8.6"></script>             <!-- المنطق الأساسي + Router + State -->
+  <script src="src/js/core/core.js?v=2.8.7"></script>             <!-- المنطق الأساسي + Router + State -->
   <script src="src/js/modules/ui/help-system.js?v=2.0.0"></script>        <!-- نظام المساعدة والتعلم التفاعلي -->
   <script src="src/js/modules/ui/onboarding-tour.js?v=1.0.0"></script>  <!-- جولة ترحيبية تفاعلية للمستخدمين الجدد -->
   <script src="src/js/modules/ui/help-chatbot.js?v=2.8.3"></script>     <!-- بوت مساعدة ذكي عائم -->
@@ -148,8 +195,8 @@
        FEATURES — الصفحات والواجهات الرئيسية
        ═══════════════════════════════════════════════════════════ -->
   <script src="src/js/modules/alerts/item-alerts.js?v=2.8.7"></script>     <!-- Phase 48: نظام التنبيهات وحالات التوفر (يُحمَّل أولاً) -->
-  <script src="src/js/features/pages.js?v=2.7.0"></script>        <!-- صفحات: الرئيسية، الحجوزات، الخدمات، المتاجر -->
-  <script src="src/js/features/dashboards.js?v=2.8.6"></script>   <!-- لوحات: المدير، المزود، المندوب، الموظف -->
+  <script src="src/js/features/pages.js?v=2.8.8"></script>        <!-- صفحات: الرئيسية، الحجوزات، الخدمات، المتاجر -->
+  <script src="src/js/features/dashboards.js?v=2.8.8"></script>   <!-- لوحات: المدير، المزود، المندوب، الموظف -->
   <script src="src/js/features/chat.js?v=2.8.3"></script>         <!-- المساعد الذكي / الدردشة -->
   <script src="src/js/features/reports.js"></script>      <!-- التقارير والإحصائيات -->
   <script src="src/js/features/sample-data.js?v=2.5.1"></script>  <!-- بيانات تجريبية (اختياري) -->
@@ -171,9 +218,8 @@
   <script src="src/js/modules/admin/stats.js?v=2.8.5"></script>            <!-- إحصائيات تفصيلية + إنشاء حسابات يدوي -->
   <script src="src/js/modules/admin/charts.js"></script>           <!-- مخططات Chart.js المتقدمة -->
   <script src="src/js/modules/admin/roles-permissions.js?v=1.0.1"></script><!-- الأدوار + العملات + الصلاحيات -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="src/js/modules/admin/bulk-import.js?v=2.5.1"></script>      <!-- استيراد CSV/Excel للتصنيفات والخدمات -->
-  <script src="src/js/modules/admin/cms.js"></script>              <!-- إدارة المحتوى (نصوص، أيقونات، صفحات) -->
+  <script src="src/js/modules/admin/cms.js?v=2.8.8"></script>              <!-- إدارة المحتوى (نصوص، أيقونات، صفحات) -->
   <script src="src/js/modules/admin/signup-form.js?v=2.8.3"></script>      <!-- منشئ نموذج التسجيل الديناميكي -->
   <script src="src/js/modules/admin/ads.js"></script>              <!-- نظام الإعلانات الاحترافية -->
   <script src="src/js/modules/admin/products-catalog.js?v=1.0.5"></script> <!-- Phase 46: قاعدة بيانات المنتجات والخدمات الموحدة -->
@@ -199,6 +245,7 @@
        ═══════════════════════════════════════════════════════════ -->
   <script src="src/js/modules/tracking/live-tracking.js"></script> <!-- تتبع لحظي للمندوب (Leaflet) -->
   <script src="src/js/modules/tracking/order-tracking.js"></script><!-- تتبع مسار الطلب + الخريطة -->
+  <script src="src/js/modules/tracking/driver-flow.js?v=1.0.0"></script><!-- نظام تدفق المندوب المتكامل — 7 خطوات + تتبع العميل -->
   <script src="src/js/modules/orders/routing-engine.js?v=1.0.1"></script><!-- محرك التوجيه وتوزيع الطلبات -->
 
   <!-- ═══════════════════════════════════════════════════════════
@@ -211,7 +258,7 @@
        MODULES / vendor — لوحة صاحب الخدمة
        ═══════════════════════════════════════════════════════════ -->
   <script src="src/js/modules/vendor/analytics.js?v=2.7.0"></script>       <!-- تحليلات المزود (إيرادات، طلبات، تقييم) -->
-  <script src="src/js/modules/vendor/workflow.js?v=2.8.3"></script>        <!-- سير عمل المزود + التسعير الديناميكي -->
+  <script src="src/js/modules/vendor/workflow.js?v=2.8.9"></script>        <!-- سير عمل المزود + التسعير الديناميكي -->
 
   <!-- ═══════════════════════════════════════════════════════════
        MODULES / delivery — نظام أسعار التوصيل الذكي
@@ -224,6 +271,8 @@
   <!-- ═══════════════════════════════════════════════════════════
        MODULES / payments — المدفوعات والكوبونات
        ═══════════════════════════════════════════════════════════ -->
+  <script src="src/js/modules/payments/bank-deposit-engine.js?v=1.0.0"></script><!-- نظام الإيداعات البنكية وكشف التزوير -->
+  <script src="src/js/modules/payments/accounting-engine.js?v=1.0.0"></script><!-- النظام المحاسبي والتسويات وعهد الكاش -->
   <script src="src/js/modules/payments/payment-options.js"></script><!-- خيارات الدفع + رسوم التوصيل -->
   <script src="src/js/modules/payments/coupons-admin.js"></script> <!-- إدارة الكوبونات (لوحة المدير) -->
   <script src="src/js/modules/payments/coupon-system.js"></script> <!-- نظام الكوبونات للمستخدمين -->
@@ -244,9 +293,12 @@
   <script src="src/js/modules/notifications/notif-center.js?v=1.0.0"></script>  <!-- مركز الإشعارات الكامل -->
   <script src="src/js/modules/notifications/driver-messaging.js"></script>    <!-- مراسلة المندوبين من المدير -->
   <script src="src/js/modules/notifications/customer-deposit-alerts.js"></script> <!-- إشعارات تغيير حالة الإيداع للعميل -->
+  <script src="src/js/modules/notifications/customer-order-alerts.js?v=1.0.0"></script> <!-- إشعارات وتتبع حالات الطلبات الحية للعميل -->
   <script src="src/js/modules/notifications/rich-broadcast.js"></script>         <!-- التنبيهات الغنية مع الروابط والأزرار (Task #54) -->
   <script src="src/js/modules/tracking/admin-driver-map.js"></script>         <!-- خريطة تتبع المندوبين الحيّة -->
   <script src="src/js/modules/admin/driver-performance.js"></script>          <!-- تقرير أداء المندوبين -->
+  <script src="src/js/modules/admin/rejection-monitor.js?v=1.0.0"></script>   <!-- رادار مراقبة الرفض والإنذارات الآلية -->
+  <script src="src/js/modules/admin/rejection-approval.js?v=1.0.0"></script>  <!-- نظام مراجعة واعتماد طلبات الرفض والمحاسبة -->
   <script src="src/js/modules/admin/driver-assign.js?v=1.0.2"></script>               <!-- تعيين المندوب على الطلب -->
   <script src="src/js/modules/availability/online-toggle.js"></script>        <!-- نظام الدوام والإتاحة للمزود والمندوب -->
   <script src="src/js/modules/availability/admin-availability-monitor.js"></script> <!-- مراقبة حالة الإتاحة للإدارة -->
@@ -258,23 +310,26 @@
   <script src="src/js/modules/ui/pwa-install.js?v=2.8.3"></script>
   <script src="src/js/modules/admin/alert-notes.js"></script>
   <script src="src/js/modules/ui/lightbox.js"></script>            <!-- معرض الصور + البحث الفوري + الفاتورة -->
-  <script src="src/js/modules/ui/favorites-routing.js?v=2.8.3"></script>   <!-- المفضلة + دفتر العناوين + خريطة التوصيل + onboarding -->
+  <script src="src/js/modules/ui/favorites-routing.js?v=2.8.5"></script>   <!-- المفضلة + دفتر العناوين + خريطة التوصيل + onboarding -->
   <script src="src/js/modules/ui/language.js"></script>            <!-- مبدّل اللغة (عربي/إنجليزي) -->
   <script src="src/js/modules/ui/media-upload.js?v=1.0.2"></script>        <!-- نظام رفع الوسائط الذكي — ضغط الصور + دعم الفيديو -->
 
   <!-- ═══════════════════════════════════════════════════════════
        PHASE 40-42 — فئات الحجز | دفتر العناوين | تحليلات متقدمة
        ═══════════════════════════════════════════════════════════ -->
+  <script src="src/js/modules/services/variants-engine.js?v=1.0.0"></script><!-- Phase 55: محرك الفئات والمواصفات المتعددة (المقاسات/الألوان/التخزين/الأوزان) -->
   <script src="src/js/modules/services/booking-tiers.js?v=2.1.0"></script>  <!-- Phase 40: نظام فئات الحجز — الخدمات والأنظمة -->
   <script src="src/js/modules/account/address-book.js"></script>       <!-- دفتر عناوين العميل -->
   <script src="src/js/modules/admin/advanced-analytics.js"></script>   <!-- تحليلات متقدمة + صلاحيات الموظفين -->
-  <script src="src/js/modules/stores/store-system.js?v=2.7.0"></script>        <!-- نظام المتاجر والصيدليات + سلة التسوق -->
+  <script src="src/js/modules/admin/vendor-locations.js?v=1.0.0"></script> <!-- مواقع وصور مزودي الخدمات حسب المنتج -->
+  <script src="src/js/modules/stores/store-system.js?v=2.8.8"></script>        <!-- نظام المتاجر والصيدليات + سلة التسوق -->
   <script src="src/js/modules/digital/digital-store-system.js"></script> <!-- نظام المنتجات الرقمية المستقل -->
   <script src="src/js/modules/rental/rental-system.js?v=2.6.5"></script>         <!-- نظام التأجير (جديد) -->
-  <script src="src/js/modules/offers/offers-system.js"></script>                 <!-- نظام العروض والخصومات (القسم الرابع) -->
+  <script src="src/js/modules/inspection/inspection-system.js?v=1.0.0"></script> <!-- نظام المعاينة الذكي للمتاجر والتأجير -->
+  <script src="src/js/modules/offers/offers-system.js?v=2.8.8"></script>                 <!-- نظام العروض والخصومات (القسم الرابع) -->
   <script src="src/js/modules/admin/staff-assignments.js"></script>              <!-- نظام تعيين الأقسام والمناطق للموظفين -->
   <script src="src/js/modules/admin/provider-groups.js"></script>               <!-- نظام فروع وتصنيفات مزودي الخدمات -->
-  <script src="src/js/modules/admin/providers-database.js"></script>            <!-- Phase 47: قاعدة بيانات مزودين الخدمات الهرمية -->
+  <script src="src/js/modules/admin/providers-database.js?v=2.8.8"></script>            <!-- Phase 47: قاعدة بيانات مزودين الخدمات الهرمية -->
   <script src="src/js/modules/admin/drivers-database.js"></script>              <!-- Phase 47: قاعدة بيانات مندوبين التوصيل -->
   <script src="src/js/modules/admin/section-visibility.js"></script>            <!-- نظام التحكم الكامل في أقسام المنصة -->
   <script src="src/js/modules/admin/error-dashboard.js"></script>              <!-- لوحة الأخطاء التقنية -->

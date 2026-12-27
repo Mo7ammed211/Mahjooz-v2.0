@@ -33,8 +33,8 @@ messaging.onBackgroundMessage(payload => {
   const title = payload.notification?.title || 'محجوز — إشعار جديد';
   const options = {
     body: payload.notification?.body || '',
-    icon: '📅',
-    badge: '📅',
+    icon: '/icons/icon-192.svg',
+    badge: '/icons/icon-192.svg',
     tag: payload.data?.type || 'notification',
     data: payload.data,
     actions: [

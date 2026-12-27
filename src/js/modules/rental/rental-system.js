@@ -172,10 +172,23 @@ window.ph_renderAdminRentalStoreDetail = function (storeId) {
                   ${p.desc ? `<div style="font-size:12px;color:var(--text-muted);margin-top:2px">${escHtml(p.desc).slice(0,60)}${p.desc.length>60?'...':''}</div>` : ''}
                 </td>
                 <td>${cat ? `<span class="badge badge-purple">${cat.icon || '📦'} ${escHtml(cat.name)}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
-                <td><span class="badge badge-teal">${vCount} مزود${vCount>1?'ين':''}</span></td>
-                <td style="font-weight:700;color:var(--primary)">${(p.price || 0).toLocaleString('ar-YE')} ريال</td>
+                <td>
+                  <span class="badge badge-teal">${vCount} مزود${vCount>1?'ين':''}</span>
+                  ${(() => {
+                    const lc = Object.keys(p.vendorLocations || {}).length;
+                    return lc > 0 ? `<div style="font-size:10px;color:#a78bfa;margin-top:3px;font-weight:700;">📍 ${lc} موقع محدد</div>` : '';
+                  })()}
+                </td>
+                <td style="font-weight:700;color:var(--primary)">${(() => {
+                  if (window.VariantsEngine && window.VariantsEngine.hasVariants(p)) {
+                    const sum = window.VariantsEngine.getPriceSummary(p);
+                    return `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(139,92,246,0.12);color:var(--primary);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:700">🎛️ ${sum.variantCount} تشكيلة</span><div style="font-size:11px;color:var(--text-muted);margin-top:3px">${sum.hasUniformPrice ? `${sum.minPrice.toLocaleString('ar-YE')} ريال` : `من ${sum.minPrice.toLocaleString('ar-YE')} ريال`}</div>`;
+                  }
+                  return `${(p.price || 0).toLocaleString('ar-YE')} ريال`;
+                })()}</td>
                 <td><span class="badge ${p.active !== false ? 'badge-teal' : 'badge-rose'}">${p.active !== false ? '✅ نشط' : '⏸️'}</span></td>
                 <td>
+                  <button class="btn btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff" onclick="window.VariantsEngine&&VariantsEngine.openBuilderModal('rentalProducts','${p.id}',{storeId:'${storeId}'})" title="فئات ومواصفات المنتج">🏷️</button>
                   <button class="btn btn-sm btn-secondary" onclick="ph_showEditRentalProductModal('${p.id}', '${storeId}')">✏️</button>
                   <button class="btn btn-sm btn-danger" onclick="ph_deleteRentalProduct('${p.id}')">🗑️</button>
                 </td>
@@ -471,7 +484,7 @@ window.ph_showAddRentalProductModal = function(storeId) {
               <div style="text-align:center; padding:20px; color:var(--text-muted);">لا يوجد مزودون مسجلون</div>
             ` : providers.map(p => `
               <label style="display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; background:rgba(255,255,255,0.01); cursor:pointer;">
-                <input type="checkbox" class="ph46-rental-provider-cb" value="${p.uid}" style="width:18px; height:18px;">
+                <input type="checkbox" class="ph46-rental-provider-cb" value="${p.uid || p.id}" style="width:18px; height:18px;">
                 <div style="flex:1;">
                   <div style="font-weight:700; font-size:13px;">${escHtml(p.name)}</div>
                   <div style="font-size:11px; color:var(--text-muted);">${p.phone || ''}</div>
@@ -482,6 +495,8 @@ window.ph_showAddRentalProductModal = function(storeId) {
         </div>
       </div>
 
+      ${window.VLoc ? VLoc.renderSectionWrapper('vloc-rental-add-cards') : ''}
+
       <div style="margin-top:20px; display:flex; justify-content:flex-end; gap:10px;">
         <button class="btn btn-secondary" onclick="closeModal()">إلغاء</button>
         <button class="btn btn-primary" onclick="window.ph46_saveAdminRentalProducts('${storeId}')">💾 حفظ وربط المنتجات</button>
@@ -491,6 +506,9 @@ window.ph_showAddRentalProductModal = function(storeId) {
 
   openModal(modalHtml);
   window.__ph46_selectedRentalCatId = State.adminRentalCat || null;
+  if (window.VLoc) {
+    VLoc.init({}, { cbSelector: '.ph46-rental-provider-cb', containerId: 'vloc-rental-add-cards' });
+  }
 };
 
 window.ph46_filterRentalCatalogList = function(q) {
@@ -510,6 +528,13 @@ window.ph46_saveAdminRentalProducts = async function(storeId) {
   if (checkedItems.length === 0) { toast('يرجى اختيار منتج واحد على الأقل من الكتالوج الموحد', 'warning'); return; }
   if (checkedProviders.length === 0) { toast('يرجى اختيار شريك/مزود واحد على الأقل', 'warning'); return; }
 
+  let vendorLocations = {};
+  if (window.VLoc) {
+    const collectedLocs = VLoc.validateAndCollect(checkedProviders);
+    if (!collectedLocs) return;
+    vendorLocations = collectedLocs;
+  }
+
   showLoader();
   try {
     let addCount = 0;
@@ -517,18 +542,23 @@ window.ph46_saveAdminRentalProducts = async function(storeId) {
       const item = (AppData.catalogItems || []).find(i => i.id === itemId);
       if (!item) continue;
 
+      const varSum = window.VariantsEngine ? window.VariantsEngine.getPriceSummary(item) : null;
       const productData = {
         storeId: storeId,
         catId: catId || null,
         name: item.name,
         desc: item.desc || '',
-        price: item.price || 0,
+        price: varSum && varSum.hasVariants ? (item.price || varSum.minPrice || 0) : (item.price || 0),
         imageBase64: item.mainImage || null,
         vendors: checkedProviders,
+        vendorLocations,
         active: true,
         sku: item.sku || null,
         createdAt: new Date()
       };
+      if (Array.isArray(item.optionGroups) && item.optionGroups.length) productData.optionGroups = item.optionGroups;
+      if (Array.isArray(item.variants) && item.variants.length) productData.variants = item.variants;
+      if (Array.isArray(item.tiers) && item.tiers.length) productData.tiers = item.tiers;
 
       await fsAdd('rentalProducts', productData);
       addCount++;
@@ -625,9 +655,15 @@ window.ph_showEditRentalProductModal = function(productId, storeId) {
             }).join('')}
       </div>
     </div>
-    
+
+    ${window.VariantsEngine ? window.VariantsEngine.renderInlineSection('edit_rental_' + productId, p, { section: 'rental', basePrice: p.price || 0 }) : ''}
+    ${window.VLoc ? VLoc.renderSectionWrapper('vloc-rental-edit-cards') : ''}
+
     <button class="btn btn-primary btn-block" onclick="ph_updateRentalProduct('${productId}')">💾 تحديث المنتج</button>
   `);
+  if (window.VLoc) {
+    VLoc.init(p.vendorLocations || {}, { cbSelector: '.rp-vendor-cb', containerId: 'vloc-rental-edit-cards' });
+  }
 };
 
 window.ph_updateRentalProduct = async function(productId) {
@@ -643,18 +679,36 @@ window.ph_updateRentalProduct = async function(productId) {
   if (!name) { toast('أدخل اسم المنتج', 'error'); return; }
   if (price <= 0) { toast('أدخل السعر الصحيح', 'error'); return; }
   if (vendors.length === 0) { toast('حدد مزود واحد على الأقل', 'error'); return; }
-  
+
+  let vendorLocations = {};
+  if (window.VLoc) {
+    const collectedLocs = VLoc.validateAndCollect(vendors);
+    if (!collectedLocs) return;
+    vendorLocations = collectedLocs;
+  }
+
+  if (window.VariantsEngine) {
+    const vCheck = window.VariantsEngine.validateAdminPayload('edit_rental_' + productId);
+    if (!vCheck.ok) { toast(vCheck.message, 'warning'); return; }
+  }
+  const vPayload = window.VariantsEngine
+    ? window.VariantsEngine.collectAdminPayload('edit_rental_' + productId, { keepDisabledEmpty: true })
+    : null;
+
   showLoader();
   try {
-    await fsUpdate('rentalProducts', productId, {
+    const updData = {
       catId: document.getElementById('rp-cat').value || null,
       name,
       price,
       desc: document.getElementById('rp-desc').value.trim(),
       imageBase64: document.getElementById('rp-img-b64').value,
       active: document.getElementById('rp-active').value === 'true',
-      vendors
-    });
+      vendors,
+      vendorLocations
+    };
+    if (vPayload) Object.assign(updData, vPayload);
+    await fsUpdate('rentalProducts', productId, updData);
     const p = (AppData.rentalProducts || []).find(x => x.id === productId);
     const storeId = p ? p.storeId : '';
     const store = (AppData.rentalStores || []).find(s => s.id === storeId);
@@ -815,9 +869,16 @@ window.ph_rentalRenderStorePage = function() {
           ${products.map(p => {
           const _rOffer = typeof ph_getActiveOffer === 'function' ? ph_getActiveOffer(p.id) : null;
           const _rPct = _rOffer ? (_rOffer.discountPercent || (_rOffer.originalPrice > 0 ? Math.round(((_rOffer.originalPrice - _rOffer.discountedPrice) / _rOffer.originalPrice) * 100) : 0)) : 0;
-          const _rPriceHtml = _rOffer && typeof ph_offerPriceHtml === 'function'
-            ? ph_offerPriceHtml(_rOffer, `<div class="ph-price-block"><span class="ph-price-num">${(p.price||0).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`)
+          const _rHasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : false;
+          const _rVarSum  = (_rHasVars && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(p) : null;
+          const _rAllOut  = Boolean(_rHasVars && _rVarSum && _rVarSum.allOutOfStock);
+          const _rDefaultPrice = window.VariantsEngine
+            ? window.VariantsEngine.renderCardPriceHtml(p)
             : `<div class="ph-price-block"><span class="ph-price-num">${(p.price||0).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`;
+          const _rPriceHtml = _rOffer && typeof ph_offerPriceHtml === 'function'
+            ? ph_offerPriceHtml(_rOffer, _rDefaultPrice)
+            : _rDefaultPrice;
+          const _rVarBadges = window.VariantsEngine ? window.VariantsEngine.renderCardBadgesHtml(p) : '';
           const _rWaNum = (AppData.platformSettings?.whatsappNumberStores || AppData.platformSettings?.whatsappNumber || '').replace(/\D/g,'');
           const _rWaUrl = _rWaNum ? `https://wa.me/${_rWaNum}?text=${encodeURIComponent('أهلاً، أريد الاستفسار عن منتج التأجير: ' + p.name)}` : '';
           return `
@@ -827,15 +888,20 @@ window.ph_rentalRenderStorePage = function() {
               ${p.imageBase64 ? `<img src="${p.imageBase64}" class="ph43-product-img">` : `<div class="ph43-product-img-placeholder">📦</div>`}
               <div class="ph43-product-body" style="padding-bottom:8px">
                 <div class="ph43-product-name">${escHtml(p.name)}</div>
-                ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.vendors) : ''}
+                ${_rVarBadges}
+                ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.vendors, p.vendorLocations) : ''}
                 ${p.sku ? `<div style="display:inline-block;font-family:monospace;font-size:10px;font-weight:700;background:rgba(139,92,246,0.1);color:#8b5cf6;border:1px solid rgba(139,92,246,0.2);border-radius:4px;padding:1px 5px;margin-top:3px;margin-bottom:3px;letter-spacing:0.5px;">#${escHtml(p.sku)}</div>` : ''}
                 ${p.desc ? `<div class="ph43-product-desc">${escHtml(p.desc)}</div>` : ''}
               </div>
             </div>
-            <div class="ph43-product-footer" style="padding: 0 12px 12px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div class="ph43-product-footer" style="padding: 0 12px 12px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;">
               <div class="ph43-product-price">${_rPriceHtml}</div>
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <button class="ph43-add-cart-btn" data-rental-cart-id="${p.id}" style="background:var(--primary); margin:0;" onclick="typeof rental_addToCart==='function'?rental_addToCart('${p.id}','${storeId}'):ph_rentalShowBookingModal('${p.id}','${storeId}')">${_rOffer ? '🏷️ احجز' : '🛒 أضف للسلة'}</button>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                ${_rAllOut
+                  ? `<button class="ph43-add-cart-btn ia-btn-disabled" style="background:rgba(100,116,139,0.3);margin:0;">🚫 نفذت الكمية</button>`
+                  : `<button class="ph43-add-cart-btn" data-rental-cart-id="${p.id}" style="background:var(--primary); margin:0;" onclick="typeof rental_addToCart==='function'?rental_addToCart('${p.id}','${storeId}'):ph_rentalShowBookingModal('${p.id}','${storeId}')">${_rHasVars ? '🎛️ اختر المواصفات' : (_rOffer ? '🏷️ احجز' : '🛒 أضف للسلة')}</button>`
+                }
+                ${!_rAllOut && typeof window.insp_renderButton === 'function' ? window.insp_renderButton('rental', p.id, storeId) : ''}
                 ${_rWaUrl ? `
                   <a class="btn-wa-inquiry" href="${_rWaUrl}" target="_blank" rel="noopener" title="استفسار عبر واتساب" style="padding: 7px 10px;">
                     <svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
@@ -867,8 +933,41 @@ window.ph_rentalShowBookingModal = function(productId, storeId) {
     return;
   }
 
-  const vendors = p.vendors || [];
-  const providers = (AppData.users || []).filter(user => vendors.includes(user.id || user.uid));
+  const vendors = Array.isArray(p.vendors) ? p.vendors.filter(Boolean) : [];
+  const openVendorId = vendors.find(vid => typeof isVendorOpen !== 'function' || isVendorOpen(vid)) || vendors[0] || store.vendorId || '';
+  const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : false;
+  const vSum = (hasVars && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(p) : null;
+  const baseUnitPrice = hasVars && vSum ? vSum.minPrice : (p.price || 0);
+  const priceTitleText = hasVars && vSum && !vSum.hasUniformPrice
+    ? `يبدأ من ${baseUnitPrice.toLocaleString('ar-YE')} ريال`
+    : `${baseUnitPrice.toLocaleString('ar-YE')} ريال`;
+
+  const varSelectorHtml = hasVars && window.VariantsEngine
+    ? window.VariantsEngine.renderSelectorHTML('rent_bk_' + p.id, p, {
+        heroImgId: 'rbk-hero-img',
+        currency: 'ريال',
+        onChange: (matchedVar, _sels, isComplete) => {
+          const activePrice = (matchedVar && isComplete) ? Number(matchedVar.price || 0) : baseUnitPrice;
+          if (window.ph_rental_activeBooking) {
+            window.ph_rental_activeBooking.total = activePrice;
+            window.ph_rental_activeBooking.selectedVariant = matchedVar ? window.VariantsEngine.buildSelectionPayload(matchedVar) : null;
+          }
+          const headP = document.getElementById('rbk-head-price');
+          if (headP) {
+            headP.textContent = (matchedVar && isComplete) ? `${activePrice.toLocaleString('ar-YE')} ريال` : priceTitleText;
+          }
+          const taxPct = Number(store.taxPercent || 0);
+          const taxAmt = Math.round(activePrice * taxPct / 100);
+          const finTot = activePrice + taxAmt;
+          const bBase = document.getElementById('rbk-tax-base');
+          const bTax  = document.getElementById('rbk-tax-val');
+          const bTot  = document.getElementById('rbk-tax-total');
+          if (bBase) bBase.textContent = activePrice.toLocaleString('ar-YE') + ' ريال';
+          if (bTax)  bTax.textContent  = taxAmt.toLocaleString('ar-YE') + ' ريال';
+          if (bTot)  bTot.textContent  = finTot.toLocaleString('ar-YE') + ' ريال';
+        }
+      })
+    : '';
 
   openModal(`
     <div class="modal-header">
@@ -877,20 +976,23 @@ window.ph_rentalShowBookingModal = function(productId, storeId) {
     </div>
     
     <div style="background:var(--gradient-card);border:1px solid var(--glass-border);border-radius:var(--radius-sm);padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px">
-      ${p.imageBase64 ? `<img src="${p.imageBase64}" style="width:64px;height:64px;border-radius:12px;object-fit:cover">` : `<div style="font-size:36px">📦</div>`}
+      ${p.imageBase64 ? `<img id="rbk-hero-img" src="${p.imageBase64}" style="width:64px;height:64px;border-radius:12px;object-fit:cover">` : `<div style="font-size:36px">📦</div>`}
       <div style="flex:1">
         <div style="font-size:17px;font-weight:700">${escHtml(p.name)}</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:2px">متجر: ${escHtml(store.name)}</div>
-        ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.vendors) : ''}
-        <div style="font-size:20px;font-weight:800;margin-top:6px;color:var(--primary)">${(p.price||0).toLocaleString('ar-YE')} ريال</div>
+        ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.vendors, p.vendorLocations) : ''}
+        <div id="rbk-head-price" style="font-size:20px;font-weight:800;margin-top:6px;color:var(--primary)">${priceTitleText}</div>
       </div>
     </div>
+
+    ${varSelectorHtml}
+
     ${store.taxPercent ? `
     <div style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin-bottom:20px; font-size:13px;">
-      <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-secondary)">💵 سعر الإيجار الأساسي:</span><span style="font-weight:700">${(p.price || 0).toLocaleString('ar-YE')} ريال</span></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-secondary)">💵 سعر الإيجار الأساسي:</span><span style="font-weight:700" id="rbk-tax-base">${baseUnitPrice.toLocaleString('ar-YE')} ريال</span></div>
       <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-secondary)">📈 نسبة الضريبة:</span><span style="font-weight:700; color:var(--rose)">${store.taxPercent}%</span></div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-secondary)">💸 قيمة الضريبة:</span><span style="font-weight:700; color:var(--rose)">${Math.round((p.price || 0) * store.taxPercent / 100).toLocaleString('ar-YE')} ريال</span></div>
-      <div style="display:flex; justify-content:space-between; border-top:1px solid var(--border); padding-top:6px; margin-top:6px; font-weight:800;"><span style="color:var(--text-main)">💰 الإجمالي شامل الضريبة:</span><span style="color:var(--primary); font-size:15px;">${(p.price + Math.round((p.price || 0) * store.taxPercent / 100)).toLocaleString('ar-YE')} ريال</span></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-secondary)">💸 قيمة الضريبة:</span><span style="font-weight:700; color:var(--rose)" id="rbk-tax-val">${Math.round(baseUnitPrice * store.taxPercent / 100).toLocaleString('ar-YE')} ريال</span></div>
+      <div style="display:flex; justify-content:space-between; border-top:1px solid var(--border); padding-top:6px; margin-top:6px; font-weight:800;"><span style="color:var(--text-main)">💰 الإجمالي شامل الضريبة:</span><span id="rbk-tax-total" style="color:var(--primary); font-size:15px;">${(baseUnitPrice + Math.round(baseUnitPrice * store.taxPercent / 100)).toLocaleString('ar-YE')} ريال</span></div>
     </div>
     ` : ''}
 
@@ -903,12 +1005,9 @@ window.ph_rentalShowBookingModal = function(productId, storeId) {
       <input class="form-control" id="rbk-end-date" type="date" min="${new Date().toISOString().split('T')[0]}">
     </div>
     
-    <div class="form-group">
-      <label class="form-label">👨‍💼 اختر المزود</label>
-      <select class="form-control" id="rbk-vendor">
-        <option value="">-- يرجى اختيار المزود --</option>
-        ${providers.map(prov => `<option value="${prov.id||prov.uid}">${escHtml(prov.name)}</option>`).join('')}
-      </select>
+    <input type="hidden" id="rbk-vendor" value="${escHtml(openVendorId)}">
+    <div style="background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.2);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:var(--text-secondary)">
+      🛡️ يتم اختيار وتنسيق أنسب مزود خدمة متاح تلقائياً عبر <strong>إدارة محجوز</strong> لضمان سرعة التجهيز وجودة التأجير.
     </div>
 
     <div class="form-group">
@@ -926,13 +1025,21 @@ window.ph_rentalShowBookingModal = function(productId, storeId) {
         <button class="bk-pay-btn" id="rbk-pay-cod" onclick="window.ph_rSelectPayment('cod')">
           <div style="font-weight:700">عند الاستلام</div>
         </button>
+        <button class="bk-pay-btn" id="rbk-pay-bank_transfer" onclick="window.ph_rSelectPayment('bank_transfer')">
+          <div style="font-weight:700">تحويل بنكي</div>
+          <div style="font-size:11px;color:var(--text-muted)">إرفاق الإيصال</div>
+        </button>
+      </div>
+      <div id="rbk-bank-info" style="display:none;margin-top:12px">
+        ${typeof BankDepositEngine !== 'undefined' ? BankDepositEngine.renderInlineBankBox('rbk', { title: 'تحويل بنكي لحجز التأجير', amount: (p.price || 0) + (store.taxPercent ? Math.round((p.price || 0) * store.taxPercent / 100) : 0) }) : ''}
       </div>
     </div>
 
     <button class="btn btn-primary btn-block btn-lg" style="margin-top:8px" onclick="ph_rentalConfirmBooking('${p.id}', '${storeId}')">✅ تأكيد الحجز المسبق</button>
+    ${typeof window.insp_renderButton === 'function' ? window.insp_renderButton('rental', p.id, storeId, { variant: 'rental-modal', tierExpr: "window.ph_rental_activeBooking?.selectedVariant || null" }) : ''}
   `);
 
-  window.ph_rental_activeBooking = { paymentMethod: 'wallet', total: p.price };
+  window.ph_rental_activeBooking = { paymentMethod: 'wallet', total: baseUnitPrice, selectedVariant: null };
   
   if (u.uid) {
     getBalance(u.uid).then(bal => {
@@ -947,26 +1054,42 @@ window.ph_rSelectPayment = function(method) {
   document.querySelectorAll('.bk-pay-btn').forEach(b => b.classList.remove('active'));
   const btn = document.getElementById('rbk-pay-' + method);
   if (btn) btn.classList.add('active');
+  const bankBox = document.getElementById('rbk-bank-info');
+  if (bankBox) bankBox.style.display = method === 'bank_transfer' ? 'block' : 'none';
 };
 
 window.ph_rentalConfirmBooking = async function(productId, storeId) {
-  const startDate = document.getElementById('rbk-start-date')?.value;
-  const endDate = document.getElementById('rbk-end-date')?.value || null;
-  const vendorId = document.getElementById('rbk-vendor')?.value;
-  const note = document.getElementById('rbk-note')?.value.trim() || '';
-  
-  if (!startDate) { toast('يرجى اختيار تاريخ البداية', 'error'); return; }
-  if (!vendorId) { toast('يرجى اختيار المزود', 'error'); return; }
-
   const p = AppData.rentalProducts.find(x => x.id === productId);
   const store = AppData.rentalStores.find(x => x.id === storeId);
   const u = State.currentUser;
+  if (!p || !store || !u) return;
+
+  let varPayload = null;
+  if (window.VariantsEngine && window.VariantsEngine.hasVariants(p)) {
+    const check = window.VariantsEngine.validate('rent_bk_' + productId);
+    if (!check.ok) return;
+    varPayload = window.VariantsEngine.buildSelectionPayload(check.variant, check.resolvedImage);
+  }
+
+  const startDate = document.getElementById('rbk-start-date')?.value;
+  const endDate = document.getElementById('rbk-end-date')?.value || null;
+  const fallbackVendor = (Array.isArray(p.vendors) && p.vendors[0]) || store.vendorId || null;
+  const vendorId = varPayload?.vendorId || document.getElementById('rbk-vendor')?.value || fallbackVendor;
+  const note = document.getElementById('rbk-note')?.value.trim() || '';
+  
+  if (!startDate) { toast('يرجى اختيار تاريخ البداية', 'error'); return; }
   
   const payMethod = window.ph_rental_activeBooking?.paymentMethod || 'wallet';
-  const total = p.price || 0;
+  const total = varPayload ? Number(varPayload.price || 0) : (p.price || 0);
   const taxPercent = store.taxPercent || 0;
   const taxAmount = Math.round(total * taxPercent / 100);
   const finalTotal = total + taxAmount;
+
+  let bankPrep = null;
+  if (payMethod === 'bank_transfer' && typeof BankDepositEngine !== 'undefined') {
+    bankPrep = await BankDepositEngine.collectAndValidateFromUI('rbk', finalTotal);
+    if (!bankPrep.ok) return;
+  }
 
   if (finalTotal > 0 && payMethod === 'wallet') {
     const bal = await getBalance(u.uid);
@@ -977,17 +1100,28 @@ window.ph_rentalConfirmBooking = async function(productId, storeId) {
   }
 
   showLoader('جاري تأكيد حجز التأجير...');
+  let deducted = false;
+  let orderId = null;
   try {
-    const orderId = await generateOrderId();
-    const vendorUser = (AppData.users||[]).find(v => v.uid === vendorId || v.id === vendorId);
+    orderId = await generateOrderId();
+    const vendorUser = vendorId ? (AppData.users||[]).find(v => v.uid === vendorId || v.id === vendorId) : null;
     const vendorName = vendorUser ? vendorUser.name : '—';
+
+    if (finalTotal > 0 && payMethod === 'wallet') {
+      await deductWallet(u.uid, finalTotal, `إيجار منتج: ${p.name}`, orderId);
+      deducted = true;
+    }
     
-    await fsAdd('orders', {
+    const dbOrderId = await fsAdd('orders', {
       orderId,
       type: 'rental_order',
       rentalProductId: productId,
       rentalStoreId: storeId,
-      svcName: `تأجير: ${p.name}`,
+      tierName: varPayload ? varPayload.name : null,
+      variantId: varPayload ? varPayload.variantId : null,
+      variantLabel: varPayload ? varPayload.name : null,
+      variantAttrs: varPayload ? varPayload.attrs : null,
+      svcName: `تأجير: ${p.name}${varPayload ? ' (' + varPayload.name + ')' : ''}`,
       svcIcon: '🏷️',
       servicePrice: total,
       taxPercent,
@@ -996,26 +1130,42 @@ window.ph_rentalConfirmBooking = async function(productId, storeId) {
       codFee: 0,
       total: finalTotal,
       paymentMethod: payMethod,
+      paymentStatus: payMethod === 'wallet' ? 'paid' : (payMethod === 'cod' ? 'cod' : 'verifying'),
+      depositVerified: payMethod === 'wallet',
+      bankRefNumber: bankPrep ? bankPrep.refNo : '',
+      bankName: bankPrep ? bankPrep.bankName : '',
       customerId: u.uid,
+      userId: u.uid,
       customerName: u.name,
       vendorId: vendorId,
       vendorName: vendorName,
+      vendorLocations: (window.VLoc && vendorId) ? VLoc.snapshotForOrder([p], [vendorId]) : {},
       driverId: null,
       date: startDate,
       endDate: endDate,
       note,
-      status: 'pending',
+      status: payMethod === 'bank_transfer' ? 'pending_payment' : (vendorId ? 'pending' : 'pending_admin'),
       orderRegionId: State.currentUser?.regionId || null,
     });
 
-    if (finalTotal > 0 && payMethod === 'wallet') {
-      await deductWallet(u.uid, finalTotal, `إيجار منتج: ${p.name}`, orderId);
+    if (payMethod === 'bank_transfer' && bankPrep && typeof BankDepositEngine !== 'undefined') {
+      await BankDepositEngine.recordDepositSubmission({
+        orderId,
+        dbOrderId,
+        depositType: 'order_payment',
+        depositPurpose: `حجز تأجير: ${p.name}`,
+        amount: finalTotal,
+        ...bankPrep
+      });
     }
 
     closeModal();
     toast(`✅ تم إرسال طلب التأجير! العملية: ${orderId}`, 'success');
     await navigate('myorders');
   } catch (e) {
+    if (deducted && finalTotal > 0 && typeof creditWallet === 'function') {
+      await creditWallet(u.uid, finalTotal, `استرداد تلقائي — فشل حجز التأجير #${orderId}`, orderId).catch(()=>{});
+    }
     hideLoader();
     toast('حدث خطأ أثناء الطلب: ' + e.message, 'error');
   }

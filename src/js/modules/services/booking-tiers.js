@@ -105,6 +105,10 @@ window.ph40_deleteInternalCat = async function (serviceId, catId) {
 
 // ─── Admin: فتح مودال إدارة الفئات وتجميعها ───────────────────────
 window.ph40_showTiersModal = function (serviceId) {
+  if (window.VariantsEngine && typeof window.VariantsEngine.openBuilderModal === 'function') {
+    window.VariantsEngine.openBuilderModal('services', serviceId);
+    return;
+  }
   const svc = AppData.services.find(s => s.id === serviceId);
   if (!svc) return;
   const tiers = svc.tiers || [];

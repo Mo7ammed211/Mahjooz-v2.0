@@ -2,47 +2,76 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function callerRole() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdminOrStaff() {
+      return isAuth() && callerRole() in ['admin', 'super_admin', 'staff', 'cs'];
+    }
+
+    function isVendorOrAdmin() {
+      return isAuth() && callerRole() in ['admin', 'super_admin', 'staff', 'cs', 'vendor', 'provider'];
+    }
+
     // ─── الصور العامة للخدمات والمنتجات ──────────────────
-    // القراءة: عامة (بدون تسجيل دخول)
-    // الكتابة: يجب تسجيل الدخول فقط
     match /images/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null
-                   && request.resource.size < 10 * 1024 * 1024  // حد أقصى 10 MB
+      allow write: if isVendorOrAdmin()
+                   && request.resource.size < 10 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
     }
 
     // ─── الفيديوهات ───────────────────────────────────────
-    // القراءة: عامة
-    // الكتابة: يجب تسجيل الدخول، حد أقصى 50 MB
     match /videos/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null
-                   && request.resource.size < 50 * 1024 * 1024  // حد أقصى 50 MB
+      allow write: if isVendorOrAdmin()
+                   && request.resource.size < 50 * 1024 * 1024
                    && request.resource.contentType.matches('video/.*');
     }
 
     // ─── صور المستخدمين (الملف الشخصي) ──────────────────
-    // المستخدم يقرأ ويكتب ملفه الشخصي فقط
     match /users/{userId}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && request.auth.uid == userId
-                   && request.resource.size < 5 * 1024 * 1024   // حد أقصى 5 MB
+      allow read: if isAuth() && (request.auth.uid == userId || isAdminOrStaff());
+      allow write: if isAuth()
+                   && (request.auth.uid == userId || isAdminOrStaff())
+                   && request.resource.size < 5 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
     }
 
-    // ─── الإعلانات والبانرات (للمدير فقط) ──────────────
+    // ─── الإعلانات والبانرات (للإدارة فقط) ──────────────
     match /ads/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAdminOrStaff()
+                   && request.resource.size < 10 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
     }
 
-    // ─── مرفقات الطلبات ──────────────────────────────────
+    // ─── ملفات المنتجات الرقمية (للإدارة فقط) ─────────────
+    match /digital_files/{allPaths=**} {
+      allow read: if isAuth();
+      allow write: if isAdminOrStaff()
+                   && request.resource.size < 50 * 1024 * 1024;
+    }
+
+    // ─── مرفقات الطلبات (صور وصول / إيصالات دفع) ─────────
     match /orders/{orderId}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && request.resource.size < 20 * 1024 * 1024; // حد أقصى 20 MB
+      allow read: if isAdminOrStaff() || (
+        isAuth() &&
+        firestore.exists(/databases/(default)/documents/orders/$(orderId)) && (
+          firestore.get(/databases/(default)/documents/orders/$(orderId)).data.get('customerId', '') == request.auth.uid ||
+          firestore.get(/databases/(default)/documents/orders/$(orderId)).data.get('userId', '') == request.auth.uid ||
+          firestore.get(/databases/(default)/documents/orders/$(orderId)).data.get('vendorId', '') == request.auth.uid ||
+          firestore.get(/databases/(default)/documents/orders/$(orderId)).data.get('driverId', '') == request.auth.uid
+        )
+      );
+      allow write: if isAuth()
+                   && request.resource.size < 20 * 1024 * 1024
+                   && request.resource.contentType.matches('(image/.*|application/pdf)');
     }
 
     // ─── رفض كل شيء آخر ──────────────────────────────────

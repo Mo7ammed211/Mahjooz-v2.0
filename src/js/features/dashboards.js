@@ -28,7 +28,7 @@ function _adminHubForTab(tab) {
     // ── العمليات والطلبات
     orders:'hub_ops', ads:'hub_ops', live_tracking:'hub_ops', availability_monitor:'hub_ops', provider_svcs:'hub_ops', customer_feedback:'hub_ops',
     // ── المالية
-    wallet:'hub_finance', wallet_audit:'hub_finance', banks:'hub_finance',
+    wallet:'hub_finance', wallet_audit:'hub_finance', payouts_ledger:'hub_finance', banks:'hub_finance',
     // ── التسويق والمحتوى
     cms_banners:'hub_content', cms_texts:'hub_content', cms_pages:'hub_content',
     // ── إدارة المستخدمين
@@ -120,6 +120,7 @@ window.renderAdmin = function () {
     drivers_database: 'drivers_database',
     wallet: 'wallet',
     wallet_audit: 'wallet_audit',
+    payouts_ledger: 'wallet',
     banks: 'banks',
     ads: 'ads',
     cms_banners: 'cms_banners',
@@ -148,7 +149,8 @@ window.renderAdmin = function () {
     broadcast_notifications: 'broadcast_notifications',
     customer_feedback: 'customer_feedback',
     provider_svcs: 'provider_svcs',
-    staff_performance: 'staff_performance'
+    staff_performance: 'staff_performance',
+    rejection_monitor: 'rejection_monitor'
   };
 
   const hasPerm = (key) => {
@@ -162,7 +164,7 @@ window.renderAdmin = function () {
   const initial = (u.name || 'A').trim().charAt(0).toUpperCase();
 
   // ── إحصائيات سريعة ──
-  const pendingOrders  = (AppData.orders   || []).filter(o => o.status === 'pending' || o.status === 'pending_admin').length;
+  const pendingOrders  = (AppData.orders   || []).filter(o => o.status === 'pending' || o.status === 'pending_admin' || o.status === 'inspection_not_met').length;
   const pendingUsers   = (AppData.users    || []).filter(u => u.status === 'pending').length;
   const pendingSvcs    = (AppData.services || []).filter(s => s.status === 'pending_approval').length;
   const totalOrders    = (AppData.orders   || []).length;
@@ -177,6 +179,7 @@ window.renderAdmin = function () {
         { k: 'advance_stats',      icon: '🔬', label: 'التحليلات المتقدمة',  desc: 'إحصائيات وتوقعات ذكية' },
         { k: 'advanced',           icon: '📊', label: 'الإحصائيات المتقدمة', desc: 'رسوم بيانية وتحليلات الأداء' },
         { k: 'driver_performance', icon: '🚗', label: 'أداء المندوبين',      desc: 'تقرير الطلبات والتقييمات ووقت التوصيل' },
+        { k: 'rejection_monitor',   icon: '🚨', label: 'رادار مراقبة الرفض',  desc: 'مراقبة تكرار الرفض والإنذارات الآلية' },
       ]
     },
     {
@@ -215,6 +218,10 @@ window.renderAdmin = function () {
       id: 'hub_finance', icon: '💰', title: 'الإدارة المالية',
       items: [
         { k: 'wallet',       icon: '👛', label: 'المحافظ الإلكترونية', desc: 'إدارة أرصدة المستخدمين بأمان عالٍ' },
+        { k: 'payouts_ledger', icon: '⚖️', label: 'التسويات وطلبات السحب', desc: 'اعتماد السحوبات، عُهد الكاش COD، الضرائب والقيود',
+          badge: (() => { try { return (AppData.withdrawReqs||[]).filter(w=>w.status==='pending').length || null; } catch(e){ return null; } })(),
+          urgent: (() => { try { return (AppData.withdrawReqs||[]).some(w=>w.status==='pending'); } catch(e){ return false; } })()
+        },
         { k: 'wallet_audit', icon: '📋', label: 'سجل تدقيق المحافظ', desc: 'كل العمليات الإدارية على المحافظ موثّقة' },
         { k: 'deposit_docs', icon: '📄', label: 'مستندات الإيداع',    desc: 'مراجعة وتأكيد كافة مستندات وإيصالات التحويل البنكي' },
         { k: 'platform_agreements', icon: '📝', label: 'اتفاقيات الشركاء', desc: 'عقود واتفاقيات العمل الموقعة مع المزودين والمندوبين' },
@@ -355,6 +362,7 @@ window.renderAdmin = function () {
         </aside>
 
         <main class="admin-main">
+          ${typeof renderRejectionGlobalBanner === 'function' ? renderRejectionGlobalBanner() : ''}
           ${!activeTab.startsWith('hub_') ? _renderAdminBreadcrumb(activeTab, allowedGroups) : ''}
           ${activeTab.startsWith('hub_')        ? _renderHubPage(activeTab, allowedGroups) : ''}
           ${activeTab === 'dashboard'            ? renderAdminDash() : ''}
@@ -375,6 +383,7 @@ window.renderAdmin = function () {
           ${activeTab === 'broadcast_notifications' ? (typeof renderAdminBroadcastNotif === 'function' ? renderAdminBroadcastNotif() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري تحميل التنبيهات الجماعية...</div>') : ''}
           ${activeTab === 'ads'                 ? (typeof window.renderAdminAds === 'function' ? window.renderAdminAds() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري تحميل نظام الإعلانات...</div>') : ''}
           ${activeTab === 'wallet'              ? (typeof renderSecureWalletPanel === 'function' ? renderSecureWalletPanel() : renderAdminWallet()) : ''}
+          ${activeTab === 'payouts_ledger'      ? (typeof AccountingEngine !== 'undefined' ? AccountingEngine.renderAdminPayoutsAndLedger() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري تحميل المحاسبة...</div>') : ''}
           ${activeTab === 'wallet_audit'        ? (typeof renderAdminWalletAudit === 'function' ? renderAdminWalletAudit() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري التحميل...</div>') : ''}
           ${activeTab === 'reports'             ? renderAdminReports() : ''}
           ${activeTab === 'permissions'         ? (typeof renderAdminPermissions === 'function' ? renderAdminPermissions() : renderAdminUsers()) : ''}
@@ -405,6 +414,7 @@ window.renderAdmin = function () {
           ${activeTab === 'platform_activity' ? (typeof renderAdminPlatformActivity === 'function' ? renderAdminPlatformActivity() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري تحميل سجل النشاط...</div>') : ''}
           ${activeTab === 'error_dashboard'   ? (typeof renderAdminErrorDashboard === 'function' ? renderAdminErrorDashboard() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري تحميل لوحة الأخطاء...</div>') : ''}
           ${activeTab === 'customer_feedback' ? (typeof renderAdminCustomerFeedback === 'function' ? renderAdminCustomerFeedback() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري تحميل لوحة الاقتراحات والشكاوى...</div>') : ''}
+          ${activeTab === 'rejection_monitor' ? (typeof renderRejectionMonitorPanel === 'function' ? renderRejectionMonitorPanel() : '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ جاري تحميل رادار المراقبة...</div>') : ''}
         </main>
       </div>
     </div>
@@ -766,7 +776,11 @@ function _renderSysServices(section, catId, titles, secIcons) {
 
   const cards = filtered.map(s => {
     const isActive = s.status === 'active' || !s.status;
-    const priceLabel = s.price ? `${Number(s.price).toLocaleString('ar-YE')} ريال` : (section==='professions' ? 'بعد المعاينة' : '—');
+    const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(s) : (s.tiers && s.tiers.length > 0);
+    const vSum = (hasVars && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(s) : null;
+    const priceLabel = hasVars && vSum
+      ? (vSum.hasUniformPrice ? `${vSum.minPrice.toLocaleString('ar-YE')} ريال (${vSum.variantCount} فئات)` : `من ${vSum.minPrice.toLocaleString('ar-YE')} ريال (${vSum.variantCount} فئات)`)
+      : (s.price ? `${Number(s.price).toLocaleString('ar-YE')} ريال` : (section==='professions' ? 'بعد المعاينة' : '—'));
     const stockChip = typeof ph48_stockChipHtml === 'function' ? ph48_stockChipHtml(s) : '';
     return `
     <div class="usys-svc-card">
@@ -1054,7 +1068,7 @@ function renderAdminUsers() {
       }).join('')}
     </div>
     <div class="au-main">
-      <div class="usys-svc-grid" style="margin-top:0">
+      <div class="usys-svc-grid adm-users-grid" style="margin-top:0">
         ${filteredUsers.length === 0 ? `<div class="empty-state" style="grid-column:1/-1;background:var(--bg-card);border:1px dashed var(--border);border-radius:14px;padding:30px;text-align:center;color:var(--text-muted)"><div style="font-size:30px;margin-bottom:10px">🔍</div>لا يوجد مستخدمون يطابقون خيارات الفلترة المحددة</div>` :
         filteredUsers.map(u=>{
           const sus = !!u.suspended;
@@ -1517,7 +1531,13 @@ function renderAdminServices() {
             return `<tr>
               <td style="font-weight:600">${s.icon||'🔷'} ${s.name}</td>
               <td><span class="badge badge-teal">${cat?.name||'—'}</span></td>
-              <td>${s.price?s.price+' ريال':'عند الطلب'}</td>
+              <td>${(() => {
+                if (window.VariantsEngine && window.VariantsEngine.hasVariants(s)) {
+                  const sum = window.VariantsEngine.getPriceSummary(s);
+                  return `<span class="badge badge-purple">🎛️ ${sum.variantCount} تشكيلة</span> <small>${sum.hasUniformPrice ? sum.minPrice : 'من ' + sum.minPrice} ريال</small>`;
+                }
+                return s.price ? s.price + ' ريال' : 'عند الطلب';
+              })()}</td>
               <td><span class="badge badge-gold">✅ نشطة</span></td>
               <td>
                 <button class="btn btn-sm btn-secondary" onclick="showEditSvcModal('${s.id}')">✏️</button>
@@ -1788,10 +1808,26 @@ function renderAdminOrders() {
 
   const statusLabel = {
     pending_admin:'⏳ بانتظار الإدارة',
+    pending_payment:'💳 بانتظار مراجعة الإيداع',
     pending_provider:'🔔 عند المزود',
     pending_inspection:'🛠️ بانتظار المعاينة',
     pending_agreement:'📝 بانتظار الاتفاق',
     awaiting_payment:'💳 بانتظار الدفع',
+    provider_accepted:'🔄 بانتظار المندوب',
+    driver_accepted:'🚗 المندوب قبِل الطلب',
+    going_to_provider:'🏃 في طريقه للمزود',
+    picked_from_provider:'📦 استلم من المزود',
+    going_to_customer:'🚗 في الطريق للعميل',
+    arrived_at_customer:'📍 وصل للموقع',
+    received_by_customer:'🤝 استلم العميل',
+    inspection_waiting:'🔍 قيد المعاينة عند العميل',
+    inspection_customer_accepted:'💳 وافق العميل — بانتظار السداد',
+    inspection_accepted_paid:'🧾 تم السداد — إرفاق الإيصال',
+    inspection_not_met:'⚠️ لم يقابل العميل — مراجعة الإدارة',
+    inspection_rejected_returning:'↩️ رفض العميل — راجع للمزود',
+    returning_to_provider:'↩️ في طريق الإرجاع',
+    at_provider_return:'🏪 وصل للمزود للإرجاع',
+    returned:'🔄 تم الإرجاع للمزود',
     approved:'✅ مقبول',
     rejected:'❌ مرفوض',
     completed:'🎉 مكتمل',
@@ -1801,10 +1837,26 @@ function renderAdminOrders() {
   };
   const statusBadge = {
     pending_admin:'badge-gold',
+    pending_payment:'badge-gold',
     pending_provider:'badge-purple',
     pending_inspection:'badge-gold',
     pending_agreement:'badge-purple',
     awaiting_payment:'badge-gold',
+    provider_accepted:'badge-gold',
+    driver_accepted:'badge-purple',
+    going_to_provider:'badge-purple',
+    picked_from_provider:'badge-purple',
+    going_to_customer:'badge-teal',
+    arrived_at_customer:'badge-teal',
+    received_by_customer:'badge-teal',
+    inspection_waiting:'badge-purple',
+    inspection_customer_accepted:'badge-teal',
+    inspection_accepted_paid:'badge-teal',
+    inspection_not_met:'badge-rose',
+    inspection_rejected_returning:'badge-rose',
+    returning_to_provider:'badge-rose',
+    at_provider_return:'badge-rose',
+    returned:'badge-rose',
     approved:'badge-teal',
     rejected:'badge-rose',
     completed:'badge-teal',
@@ -1814,8 +1866,8 @@ function renderAdminOrders() {
   };
 
   // Split into Current vs Past
-  const currentStatuses = ['pending_admin', 'pending_provider', 'pending_inspection', 'pending_agreement', 'awaiting_payment', 'approved', 'pending', 'accepted'];
-  const pastStatuses = ['completed', 'rejected', 'cancelled'];
+  const currentStatuses = ['pending_admin', 'pending_payment', 'pending_provider', 'pending_inspection', 'pending_agreement', 'awaiting_payment', 'approved', 'pending', 'accepted', 'provider_accepted', 'driver_accepted', 'going_to_provider', 'picked_from_provider', 'going_to_customer', 'arrived_at_customer', 'received_by_customer', 'inspection_waiting', 'inspection_customer_accepted', 'inspection_accepted_paid', 'inspection_not_met', 'inspection_rejected_returning', 'returning_to_provider', 'at_provider_return', 'with_driver'];
+  const pastStatuses = ['completed', 'delivered', 'rejected', 'cancelled', 'returned'];
 
   const currentOrders = orders.filter(o => currentStatuses.includes(o.status));
   const pastOrders = orders.filter(o => pastStatuses.includes(o.status));
@@ -1969,17 +2021,18 @@ function renderAdminOrders() {
       </button>
     </div>
 
-    <div class="usys-svc-grid" style="margin-top:10px">
+    <div class="usys-svc-grid adm-orders-grid" style="margin-top:10px">
       ${displayOrders.length === 0 ? `<div class="empty-state" style="grid-column:1/-1;background:var(--bg-card);border:1px dashed var(--border);border-radius:14px;padding:30px;text-align:center;color:var(--text-muted)"><div style="font-size:30px;margin-bottom:10px">🔍</div>لا توجد طلبات في هذا القسم</div>` :
       displayOrders.map(o => {
         const createdTimeInfo = formatCreatedAt(o.createdAt);
         return `
-        <div class="usys-svc-card" style="display:flex;flex-direction:column;justify-content:space-between;min-height:350px">
+        <div class="usys-svc-card" style="display:flex;flex-direction:column;justify-content:space-between">
           <div>
             <div class="usys-svc-card-top" style="margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:10px;flex:1">
                 <div style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:rgba(139,92,246,0.1);font-size:20px">${o.svcIcon||'📦'}</div>
                 <div>
+                  ${o.isInspectionOrder ? `<div style="margin-bottom:4px"><span class="badge badge-purple" style="font-size:10px;padding:2px 7px">🔍 طلب معاينة</span></div>` : ''}
                   <div class="usys-svc-name" style="font-size:14.5px;margin-bottom:2px">${escHtml(o.svcName||'—')}</div>
                   <div style="font-size:11px;color:var(--text-muted);font-weight:600;font-family:monospace">#${o.orderId}</div>
                 </div>
@@ -2034,6 +2087,14 @@ function renderAdminOrders() {
               ${canEdit && o.status==='pending' ? `
                 <button class="btn btn-sm btn-success" style="padding:8px 12px;font-size:12px;font-weight:700" onclick="updateOrderStatus('${o.id}','accepted')">✅ قبول</button>
                 <button class="btn btn-sm" style="background:rgba(239,68,68,0.1);color:#ef4444;border:1px solid rgba(239,68,68,0.2);padding:8px 12px;font-size:12px;font-weight:700" onclick="ph21_adminReject('${o.id}')">❌ رفض</button>
+              ` : ''}
+
+              ${canEdit && o.status==='inspection_not_met' ? `
+                <button class="btn btn-sm" style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.35);padding:8px 12px;font-size:12px;font-weight:800" onclick="insp_adminCancelNotMet('${o.id}')">⚠️ إلغاء لم يقابل العميل</button>
+              ` : ''}
+
+              ${canEdit && o.status==='rejection_pending' && window.RejApproval ? `
+                <button class="btn btn-sm" style="background:rgba(245,158,11,0.18);color:#fbbf24;border:1px solid rgba(245,158,11,0.45);padding:8px 12px;font-size:12px;font-weight:800" onclick="RejApproval.openAdminDecisionModal('${o.id}')">⚖️ قرار الرفض</button>
               ` : ''}
 
               ${canEdit && isAdmin ? `
@@ -2094,10 +2155,25 @@ function showOrderDetails(orderId) {
   const creationStr = formatCreatedAt(o.createdAt);
   const statusLabel = {
     pending_admin:'⏳ بانتظار الإدارة',
+    pending_payment:'💳 بانتظار الإيداع',
     pending_provider:'🔔 عند المزود',
     pending_inspection:'🛠️ بانتظار المعاينة',
     pending_agreement:'📝 بانتظار الاتفاق',
     awaiting_payment:'💳 بانتظار الدفع',
+    provider_accepted:'🔄 بانتظار المندوب',
+    driver_accepted:'🚗 المندوب قبِل الطلب',
+    going_to_provider:'🏃 في طريقه للمزود',
+    picked_from_provider:'📦 استلم من المزود',
+    going_to_customer:'🚗 في الطريق للعميل',
+    arrived_at_customer:'📍 وصل للموقع',
+    inspection_waiting:'🔍 قيد المعاينة عند العميل',
+    inspection_customer_accepted:'💳 وافق العميل — بانتظار السداد',
+    inspection_accepted_paid:'🧾 تم السداد — إرفاق الإيصال',
+    inspection_not_met:'⚠️ لم يقابل العميل — مراجعة الإدارة',
+    inspection_rejected_returning:'↩️ رفض العميل — راجع للمزود',
+    returning_to_provider:'↩️ في طريق الإرجاع',
+    at_provider_return:'🏪 وصل للمزود للإرجاع',
+    returned:'🔄 تم الإرجاع للمزود',
     approved:'✅ مقبول',
     rejected:'❌ مرفوض',
     completed:'🎉 مكتمل',
@@ -2120,6 +2196,21 @@ function showOrderDetails(orderId) {
       <div class="form-group"><label>موعد الحجز المحدد</label><div class="form-value" style="color:var(--primary);font-weight:700">${o.date || '—'} ${o.time || ''}</div></div>
       <div class="form-group" style="grid-column: 1/-1"><label>العنوان</label><div class="form-value">${o.customerAddr||'—'}</div></div>
     </div>
+    ${typeof window.insp_renderOrderDetailsBlock === 'function' ? window.insp_renderOrderDetailsBlock(o) : ''}
+    ${window.VLoc ? window.VLoc.renderOrderPickupCards(o) : ''}
+    ${window.RejApproval ? window.RejApproval.renderOrderDetailsBlock(o) : ''}
+    ${o.arrivalPhotos && o.arrivalPhotos.length ? `
+      <div class="form-group" style="grid-column: 1/-1; margin-top: 12px;">
+        <label style="font-weight:700;display:block;margin-bottom:8px">📷 صور وصول المندوب للمنزل/الباب:</label>
+        <div class="signup-pics-preview-grid">
+          ${o.arrivalPhotos.map((pic, idx) => `
+            <div class="su-pic-thumb" style="width:90px; height:90px; cursor:pointer;" onclick="window.open('${pic}','_blank')">
+              <img src="${pic}">
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
     ${o.housePics && o.housePics.length ? `
       <div class="form-group" style="grid-column: 1/-1; margin-top: 12px;">
         <label style="font-weight:700;display:block;margin-bottom:8px">📸 صور موقع التوصيل (المنزل/الباب):</label>
@@ -2223,7 +2314,7 @@ function renderAdminWallet() {
               <tr>
                 <td>${r.userName}</td>
                 <td style="font-weight:700">${r.amount} ريال</td>
-                <td>${r.proofBase64?`<button class="btn btn-sm btn-secondary" onclick="viewProof('${r.proofBase64}')">📸</button>`:'—'}</td>
+                <td>${r.proofBase64?`<button class="btn btn-sm btn-secondary" onclick="viewProof('${escAttr(r.id)}')">🔬</button>`:'—'}</td>
                 <td>
                   <button class="btn btn-sm btn-success" onclick="approveRecharge('${r.id}','${r.userId}','${r.amount}')">✅</button>
                   <button class="btn btn-sm btn-danger" onclick="rejectRecharge('${r.id}')">❌</button>
@@ -2248,16 +2339,45 @@ function renderAdminWallet() {
       </table>
     </div>`:''}`
 }
-function viewProof(base64) {
-  openModal(`<div style="text-align:center"><img src="${base64}" style="max-width:100%;max-height:500px;border-radius:8px"></div>`);
+function viewProof(base64OrId) {
+  const str = String(base64OrId || '');
+  if (str.startsWith('data:') || str.startsWith('http')) {
+    openModal(`<div style="text-align:center"><img src="${escAttr(str)}" style="max-width:100%;max-height:500px;border-radius:8px"></div>`);
+    return;
+  }
+  const req = (AppData.rechargeReqs || []).find(r => r.id === str);
+  if (typeof BankDepositEngine !== 'undefined') {
+    BankDepositEngine.openForensicInspectorModal({
+      rechargeReqId: req ? req.id : '',
+      depositDocId: req?.depositDocId || '',
+      bankDepositId: req?.bankDepositId || ''
+    });
+    return;
+  }
+  if (req?.proofBase64) {
+    openModal(`<div style="text-align:center"><img src="${escAttr(req.proofBase64)}" style="max-width:100%;max-height:500px;border-radius:8px"></div>`);
+  }
 }
 async function approveRecharge(reqId, userId, amount) {
   if (!confirm('الموافقة على هذا الطلب وإضافة الرصيد؟')) return;
-  await creditWallet(userId, parseInt(amount), 'شحن محفظة - موافقة إدارية');
+  if (typeof BankDepositEngine !== 'undefined') {
+    await BankDepositEngine.approveDepositUnified({ rechargeReqId: reqId });
+    return;
+  }
+  await creditWallet(userId, parseFloat(amount), 'شحن محفظة - موافقة إدارية');
   await fsUpdate('recharge_requests', reqId, { status: 'approved' });
   toast('تم إضافة الرصيد ✅','success'); await render();
 }
 async function rejectRecharge(reqId) {
+  if (typeof BankDepositEngine !== 'undefined') {
+    const req = (AppData.rechargeReqs || []).find(r => r.id === reqId);
+    BankDepositEngine.openForensicInspectorModal({
+      rechargeReqId: reqId,
+      depositDocId: req?.depositDocId || '',
+      bankDepositId: req?.bankDepositId || ''
+    });
+    return;
+  }
   if (!confirm('رفض هذا الطلب؟')) return;
   await fsUpdate('recharge_requests', reqId, { status: 'rejected' });
   toast('تم رفض الطلب','success'); await render();
@@ -2361,46 +2481,91 @@ window.setVendorTab = setVendorTab;
 
 function renderVendorOrders() {
   const u = State.currentUser;
-  const orders = AppData.orders.filter(o=>o.vendorId===u.uid || o.providerUid===u.uid).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-  const isProfUser = orders.some(o => o.isProfession);
+  const allMine = (typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []))
+    .filter(o => o.vendorId === u.uid || o.providerUid === u.uid || o.providerId === u.uid)
+    .sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0));
+  const vFilter = State.vendorOrderFilter || 'all';
+  const doneV = new Set(['completed', 'delivered', 'received_by_customer', 'approved']);
+  const closedV = new Set(['cancelled', 'rejected', 'returned']);
+  const newV = new Set(['pending', 'pending_provider', 'pending_inspection', 'pending_agreement']);
+  const orders = allMine.filter(o => {
+    const s = String(o.status || '').toLowerCase();
+    if (vFilter === 'new') return newV.has(s);
+    if (vFilter === 'active') return !doneV.has(s) && !closedV.has(s) && !newV.has(s);
+    if (vFilter === 'history') return doneV.has(s) || closedV.has(s);
+    return true;
+  });
+  const isProfUser = u.role === 'provider' || allMine.some(o => o.isProfession);
   const availCard   = typeof renderAvailabilityCard   === 'function' ? renderAvailabilityCard('vendor')   : '';
   const availBanner = typeof renderAvailabilityBanner === 'function' ? renderAvailabilityBanner('vendor') : '';
   const sLabel = {
     pending:'⏳ جديد',
+    pending_provider:'🔔 بانتظار موافقتك',
     pending_inspection:'🛠️ معاينة',
     pending_agreement:'📝 اتفاق',
     awaiting_payment:'💳 بانتظار الدفع',
+    provider_accepted:'🔄 جاري تعيين مندوب',
     accepted:'✅ مقبول',
+    driver_accepted:'🚗 المندوب في طريقه للمزود',
+    going_to_provider:'🏃 يتوجه للمزود',
+    picked_from_provider:'📦 استلم من المزود',
+    going_to_customer:'🚗 في الطريق للعميل',
+    arrived_at_customer:'📍 وصل لموقع العميل',
+    received_by_customer:'🤝 استلم العميل الطلب',
+    inspection_waiting:'🔍 قيد المعاينة عند العميل',
+    inspection_customer_accepted:'💳 وافق العميل — بانتظار السداد',
+    inspection_accepted_paid:'🧾 تم السداد',
+    inspection_not_met:'⚠️ لم يقابل العميل',
+    inspection_rejected_returning:'↩️ رفض العميل — راجع إليك',
+    returning_to_provider:'↩️ راجع للمزود',
+    at_provider_return:'🏪 وصل للإرجاع',
+    returned:'🔄 تم الإرجاع',
     with_driver:'🚗 مع المندوب',
     delivered:'📦 وصل',
     completed:'🎉 مكتمل',
+    rejected:'❌ مرفوض',
     cancelled:'❌ ملغى'
   };
   return `
     ${availCard}
     ${availBanner}
-    <h2>📋 ${isProfUser ? 'طلبات المهن والخدمات' : 'الطلبات الواردة'}${window.ui_helpBtn('provider_dashboard')}</h2>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <h2 style="margin:0">📋 ${isProfUser ? 'طلبات المهن والخدمات' : 'الطلبات الواردة'}${window.ui_helpBtn('provider_dashboard')}</h2>
+      ${allMine.length ? `
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${[
+          ['all', `الكل (${allMine.length})`],
+          ['new', `بانتظارك (${allMine.filter(o=>newV.has(o.status)).length})`],
+          ['active', `قيد التنفيذ (${allMine.filter(o=>!doneV.has(o.status)&&!closedV.has(o.status)&&!newV.has(o.status)).length})`],
+          ['history', `السجل (${allMine.filter(o=>doneV.has(o.status)||closedV.has(o.status)).length})`]
+        ].map(([k, lbl]) => `<button class="btn btn-sm ${vFilter===k?'btn-primary':'btn-secondary'}" onclick="State.vendorOrderFilter='${k}';render()">${lbl}</button>`).join('')}
+      </div>` : ''}
+    </div>
     ${orders.length ? `
     <div class="table-wrap">
       <table class="admin-table">
-        <thead><tr><th>رقم الطلب</th><th>العميل</th><th>التاريخ</th><th>المبلغ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+        <thead><tr><th>رقم الطلب</th><th>الخدمة / النوع</th><th>العميل</th><th>التاريخ</th><th>المبلغ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
         <tbody>
           ${orders.map(o=>`
             <tr>
               <td style="font-weight:700;color:#7c3aed">${o.orderId}</td>
-              <td>${o.customerName}</td>
-              <td>${o.date}</td>
-              <td>${o.total} ريال</td>
+              <td>
+                ${o.isInspectionOrder ? `<span class="badge badge-purple" style="font-size:10px;padding:2px 6px;margin-bottom:3px">🔍 طلب معاينة</span><br>` : ''}
+                ${escHtml(o.svcName || '—')}
+              </td>
+              <td>${escHtml(o.customerName || o.userName || '—')}</td>
+              <td>${o.date || '—'}</td>
+              <td>${(o.isInspectionOrder ? o.productPrice : o.total) || 0} ريال</td>
               <td><span class="badge badge-gold">${sLabel[o.status]||o.status}</span></td>
               <td>
-                ${o.status==='pending'?`
-                  <button class="btn btn-sm btn-success" onclick="vendorAcceptOrder('${o.id}')">✅ قبول</button>
-                  <button class="btn btn-sm btn-danger" onclick="vendorRejectOrder('${o.id}')">❌ رفض</button>
+                ${(o.status==='pending' || o.status==='pending_provider') ? `
+                  <button class="btn btn-sm btn-success" onclick="vendorAcceptOrder('${o.id}')">${o.isInspectionOrder ? '✅ قبول المعاينة' : '✅ قبول'}</button>
+                  <button class="btn btn-sm btn-danger" onclick="vendorRejectOrder('${o.id}')">${o.isInspectionOrder ? '❌ رفض المعاينة' : '❌ رفض'}</button>
                 `:''}
                 ${(o.status==='pending_inspection' || o.status==='pending_agreement') ? `
                   <button class="btn btn-sm btn-primary" onclick="ph_openProfessionAgreement('${o.id}')">📝 اتمام الاتفاق</button>
                 `:''}
-                <button class="btn btn-sm btn-secondary" onclick="viewOrderDetails('${o.id}')">👁️</button>
+                <button class="btn btn-sm btn-secondary" onclick="showOrderDetails('${o.id}')">👁️</button>
               </td>
             </tr>`).join('')}
         </tbody>
@@ -2412,11 +2577,31 @@ function renderVendorOrders() {
       <p style="color:var(--text-muted);font-size:14px;margin:0">عندما يقوم العملاء بطلب خدماتك، ستظهر طلباتهم هنا للموافقة عليها أو معالجتها.</p>
     </div>`}`;
 }
+window.viewOrderDetails = showOrderDetails;
 async function vendorAcceptOrder(orderId) {
+  const o = (AppData.orders || []).find(x => x.id === orderId);
+  if (!o) return;
+  if (!o.isInspectionOrder && (o.type === 'store_order' || (Array.isArray(o.items) && o.items.length > 0)) && typeof window.ph43_showPartialAcceptModal === 'function') {
+    window.ph43_showPartialAcceptModal(orderId);
+    return;
+  }
+  if (typeof window.ph21_providerAccept === 'function') {
+    await window.ph21_providerAccept(orderId);
+    return;
+  }
   await fsUpdate('orders', orderId, { status: 'accepted' });
   toast('تم قبول الطلب ✅','success'); await render();
 }
 async function vendorRejectOrder(orderId) {
+  const o = (AppData.orders || []).find(x => x.id === orderId);
+  if (o?.isInspectionOrder && typeof window.insp_showRejectModal === 'function') {
+    window.insp_showRejectModal(orderId, 'provider');
+    return;
+  }
+  if (typeof window.RejApproval?.openRequestModal === 'function') {
+    window.RejApproval.openRequestModal(orderId, 'provider');
+    return;
+  }
   showLoader('جاري إلغاء الطلب والأرشفة...');
   await ph53_archiveOrder(orderId, 'cancelled');
   hideLoader();
@@ -2425,60 +2610,158 @@ async function vendorRejectOrder(orderId) {
 
 function renderVendorEarnings() {
   const u = State.currentUser;
-  const completed = AppData.orders.filter(o=>(o.vendorId===u.uid || o.providerUid===u.uid) && o.status==='completed');
-  const earnings = completed.reduce((a,o)=>a+(o.servicePrice||0),0);
+  const allOrders = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+  const completed = allOrders.filter(o =>
+    (o.vendorId === u.uid || o.providerUid === u.uid || o.providerId === u.uid) &&
+    ['completed', 'delivered', 'received_by_customer', 'inspection_accepted_paid'].includes(o.status)
+  );
+  const commRate = Number(AppData.platformSettings?.vendorCommissionPercent ?? 10) / 100;
+  let grossSales = 0;
+  let totalCommission = 0;
+  let pendingSettlement = 0;
+  completed.forEach(o => {
+    const bd = typeof AccountingEngine !== 'undefined'
+      ? AccountingEngine.computeOrderBreakdown(o)
+      : {
+          servicePrice: Number(o.servicePrice ?? o.productPrice ?? o.total ?? 0),
+          vendorCommission: Math.round(Number(o.servicePrice ?? o.productPrice ?? o.total ?? 0) * (o.platformCommissionRate != null ? Number(o.platformCommissionRate) : commRate) * 100) / 100,
+          vendorNetPayable: 0
+        };
+    grossSales += bd.servicePrice;
+    totalCommission += bd.vendorCommission;
+    if (!o.accountingSettled) {
+      pendingSettlement += (bd.vendorNetPayable || Math.max(0, bd.servicePrice - bd.vendorCommission));
+    }
+  });
+  const netEarnings = Math.max(0, Math.round((grossSales - totalCommission) * 100) / 100);
+  const wData = AppData.wallets?.[u.uid] || {};
+  const walletAvail = Number(wData.balance ?? 0);
+  const walletHeld = Number(wData.heldBalance ?? 0);
+  const myWithdrawals = (AppData.withdrawReqs || []).filter(w => w.userId === u.uid)
+    .sort((a,b) => String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+
   return `
-    <h2>💰 الأرباح والمحفظة</h2>
-    <div class="stat-card">
-      <div class="stat-num">${earnings}</div>
-      <div class="stat-label">إجمالي الأرباح</div>
+    <h2>💰 الأرباح والمحفظة وطلبات السحب</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-top:12px">
+      <div class="stat-card">
+        <div class="stat-num" style="color:#10b981">${walletAvail.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">المتاح للسحب الفوري (رصيد المحفظة)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:#f59e0b">${pendingSettlement.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">قيد التسوية الآلية (طلبات مكتملة)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:#8b5cf6">${walletHeld.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">محجوز لطلبات سحب قيد المراجعة</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">${netEarnings.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">صافي مبيعاتك التاريخية (${completed.length} طلب)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--gold)">${totalCommission.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">إجمالي عمولة المنصة (${Math.round(commRate * 100)}%)</div>
+      </div>
     </div>
-    <div class="stat-card" style="margin-top:16px">
-      <div class="stat-num">${completed.length}</div>
-      <div class="stat-label">طلبات مكتملة</div>
-    </div>
-    <button class="btn btn-primary" style="margin-top:24px" onclick="showWithdrawModal()">💳 طلب سحب</button>`;
+    <button class="btn btn-primary" style="margin-top:20px" onclick="showWithdrawModal(${walletAvail})">💳 تقديم طلب سحب (${walletAvail.toLocaleString('ar-YE')} ر متاح)</button>
+    ${myWithdrawals.length ? `
+      <h3 style="margin:24px 0 10px">📜 سجل طلبات السحب</h3>
+      <div class="table-wrap"><table class="admin-table">
+        <thead><tr><th>المبلغ</th><th>الطريقة</th><th>الحساب</th><th>الحالة</th></tr></thead>
+        <tbody>${myWithdrawals.map(w => `<tr>
+          <td style="font-weight:800">${Number(w.amount||0).toLocaleString('ar-YE')} ر</td>
+          <td>${w.method === 'bank' ? '🏦 تحويل بنكي' : '💵 كاش'}</td>
+          <td style="font-size:12px">${escHtml(w.bankDetails || '—')}</td>
+          <td><span class="badge ${w.status==='approved'?'badge-teal':w.status==='rejected'?'badge-rose':'badge-gold'}">${w.status==='approved'?'✅ مصروف':w.status==='rejected'?'❌ مرفوض':'⏳ معلق'}</span></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    ` : ''}`;
 }
-function showWithdrawModal() {
+function showWithdrawModal(maxAvail) {
+  const u = State.currentUser;
+  const wData = AppData.wallets?.[u?.uid] || {};
+  const avail = maxAvail != null ? Number(maxAvail) : Math.max(0, Number(wData.balance || 0) - Number(wData.codOwed || 0));
   openModal(`
     <div class="modal-header"><h2 class="modal-title">💳 طلب سحب الأرباح</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
-    <div class="form-group"><label class="form-label">المبلغ (ريال)</label><input class="form-control" id="wd-amount" type="number" min="50" placeholder="الحد الأدنى: 50 ريال"></div>
+    <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px">
+      الرصيد المتاح للسحب من محفظتك: <strong style="color:#10b981">${avail.toLocaleString('ar-YE')} ر.ي</strong>
+    </div>
+    <div class="form-group"><label class="form-label">المبلغ (ريال)</label><input class="form-control" id="wd-amount" type="number" min="50" max="${avail}" placeholder="الحد الأدنى: 50 ريال"></div>
     <div class="form-group"><label class="form-label">طريقة التحويل</label>
       <select class="form-control" id="wd-method">
         <option value="bank">🏦 تحويل بنكي</option>
         <option value="cash">💵 كاش</option>
       </select>
     </div>
-    <div class="form-group"><label class="form-label">بيانات البنك (في حالة التحويل)</label><textarea class="form-control" id="wd-bank" placeholder="رقم الحساب، رقم الايبان..."></textarea></div>
-    <button class="btn btn-primary btn-block" onclick="submitWithdrawRequest()">إرسال الطلب</button>`);
+    <div class="form-group"><label class="form-label">بيانات البنك (في حالة التحويل)</label><textarea class="form-control" id="wd-bank" placeholder="اسم البنك، رقم الحساب، اسم المستفيد..."></textarea></div>
+    <button class="btn btn-primary btn-block" onclick="submitWithdrawRequest()">✅ إرسال طلب السحب وحجز المبلغ</button>`);
 }
 async function submitWithdrawRequest() {
   const amount = parseFloat(document.getElementById('wd-amount').value);
   const method = document.getElementById('wd-method').value;
   const bank = document.getElementById('wd-bank').value.trim();
+  if (typeof AccountingEngine !== 'undefined') {
+    await AccountingEngine.requestWithdrawal({ amount, method, bankDetails: bank });
+    return;
+  }
   if (!amount || amount < 50) { toast('أدخل مبلغاً صحيحاً (50 ريال على الأقل)','error'); return; }
   const u = State.currentUser;
-  await fsAdd('withdrawal_requests', { userId: u.uid, userName: u.name, amount, method, bankDetails: bank, status: 'pending' });
+  await fsAdd('withdrawal_requests', { userId: u.uid, userName: u.name, userRole: u.role, amount, method, bankDetails: bank, status: 'pending' });
   closeModal(); toast('تم إرسال طلب السحب ✅','success'); await render();
 }
 
 function renderVendorServices() {
   const u = State.currentUser;
   const svcs = (AppData.services || []).filter(s => s.providerUid === u.uid || (s.assignedVendors && s.assignedVendors.includes(u.uid)) || s.vendorId === u.uid);
+  const prods = (AppData.storeProducts || []).filter(p => p.vendorId === u.uid || (Array.isArray(p.assignedVendors) && p.assignedVendors.includes(u.uid)));
+  const rentals = (AppData.rentalProducts || []).filter(r => r.vendorId === u.uid || (Array.isArray(r.vendors) && r.vendors.includes(u.uid)));
+
   return `
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
-      <h2>🛎️ خدماتي</h2>
-      <button class="btn btn-primary" onclick="ph21_showProviderAddSvc()">➕ إضافة خدمة جديدة</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:10px">
+      <h2>🛎️ خدماتي ومنتجاتي</h2>
+      <button class="btn btn-primary" onclick="ph21_showProviderAddSvc()">➕ اقتراح إضافة للكتالوج</button>
     </div>
-    ${svcs.length ? `<div class="table-wrap"><table class="admin-table">
-      <thead><tr><th>الخدمة</th><th>السعر</th><th>الحالة</th></tr></thead>
+    ${svcs.length ? `<h3 style="margin-bottom:10px">الخدمات والحجوزات (${svcs.length})</h3><div class="table-wrap" style="margin-bottom:20px"><table class="admin-table">
+      <thead><tr><th>الخدمة</th><th>السعر</th><th>التوفر</th><th>الحالة</th></tr></thead>
       <tbody>${svcs.map(s => `<tr>
-        <td>${s.name}</td>
+        <td>${escHtml(s.name)}</td>
         <td>${s.price ? s.price + ' ريال' : 'بعد المعاينة'}</td>
+        <td><button class="btn btn-sm ${s.stockStatus==='out_of_stock'?'btn-danger':'btn-success'}" onclick="vendorToggleItemStock('services','${escAttr(s.id)}','${escAttr(s.stockStatus||'available')}')">${s.stockStatus==='out_of_stock'?'🚫 غير متاح':'✅ متاح'}</button></td>
         <td><span class="badge ${s.status==='active'?'badge-teal':'badge-gold'}">${s.status==='active'?'نشطة':'بانتظار الموافقة'}</span></td>
       </tr>`).join('')}</tbody>
-    </table></div>` : '<div class="empty-state"><div class="empty-icon">🛎️</div><div class="empty-title">لم تقم بإضافة أي خدمات بعد</div></div>'}`;
+    </table></div>` : ''}
+    ${prods.length ? `<h3 style="margin-bottom:10px">منتجات المتاجر المرتبطة بك (${prods.length})</h3><div class="table-wrap" style="margin-bottom:20px"><table class="admin-table">
+      <thead><tr><th>المنتج</th><th>السعر</th><th>التوفر بالمخزون</th></tr></thead>
+      <tbody>${prods.map(p => `<tr>
+        <td>${escHtml(p.name)}</td>
+        <td>${Number(p.price||0).toLocaleString('ar-YE')} ريال</td>
+        <td><button class="btn btn-sm ${p.stockStatus==='out_of_stock'?'btn-danger':'btn-success'}" onclick="vendorToggleItemStock('store_products','${escAttr(p.id)}','${escAttr(p.stockStatus||'available')}')">${p.stockStatus==='out_of_stock'?'🚫 نفذت الكمية':'✅ متاح'}</button></td>
+      </tr>`).join('')}</tbody>
+    </table></div>` : ''}
+    ${rentals.length ? `<h3 style="margin-bottom:10px">منتجات التأجير المرتبطة بك (${rentals.length})</h3><div class="table-wrap"><table class="admin-table">
+      <thead><tr><th>المنتج</th><th>السعر / يوم</th><th>التوفر</th></tr></thead>
+      <tbody>${rentals.map(r => `<tr>
+        <td>${escHtml(r.name)}</td>
+        <td>${Number(r.price||0).toLocaleString('ar-YE')} ريال</td>
+        <td><button class="btn btn-sm ${r.stockStatus==='out_of_stock'?'btn-danger':'btn-success'}" onclick="vendorToggleItemStock('rentalProducts','${escAttr(r.id)}','${escAttr(r.stockStatus||'available')}')">${r.stockStatus==='out_of_stock'?'🚫 غير متاح':'✅ متاح'}</button></td>
+      </tr>`).join('')}</tbody>
+    </table></div>` : ''}
+    ${(!svcs.length && !prods.length && !rentals.length) ? '<div class="empty-state"><div class="empty-icon">🛎️</div><div class="empty-title">لم يتم ربط أي خدمات أو منتجات بحسابك بعد</div></div>' : ''}`;
 }
+window.vendorToggleItemStock = async function(col, id, curStatus) {
+  const next = curStatus === 'out_of_stock' ? 'available' : 'out_of_stock';
+  try {
+    await fsUpdate(col, id, { stockStatus: next });
+    const arrMap = { services: AppData.services, store_products: AppData.storeProducts, rentalProducts: AppData.rentalProducts };
+    const found = (arrMap[col] || []).find(x => x.id === id);
+    if (found) found.stockStatus = next;
+    toast(next === 'available' ? '✅ تم تفعيل توفر الصنف' : '🚫 تم تعليم الصنف كنفاد مخزون', 'success');
+    await render();
+  } catch (e) {
+    toast('تعذر تحديث الحالة', 'error');
+  }
+};
 
 function renderVendorProfile() {
   const u = State.currentUser;
@@ -2487,7 +2770,7 @@ function renderVendorProfile() {
     : (u.vendorType === 'store' ? '🏪 مزود خدمة (متاجر / إيجار)' : '🛎️ مزود خدمة (خدمات)');
   return `
     <h2>👤 ملفي الشخصي</h2>
-    <div style="background:var(--bg-card);border:1px solid var(--glass-border);border-radius:var(--radius);padding:24px">
+    <div class="profile-card-pro">
       <div class="form-group"><label>الاسم</label><div class="form-value">${u.name}</div></div>
       <div class="form-group"><label>البريد</label><div class="form-value">${u.email}</div></div>
       <div class="form-group"><label>الجوال</label><div class="form-value">${u.phone||'—'}</div></div>
@@ -2568,12 +2851,24 @@ window.setDriverTab = setDriverTab;
 
 function renderDriverOrders() {
   const u = State.currentUser;
+  const allMerged = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
   // طلبات الاستلام الشخصي لا تحتاج مندوباً — لا تظهر في لوحة المندوب
-  const orders = AppData.orders.filter(o=>o.driverId===u.uid && o.deliveryType !== 'pickup').sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  const allDriverOrders = allMerged.filter(o => (o.driverId === u.uid || o.assignedDriverId === u.uid) && o.deliveryType !== 'pickup')
+    .sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0));
+  const dFilter = State.driverOrderFilter || 'active';
+  const waitAcceptSt = new Set(['accepted', 'provider_accepted']);
+  const doneDSt = new Set(['completed', 'delivered', 'received_by_customer', 'returned', 'cancelled', 'rejected']);
+  const orders = allDriverOrders.filter(o => {
+    const s = String(o.status || '').toLowerCase();
+    if (dFilter === 'pending') return waitAcceptSt.has(s);
+    if (dFilter === 'history') return doneDSt.has(s);
+    if (dFilter === 'active') return !doneDSt.has(s);
+    return true;
+  });
   const driverCard   = typeof renderAvailabilityCard   === 'function' ? renderAvailabilityCard('driver')   : '';
   const driverBanner = typeof renderAvailabilityBanner === 'function' ? renderAvailabilityBanner('driver') : '';
 
-  if (orders.length === 0) {
+  if (allDriverOrders.length === 0) {
     return `
       ${driverCard}
       ${driverBanner}
@@ -2588,36 +2883,75 @@ function renderDriverOrders() {
   return `
     ${driverCard}
     ${driverBanner}
-    <h2>📋 طلبات التوصيل</h2>
-    <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <h2 style="margin:0">📋 طلبات التوصيل</h2>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${[
+          ['active', `النشطة (${allDriverOrders.filter(o=>!doneDSt.has(o.status)).length})`],
+          ['pending', `بانتظار قبولك (${allDriverOrders.filter(o=>waitAcceptSt.has(o.status)).length})`],
+          ['history', `السجل المكتمل (${allDriverOrders.filter(o=>doneDSt.has(o.status)).length})`],
+          ['all', `الكل (${allDriverOrders.length})`]
+        ].map(([k, lbl]) => `<button class="btn btn-sm ${dFilter===k?'btn-primary':'btn-secondary'}" onclick="State.driverOrderFilter='${k}';render()">${lbl}</button>`).join('')}
+      </div>
+    </div>
+    ${orders.length === 0 ? `<div class="empty-state" style="padding:36px">لا توجد طلبات في هذا التبويب</div>` : ''}
+    <div class="portal-cards-grid${orders.length === 1 ? ' is-single' : ''}" style="margin-top:16px">
       ${orders.map(o => {
         const linkedProviders = _driver_getOrderProviders(o);
-        const hasProviders = linkedProviders.length > 0;
+        const vlocList = window.VLoc ? window.VLoc.resolveOrderVendorLocations(o) : [];
+        const hasProviders = linkedProviders.length > 0 || vlocList.length > 0;
         const statusLabel = {
-          pending:'⏳ انتظار', accepted:'✅ مقبول', with_driver:'🚗 معك',
+          pending:'⏳ انتظار', provider_accepted:'🔄 بانتظار قبولك', accepted:'✅ مقبول',
+          driver_accepted:'🚗 في طريقه للمزود',
+          going_to_provider:'🏃 يتوجه للمزود',
+          picked_from_provider:'📦 استلم من المزود',
+          going_to_customer:'🛣️ في الطريق إليك',
+          arrived_at_customer:'📍 وصل لموقعك',
+          received_by_customer:'🤝 تم الاستلام',
+          inspection_waiting:'🔍 قيد المعاينة عند العميل',
+          inspection_customer_accepted:'💳 وافق العميل — بانتظار السداد',
+          inspection_accepted_paid:'🧾 تم السداد — إرفاق الإيصال',
+          inspection_not_met:'⚠️ لم يقابل العميل — مراجعة الإدارة',
+          inspection_rejected_returning:'↩️ رفض العميل — راجع للمزود',
+          returning_to_provider:'↩️ راجع للمزود',
+          at_provider_return:'🏪 وصل للمزود للإرجاع',
+          returned:'🔄 أُرجع للمزود',
+          with_driver:'🚗 معك',
           delivered:'📦 تم التوصيل', completed:'✅ مكتمل', cancelled:'❌ ملغي'
         }[o.status] || o.status;
         return `
-        <div style="background:var(--bg-card);border:1.5px solid var(--border);border-radius:16px;padding:18px;transition:border-color 0.2s">
+        <div class="portal-card-item" style="border-color:${o.isInspectionOrder ? 'rgba(139,92,246,0.45)' : 'var(--border)'}">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px">
             <div>
+              ${o.isInspectionOrder ? `<div style="margin-bottom:6px"><span class="badge badge-purple" style="font-size:11px;padding:3px 9px">🔍 طلب معاينة</span></div>` : ''}
               <div style="font-weight:900;font-size:15px;color:var(--text-main)">طلب #${escHtml(o.orderId||o.id?.slice(-6)||'—')}</div>
-              <div style="font-size:13px;color:var(--text-secondary);margin-top:3px">👤 ${escHtml(o.customerName||'—')}</div>
+              <div style="font-size:13px;color:var(--text-secondary);margin-top:3px">👤 ${escHtml(o.customerName||'—')} · 🏪 ${escHtml(o.storeName || o.vendorName || o.providerName || '—')}</div>
               ${o.customerAddr ? `<div style="font-size:12px;color:var(--text-muted);margin-top:2px">📍 ${escHtml(o.customerAddr)}</div>` : ''}
+              ${o.isInspectionOrder ? `<div style="font-size:12px;color:#a78bfa;font-weight:700;margin-top:4px">💳 المتبقي عند موافقة العميل: ${Number(o.remainingAmount||0).toLocaleString('ar-YE')} ريال</div>` : ''}
             </div>
             <span style="font-size:13px;font-weight:700;padding:5px 12px;border-radius:20px;background:rgba(13,148,136,0.1);color:#0d9488;border:1px solid rgba(13,148,136,0.25);white-space:nowrap">${statusLabel}</span>
           </div>
           ${hasProviders ? `
           <div style="background:rgba(139,92,246,0.05);border:1px solid rgba(139,92,246,0.15);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:var(--text-secondary)">
-            🏢 مرتبط بـ <strong style="color:var(--primary)">${linkedProviders.length}</strong> موفر خدمة
+            🏢 مرتبط بـ <strong style="color:var(--primary)">${vlocList.length || linkedProviders.length}</strong> مزود/متجر استلام
             ${linkedProviders.slice(0,2).map(p=>`· ${escHtml(p.name)}`).join('')}${linkedProviders.length>2?` · +${linkedProviders.length-2}…`:''}
+            ${vlocList.slice(0, 2).map(vl => `
+              <div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(139,92,246,0.18);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <div>
+                  <strong style="color:var(--text-main)">🏪 ${escHtml(vl.vendorName)}</strong>
+                  ${vl.address ? `<span style="color:var(--text-muted)"> — 📍 ${escHtml(vl.address)}</span>` : ''}
+                  ${(vl.images && vl.images.length) ? `<span style="color:#a78bfa;margin-right:4px">📸 ${vl.images.length} صورة</span>` : ''}
+                </div>
+                ${Number.isFinite(vl.lat) && Number.isFinite(vl.lng) ? `<a href="https://www.google.com/maps?q=${vl.lat},${vl.lng}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#10b981;text-decoration:none">🗺️ خرائط جوجل</a>` : ''}
+              </div>
+            `).join('')}
           </div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:8px">
-            <button class="btn btn-sm btn-secondary" onclick="showDeliveryMap('${o.id}')">🗺️ موقع التوصيل</button>
-            ${hasProviders ? `<button class="btn btn-sm" style="background:rgba(139,92,246,0.12);color:var(--primary);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer" onclick="driver_showOrderProviders('${o.id}')">🏢 مزودو هذا الطلب</button>` : ''}
-            ${o.status==='accepted' ? `<button class="btn btn-sm btn-primary" onclick="startDriverDelivery('${o.id}')">🚗 بدء التوصيل</button>` : ''}
-            ${o.status==='with_driver' ? `<button class="btn btn-sm btn-success" onclick="stopDriverDelivery('${o.id}')">📦 تم التوصيل</button>` : ''}
+            <button class="btn btn-sm btn-secondary" onclick="showDeliveryMap('${o.id}')">🗺️ موقع العميل</button>
+            ${hasProviders ? `<button class="btn btn-sm" style="background:rgba(139,92,246,0.12);color:var(--primary);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer" onclick="driver_showOrderProviders('${o.id}')">🏪 مواقع وصور المزودين</button>` : ''}
+            ${o.status==='with_driver' && typeof renderDriverOrderSteps !== 'function' ? `<button class="btn btn-sm btn-success" onclick="updateDeliveryStatus('${o.id}','delivered')">📦 تم التوصيل</button>` : ''}
           </div>
+          ${typeof renderDriverOrderSteps === 'function' ? renderDriverOrderSteps(o) : ''}
         </div>`;
       }).join('')}
     </div>`;
@@ -2651,10 +2985,11 @@ window.driver_showOrderProviders = function(orderId) {
   const order = (AppData.orders||[]).find(o=>o.id===orderId);
   if (!order) return;
   const providers = _driver_getOrderProviders(order);
+  const vlocHtml  = window.VLoc ? window.VLoc.renderOrderPickupCards(order, { viewerRole: 'driver' }) : '';
   const cats    = AppData.pdbCats    || [];
   const subcats = AppData.pdbSubcats || [];
 
-  if (providers.length === 0) {
+  if (providers.length === 0 && !vlocHtml) {
     openModal(`
     <div class="modal-header">
       <h2 class="modal-title">🏢 مزودو الطلب</h2>
@@ -2667,23 +3002,39 @@ window.driver_showOrderProviders = function(orderId) {
     return;
   }
 
-  const html = providers.map(p => _driver_providerCardHTML(p, cats, subcats)).join('');
+  const pdbHtml = providers.map(p => _driver_providerCardHTML(p, cats, subcats)).join('');
   openModal(`
   <div class="modal-header">
-    <h2 class="modal-title">🏢 مزودو خدمات الطلب #${escHtml(order.orderId||orderId.slice(-6))}</h2>
+    <h2 class="modal-title">🏪 مواقع وصور مزودي الطلب #${escHtml(order.orderId||orderId.slice(-6))}</h2>
     <button class="modal-close" onclick="closeModal()">✕</button>
   </div>
   <div style="padding:0 20px 20px;max-height:72vh;overflow-y:auto">
-    ${html}
+    ${vlocHtml}
+    ${pdbHtml}
   </div>`, 'large');
 };
 
-// ── عرض مزودي الخدمات لجميع الطلبات (تبويب مستقل) ──────────────────
+// ── عرض مواقع وصور مزودي الطلبات المصرح بها للمندوب ──────────────────
 function renderDriverProviders() {
+  const u = State.currentUser;
   const entries = (AppData.pdbEntries || []).filter(e => e.active !== false);
   const cats    = AppData.pdbCats    || [];
   const subcats = AppData.pdbSubcats || [];
   const sq      = (State._driverPdbSearch || '').toLowerCase().trim();
+
+  // بناء مواقع الاستلام من طلبات المندوب نفسه (VLoc) لضمان عدم ظهور شاشة فارغة بسبب تقييد pdb_entries
+  const driverOrderLocs = [];
+  const seenLoc = new Set();
+  const driverOrders = (AppData.orders || []).filter(o => o.driverId === u?.uid || o.assignedDriverId === u?.uid);
+  driverOrders.forEach(o => {
+    const vlocs = window.VLoc ? window.VLoc.resolveOrderVendorLocations(o) : [];
+    vlocs.forEach(vl => {
+      const k = (vl.vendorId || '') + '_' + (vl.address || '');
+      if (seenLoc.has(k)) return;
+      seenLoc.add(k);
+      driverOrderLocs.push({ ...vl, orderNum: o.orderId || o.id });
+    });
+  });
 
   const filtered = sq ? entries.filter(e =>
     (e.name||'').toLowerCase().includes(sq) ||
@@ -2705,11 +3056,34 @@ function renderDriverProviders() {
   <div style="padding:20px;max-width:960px;margin:0 auto;font-family:'Cairo',sans-serif">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:20px">
       <div>
-        <h2 style="margin:0;font-size:20px;font-weight:900;color:var(--text-main)">🏢 مزودو الخدمات</h2>
-        <p style="color:var(--text-muted);font-size:13px;margin:4px 0 0">${entries.length} مزود خدمة — عناوينهم ومواقعهم وصورهم</p>
+        <h2 style="margin:0;font-size:20px;font-weight:900;color:var(--text-main)">🏢 مواقع ومزودو الطلبات</h2>
+        <p style="color:var(--text-muted);font-size:13px;margin:4px 0 0">${driverOrderLocs.length} موقع استلام من طلباتك الحالية</p>
       </div>
     </div>
 
+    ${driverOrderLocs.length ? `
+    <div class="portal-cards-grid${driverOrderLocs.length === 1 ? ' is-single' : ''}" style="margin-bottom:24px">
+      ${driverOrderLocs.map(vl => `
+        <div class="portal-card-item" style="border-color:rgba(139,92,246,0.25);padding:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <div style="font-weight:800;font-size:15px">🏪 ${escHtml(vl.vendorName || 'متجر مزود')}</div>
+              ${vl.address ? `<div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px">📍 ${escHtml(vl.address)}</div>` : ''}
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px">مرتبط بالطلب: #${escHtml(vl.orderNum)}</div>
+            </div>
+            ${Number.isFinite(vl.lat) && Number.isFinite(vl.lng) ? `
+              <a href="https://www.google.com/maps?q=${vl.lat},${vl.lng}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">🗺️ فتح بالخرائط</a>
+            ` : ''}
+          </div>
+          ${Array.isArray(vl.images) && vl.images.length ? `
+            <div style="display:flex;gap:8px;overflow-x:auto;margin-top:10px">
+              ${vl.images.slice(0,4).map(src => `<img src="${escAttr(src)}" style="width:72px;height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">`).join('')}
+            </div>` : ''}
+        </div>
+      `).join('')}
+    </div>` : ''}
+
+    ${entries.length > 0 ? `
     <!-- بحث -->
     <div style="position:relative;margin-bottom:20px">
       <span style="position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--text-muted);pointer-events:none;font-size:16px">🔍</span>
@@ -2719,18 +3093,18 @@ function renderDriverProviders() {
         value="${escHtml(State._driverPdbSearch || '')}"
         oninput="State._driverPdbSearch=this.value; render()"
         onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
-    </div>
+    </div>` : ''}
 
-    ${entries.length === 0 ? `
+    ${entries.length === 0 && driverOrderLocs.length === 0 ? `
     <div style="text-align:center;padding:60px 20px;background:rgba(139,92,246,0.03);border:2px dashed rgba(139,92,246,0.15);border-radius:20px">
       <div style="font-size:48px;margin-bottom:14px">🏢</div>
-      <h3 style="color:var(--text-secondary);font-family:'Cairo',sans-serif;margin-bottom:8px">لا يوجد مزودو خدمات بعد</h3>
-      <p style="color:var(--text-muted);font-size:13px">يُضيفهم المدير من قسم "قاعدة بيانات المزودين"</p>
-    </div>` : filtered.length === 0 ? `
+      <h3 style="color:var(--text-secondary);font-family:'Cairo',sans-serif;margin-bottom:8px">لا توجد مواقع مزودين معيّنة لك بعد</h3>
+      <p style="color:var(--text-muted);font-size:13px">ستظهر هنا تلقائياً إحداثيات وصور المتاجر بمجرد إسناد طلبات إليك</p>
+    </div>` : filtered.length === 0 && entries.length > 0 ? `
     <div style="text-align:center;padding:40px;color:var(--text-muted)">
       <div style="font-size:36px;margin-bottom:10px">🔍</div>
       <div>لا توجد نتائج مطابقة لـ "<strong>${escHtml(sq)}</strong>"</div>
-    </div>` : `
+    </div>` : entries.length > 0 ? `
     <div style="display:flex;flex-direction:column;gap:28px">
       ${Object.entries(grouped).map(([catName, group]) => `
       <div>
@@ -2739,11 +3113,11 @@ function renderDriverProviders() {
           <span>${escHtml(catName)}</span>
           <span style="background:var(--bg-card);border:1px solid var(--border);border-radius:20px;padding:2px 8px;font-size:11px;font-weight:600;color:var(--text-muted)">${group.entries.length}</span>
         </div>
-        <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="portal-cards-grid${group.entries.length === 1 ? ' is-single' : ''}">
           ${group.entries.map(e => _driver_providerCardHTML(e, cats, subcats)).join('')}
         </div>
       </div>`).join('')}
-    </div>`}
+    </div>` : ''}
   </div>`;
 }
 
@@ -2754,7 +3128,7 @@ function _driver_providerCardHTML(entry, cats, subcats) {
   const allImages = addresses.flatMap(a => a.images || []);
 
   return `
-  <div style="background:var(--bg-card);border:1.5px solid var(--border);border-radius:18px;overflow:hidden">
+  <div class="portal-card-item" style="padding:0;overflow:hidden">
 
     <!-- رأس البطاقة -->
     <div style="padding:16px 18px 12px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--border)">
@@ -3031,15 +3405,25 @@ window.dlvMap_copyAddr = function(addr) {
   navigator.clipboard?.writeText(addr).then(() => toast('تم نسخ العنوان ✅','success')).catch(() => toast('تعذّر النسخ','error'));
 };
 async function updateDeliveryStatus(orderId, status) {
-  if (status === 'delivered') {
-    showLoader('جاري إنهاء الطلب ونقله للأرشيف...');
+  // الحالات التي تستلزم الأرشفة والتسوية المحاسبية
+  const ARCHIVE_STATUSES = ['delivered', 'completed', 'returned'];
+  if (ARCHIVE_STATUSES.includes(status)) {
+    showLoader('جاري إنهاء الطلب وتسويته محاسبياً ونقله للأرشيف...');
     const order = (AppData.orders || []).find(o => o.id === orderId || o.orderId === orderId);
     if (order) {
-      order.status = 'completed';
-      await ph53_archiveOrder(order.id, 'completed');
+      const finalStatus = status === 'delivered' ? 'completed' : status;
+      order.status = finalStatus;
+      if (typeof AccountingEngine !== 'undefined') {
+        await AccountingEngine.settleCompletedOrder(order, finalStatus).catch(() => {});
+      }
+      if (typeof ph53_archiveOrder === 'function') {
+        await ph53_archiveOrder(order.id, finalStatus);
+      } else {
+        await fsUpdate('orders', orderId, { status: finalStatus });
+      }
     }
     hideLoader();
-    toast('تم تسليم وإنهاء الطلب ونقله للأرشيف بنجاح ✅','success');
+    toast('تم إنهاء الطلب ونقله للأرشيف بنجاح ✅','success');
   } else {
     await fsUpdate('orders', orderId, { status });
     toast('تم تحديث الحالة','success');
@@ -3049,25 +3433,88 @@ async function updateDeliveryStatus(orderId, status) {
 
 function renderDriverEarnings() {
   const u = State.currentUser;
-  const delivered = AppData.orders.filter(o=>o.driverId===u.uid && o.status==='completed');
-  const deliveryFee = delivered.reduce((a)=>a+15,0);
+  const allOrders = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+  const driverSettledStatuses = ['completed', 'delivered', 'received_by_customer', 'inspection_accepted_paid', 'returned'];
+  const delivered = allOrders.filter(o =>
+    (o.driverId === u.uid || o.assignedDriverId === u.uid) &&
+    driverSettledStatuses.includes(o.status) &&
+    o.deliveryType !== 'pickup'
+  );
+  const driverCommRate = Number(AppData.platformSettings?.driverCommissionPercent ?? 5) / 100;
+  let grossDelivery = 0;
+  let platformFee = 0;
+  let codCashHeld = 0;
+  let pendingSettlement = 0;
+
+  delivered.forEach(o => {
+    const rawFee = o.driverFee != null
+      ? Number(o.driverFee)
+      : (o.deliveryFee != null
+          ? Number(o.deliveryFee)
+          : (o.inspectionInitialPaid != null
+              ? Number(o.inspectionInitialPaid)
+              : (o.requiresDelivery !== false ? Number(AppData.platformSettings?.deliveryFee || 15) : 0)));
+    const fee = Number.isFinite(rawFee) && rawFee > 0 ? rawFee : 0;
+    const comm = Math.round(fee * driverCommRate * 100) / 100;
+    const net = Math.max(0, fee - comm);
+    grossDelivery += fee;
+    platformFee += comm;
+    if (!o.accountingSettled) pendingSettlement += net;
+    if ((o.paymentMethod === 'cod' || o.paymentType === 'cod') && o.status !== 'returned') {
+      codCashHeld += Number(o.total || o.servicePrice || 0);
+    }
+  });
+  const netEarnings = Math.max(0, Math.round((grossDelivery - platformFee) * 100) / 100);
+  const wData = AppData.wallets?.[u.uid] || {};
+  const walletBal = Number(wData.balance ?? 0);
+  const walletCodOwed = wData.codOwed != null ? Number(wData.codOwed) : codCashHeld;
+  const withdrawable = Math.max(0, Math.round((walletBal - walletCodOwed) * 100) / 100);
+  const myWithdrawals = (AppData.withdrawReqs || []).filter(w => w.userId === u.uid)
+    .sort((a,b) => String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+
   return `
-    <h2>💰 أرباح التوصيل</h2>
-    <div class="stat-card">
-      <div class="stat-num">${deliveryFee}</div>
-      <div class="stat-label">إجمالي الأرباح</div>
+    <h2>💰 أرباح التوصيل والعُهدة النقدية</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-top:12px">
+      <div class="stat-card">
+        <div class="stat-num" style="color:#10b981">${walletBal.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">رصيد المحفظة المعتمد</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:#f97316">${walletCodOwed.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">عُهدة كاش (COD) للتوريد</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:#8b5cf6">${pendingSettlement.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">أرباح قيد التسوية الآلية</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">${netEarnings.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">صافي أرباحك التاريخية (${delivered.length} توصيلة)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--gold)">${platformFee.toLocaleString('ar-YE')} <span style="font-size:13px">ريال</span></div>
+        <div class="stat-label">عمولة المنصة (${Math.round(driverCommRate * 100)}%)</div>
+      </div>
     </div>
-    <div class="stat-card" style="margin-top:16px">
-      <div class="stat-num">${delivered.length}</div>
-      <div class="stat-label">عمليات مكتملة</div>
-    </div>`;
+    <button class="btn btn-primary" style="margin-top:20px" onclick="showWithdrawModal(${withdrawable})">💳 طلب سحب (${withdrawable.toLocaleString('ar-YE')} ر متاح بعد خصم العُهدة)</button>
+    ${myWithdrawals.length ? `
+      <h3 style="margin:24px 0 10px">📜 سجل طلبات السحب</h3>
+      <div class="table-wrap"><table class="admin-table">
+        <thead><tr><th>المبلغ</th><th>الطريقة</th><th>الحالة</th></tr></thead>
+        <tbody>${myWithdrawals.map(w => `<tr>
+          <td style="font-weight:800">${Number(w.amount||0).toLocaleString('ar-YE')} ر</td>
+          <td>${w.method === 'bank' ? '🏦 تحويل بنكي' : '💵 كاش'}</td>
+          <td><span class="badge ${w.status==='approved'?'badge-teal':w.status==='rejected'?'badge-rose':'badge-gold'}">${w.status==='approved'?'✅ مصروف':w.status==='rejected'?'❌ مرفوض':'⏳ معلق'}</span></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    ` : ''}`;
 }
 
 function renderDriverProfile() {
   const u = State.currentUser;
   return `
     <h2>👤 ملفي الشخصي</h2>
-    <div style="background:var(--bg-card);border:1px solid var(--glass-border);border-radius:var(--radius);padding:24px">
+    <div class="profile-card-pro">
       <div class="form-group"><label>الاسم</label><div class="form-value">${u.name}</div></div>
       <div class="form-group"><label>البريد</label><div class="form-value">${u.email}</div></div>
       <div class="form-group"><label>الجوال</label><div class="form-value">${u.phone||'—'}</div></div>
@@ -3152,34 +3599,94 @@ window.renderStaff = function() {
 }
 
 function renderStaffPayments() {
-  const pending = AppData.rechargeReqs.filter(r=>r.status==='pending');
+  const pendingDocs = (AppData.depositDocs || []).filter(d => d.status === 'pending');
+  const linkedReqIds = new Set(pendingDocs.map(d => d.rechargeReqId || d.referenceId).filter(Boolean));
+  const extraReqs = (AppData.rechargeReqs || []).filter(r => r.status === 'pending' && !linkedReqIds.has(r.id));
+
+  const unified = [
+    ...pendingDocs.map(d => ({
+      kind: 'doc',
+      id: d.id,
+      name: d.userName || 'عميل',
+      amount: Number(d.amount || 0),
+      refNo: d.refNo || d.referenceId || '—',
+      purpose: d.depositType === 'wallet_recharge' ? 'شحن محفظة' : 'دفع طلب',
+      riskScore: Number(d.riskScore || 0),
+      hasProof: !!(d.receiptUrl || d.proofBase64),
+      note: d.bankName || '',
+      ids: { depositDocId: d.id, bankDepositId: d.bankDepositId || '', rechargeReqId: d.rechargeReqId || '', orderId: d.referenceId || '' }
+    })),
+    ...extraReqs.map(r => ({
+      kind: 'req',
+      id: r.id,
+      name: r.userName || 'عميل',
+      amount: Number(r.amount || 0),
+      refNo: r.refNo || '—',
+      purpose: 'شحن محفظة',
+      riskScore: Number(r.riskScore || 0),
+      hasProof: !!r.proofBase64,
+      note: r.note || r.bankName || '—',
+      ids: { rechargeReqId: r.id, depositDocId: r.depositDocId || '', bankDepositId: r.bankDepositId || '' }
+    }))
+  ];
+
   return `
     <div class="dashboard-header">
-      <h2>💳 توثيق عمليات الدفع</h2>
-      <p>مراجعة طلبات شحن الرصيد والتحقق من إيصالات التحويل</p>
+      <h2>💳 توثيق عمليات الدفع والإيداعات</h2>
+      <p>مراجعة إيصالات التحويل البنكي وشحن المحفظة مع نظام كشف التزوير</p>
     </div>
-    ${pending.length?`
+    ${unified.length ? `
     <div class="table-wrap">
       <table class="admin-table">
-        <thead><tr><th>المستخدم</th><th>المبلغ</th><th>الإثبات</th><th>الملاحظة</th><th>إجراء</th></tr></thead>
+        <thead><tr><th>المستخدم</th><th>النوع</th><th>المبلغ</th><th>المرجع / ملاحظة</th><th>المخاطر</th><th>إجراء</th></tr></thead>
         <tbody>
-          ${pending.map(r=>`
-            <tr>
-              <td><div style="font-weight:600">${r.userName}</div></td>
-              <td><span class="price-tag">${r.amount} ريال</span></td>
-              <td>${r.proofBase64?`<button class="btn btn-sm btn-secondary" onclick="viewProof('${r.id}')">🖼️ عرض الإيصال</button>`:'—'}</td>
-              <td style="color:var(--text-secondary);font-size:13px">${r.note||'—'}</td>
+          ${unified.map(item => {
+            const idsJson = escAttr(JSON.stringify(item.ids));
+            const riskBadge = item.riskScore >= 50
+              ? `<span class="badge badge-rose">🚨 ${item.riskScore}%</span>`
+              : item.riskScore >= 25
+                ? `<span class="badge badge-gold">⚠️ ${item.riskScore}%</span>`
+                : `<span class="badge badge-teal">🟢 آمن</span>`;
+            return `<tr>
+              <td><div style="font-weight:600">${escHtml(item.name)}</div></td>
+              <td>${escHtml(item.purpose)}</td>
+              <td><span class="price-tag">${item.amount.toLocaleString('ar-YE')} ر.ي</span></td>
+              <td style="font-size:12px">
+                <div style="font-family:monospace;font-weight:700">${escHtml(item.refNo)}</div>
+                <div style="color:var(--text-secondary)">${escHtml(item.note || '—')}</div>
+              </td>
+              <td>${riskBadge}</td>
               <td>
-                <div style="display:flex;gap:4px">
-                  <button class="btn btn-sm btn-success" onclick="approvePayment('${r.id}')">✅ قبول</button>
-                  <button class="btn btn-sm btn-danger" onclick="rejectPayment('${r.id}')">❌ رفض</button>
+                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                  <button class="btn btn-sm btn-secondary" data-ids="${idsJson}" onclick="BankDepositEngine.openForensicInspectorModal(JSON.parse(this.dataset.ids))">🔬 فحص</button>
+                  <button class="btn btn-sm btn-success" onclick="approvePayment('${escAttr(item.id)}')">✅ قبول</button>
+                  <button class="btn btn-sm btn-danger" onclick="rejectPayment('${escAttr(item.id)}')">❌ رفض</button>
                 </div>
               </td>
-            </tr>`).join('')}
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>
-    </div>`:'<div class="empty-state"><div class="empty-icon">💳</div><p>لا توجد طلبات دفع معلقة للمراجعة</p></div>'}`;
+    </div>` : '<div class="empty-state"><div class="empty-icon">💳</div><p>لا توجد طلبات دفع معلقة للمراجعة</p></div>'}`;
 }
+
+window.approvePayment = async function(id) {
+  if (typeof BankDepositEngine === 'undefined') return;
+  const doc = (AppData.depositDocs || []).find(d => d.id === id);
+  if (doc) return await BankDepositEngine.approveDepositUnified({ depositDocId: id });
+  const req = (AppData.rechargeReqs || []).find(r => r.id === id);
+  if (req) return await BankDepositEngine.approveDepositUnified({ rechargeReqId: id });
+  return await BankDepositEngine.approveDepositUnified({ bankDepositId: id });
+};
+
+window.rejectPayment = async function(id) {
+  if (typeof BankDepositEngine === 'undefined') return;
+  const doc = (AppData.depositDocs || []).find(d => d.id === id);
+  if (doc) return BankDepositEngine.openForensicInspectorModal({ depositDocId: id, bankDepositId: doc.bankDepositId || '', rechargeReqId: doc.rechargeReqId || '' });
+  const req = (AppData.rechargeReqs || []).find(r => r.id === id);
+  if (req) return BankDepositEngine.openForensicInspectorModal({ rechargeReqId: id, depositDocId: req.depositDocId || '', bankDepositId: req.bankDepositId || '' });
+  return BankDepositEngine.openForensicInspectorModal({ bankDepositId: id });
+};
 
 function renderStaffCats() {
   return `
@@ -3284,6 +3791,12 @@ window.saveNewSvc = async function() {
     data.stockStatus = alertData.stockStatus || 'available';
     data.alertBadge  = alertData.alertBadge  || null;
   }
+  if (window.VariantsEngine) {
+    const vCheck = window.VariantsEngine.validateAdminPayload('svc_edit_new');
+    if (!vCheck.ok) { toast(vCheck.message, 'warning'); return; }
+    const vPayload = window.VariantsEngine.collectAdminPayload('svc_edit_new', { keepDisabledEmpty: true });
+    if (vPayload) Object.assign(data, vPayload);
+  }
 
   showLoader();
   try {
@@ -3311,6 +3824,12 @@ window.updateSvc = async function(svcId) {
   const s = AppData.services.find(x=>x.id===svcId);
   const data = _collectSvcForm(s?.images||[], s?.videoUrl||'');
   if (!data.assignedVendors || !data.assignedVendors.length) { toast('يرجى تحديد مزود واحد على الأقل لهذه الخدمة', 'warning'); return; }
+  if (window.VariantsEngine) {
+    const vCheck = window.VariantsEngine.validateAdminPayload('svc_edit_' + svcId);
+    if (!vCheck.ok) { toast(vCheck.message, 'warning'); return; }
+    const vPayload = window.VariantsEngine.collectAdminPayload('svc_edit_' + svcId, { keepDisabledEmpty: true });
+    if (vPayload) Object.assign(data, vPayload);
+  }
 
   showLoader('جاري الحفظ...');
   try {
@@ -3511,6 +4030,8 @@ window._svcModalBody = function(s = {}, section = null) {
         <label class="form-label" style="margin-bottom:2px;color:var(--primary);font-weight:800">السعر النهائي للعميل:</label>
         <div id="ph21-final-price-disp" style="font-size:20px;font-weight:900;color:var(--text-main)">${s.finalPrice||0} ريال</div>
       </div>
+
+      ${window.VariantsEngine ? window.VariantsEngine.renderInlineSection('svc_edit_' + (s.id || 'new'), s, { section: activeSec, basePrice: s.price || 0 }) : ''}
     </div>
 
     <!-- 3. تفاصيل الموقع والتوصيل -->
@@ -3764,6 +4285,7 @@ function _renderVendorPicker(assignedIds = [], isMulti = true) {
 
 window.ph43_selectAllVendors = function(val) {
   document.querySelectorAll('.svc-vendor-cb').forEach(cb => cb.checked = val);
+  if (window.VLoc) window.VLoc.sync();
 };
 
 window.ph43_filterVendors = function(q) {
@@ -4137,11 +4659,12 @@ window.ph46_saveAdminLocalSvcs = async function() {
       if (!item) continue;
 
       for (const provider of checkedProviders) {
+        const varSum = window.VariantsEngine ? window.VariantsEngine.getPriceSummary(item) : null;
         const svcData = {
           catId: catId,
           name: item.name,
           desc: item.desc || '',
-          price: item.priceType === 'agreement' ? 0 : (item.price || 0),
+          price: item.priceType === 'agreement' ? 0 : (varSum && varSum.hasVariants ? (item.price || varSum.minPrice || 0) : (item.price || 0)),
           commission: item.commission || 0,
           tax: item.tax || 0,
           requiresDelivery: item.requiresDriver || false,
@@ -4156,6 +4679,9 @@ window.ph46_saveAdminLocalSvcs = async function() {
           commonIssues: typeof item.commonProblems === 'string' ? item.commonProblems.split('\n').filter(l => l.trim()) : (item.commonProblems || []),
           createdAt: new Date()
         };
+        if (Array.isArray(item.optionGroups) && item.optionGroups.length) svcData.optionGroups = item.optionGroups;
+        if (Array.isArray(item.variants) && item.variants.length) svcData.variants = item.variants;
+        if (Array.isArray(item.tiers) && item.tiers.length) svcData.tiers = item.tiers;
 
         const svcId = await fsAdd('services', svcData);
         addCount++;

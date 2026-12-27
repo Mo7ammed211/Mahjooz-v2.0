@@ -114,32 +114,30 @@ window.renderAdminCmsBanners = function() {
   };
 
   const rows = banners.map(b => `
-    <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+    <div class="cms-item-card">
       <div>
-        <div style="font-weight:700;margin-bottom:4px;color:var(--text-primary)">
-          ${types[b.type]} | ${locations[b.location]}
-        </div>
-        <div style="font-size:14px;color:var(--text-secondary);max-width:500px">${escHtml(b.content)}</div>
-        <div style="margin-top:8px">
+        <div style="font-weight:800;font-size:15px;margin-bottom:6px;color:var(--text-main);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span>${types[b.type] || ''} · ${locations[b.location] || ''}</span>
           <span class="badge ${b.active !== false ? 'badge-teal' : 'badge-rose'}">${b.active !== false ? 'نشط' : 'معطل'}</span>
         </div>
+        <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.6">${escHtml(b.content)}</div>
       </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-secondary" onclick="toggleBanner('${b.id}', ${b.active !== false})">${b.active !== false ? 'تعطيل' : 'تفعيل'}</button>
-        <button class="btn btn-danger" onclick="deleteBanner('${b.id}')">حذف</button>
+      <div class="cms-item-actions">
+        <button class="btn btn-sm btn-secondary" onclick="toggleBanner('${b.id}', ${b.active !== false})">${b.active !== false ? 'تعطيل' : 'تفعيل'}</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteBanner('${b.id}')">حذف</button>
       </div>
     </div>
   `).join('');
 
   return `
-    <div class="card" style="padding:24px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
-        <h2 style="margin:0;font-size:20px;color:var(--text-primary)">📣 إدارة الرسائل والإشعارات (Banners)</h2>
+    <div class="card" style="padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px">
+        <h2 style="margin:0;font-size:20px;color:var(--text-main)">📣 إدارة الرسائل والإشعارات (Banners)</h2>
         <button class="btn btn-primary" onclick="showAddBannerModal()">➕ إضافة رسالة جديدة</button>
       </div>
-      <p style="color:var(--text-secondary);margin-bottom:24px">هنا يمكنك إضافة رسائل وإشعارات تظهر للعملاء في أماكن مختلفة من المنصة لتبليغهم بتحديثات أو تعليمات هامة.</p>
+      <p style="color:var(--text-secondary);margin-bottom:20px">هنا يمكنك إضافة رسائل وإشعارات تظهر للعملاء في أماكن مختلفة من المنصة لتبليغهم بتحديثات أو تعليمات هامة.</p>
       
-      ${rows || '<div style="text-align:center;color:var(--text-muted);padding:40px">لا توجد رسائل حالياً</div>'}
+      ${banners.length ? `<div class="portal-cards-grid${banners.length === 1 ? ' is-single' : ''}">${rows}</div>` : '<div style="text-align:center;color:var(--text-muted);padding:40px">لا توجد رسائل حالياً</div>'}
     </div>
   `;
 };
@@ -217,31 +215,31 @@ window.renderAdminCmsPages = function() {
   const pages = AppData.pages || [];
   
   const rows = pages.map(p => `
-    <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+    <div class="cms-item-card">
       <div>
-        <div style="font-weight:700;margin-bottom:4px;color:var(--text-primary);font-size:18px">${escHtml(p.title)}</div>
-        <div style="font-size:12px;color:var(--text-secondary);font-family:monospace">ID: ${p.id}</div>
-        <div style="margin-top:8px">
-          <span class="badge ${p.active !== false ? 'badge-teal' : 'badge-rose'}">${p.active !== false ? 'منشورة وتظهر في القائمة' : 'مسودة'}</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <div style="font-weight:800;color:var(--text-main);font-size:16px">${escHtml(p.title)}</div>
+          <span class="badge ${p.active !== false ? 'badge-teal' : 'badge-rose'}">${p.active !== false ? 'منشورة' : 'مسودة'}</span>
         </div>
+        <div style="font-size:12px;color:var(--text-muted);font-family:monospace">ID: ${p.id}</div>
       </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-secondary" onclick="navigate('page', {id: '${p.id}'})">معاينة 👁️</button>
-        <button class="btn btn-secondary" onclick="togglePageStatus('${p.id}', ${p.active !== false})">${p.active !== false ? 'إخفاء' : 'نشر'}</button>
-        <button class="btn btn-danger" onclick="deletePage('${p.id}')">حذف</button>
+      <div class="cms-item-actions">
+        <button class="btn btn-sm btn-secondary" onclick="navigate('page', {id: '${p.id}'})">معاينة 👁️</button>
+        <button class="btn btn-sm btn-secondary" onclick="togglePageStatus('${p.id}', ${p.active !== false})">${p.active !== false ? 'إخفاء' : 'نشر'}</button>
+        <button class="btn btn-sm btn-danger" onclick="deletePage('${p.id}')">حذف</button>
       </div>
     </div>
   `).join('');
 
   return `
-    <div class="card" style="padding:24px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
-        <h2 style="margin:0;font-size:20px;color:var(--text-primary)">📄 إدارة الصفحات الثابتة</h2>
+    <div class="card" style="padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px">
+        <h2 style="margin:0;font-size:20px;color:var(--text-main)">📄 إدارة الصفحات الثابتة</h2>
         <button class="btn btn-primary" onclick="showAddPageModal()">➕ إنشاء صفحة جديدة</button>
       </div>
-      <p style="color:var(--text-secondary);margin-bottom:24px">يمكنك إنشاء صفحات إضافية (مثل: من نحن، الشروط والأحكام، الأسئلة الشائعة). ستظهر هذه الصفحات تلقائياً في القائمة الجانبية (الهامبورغر) للعملاء.</p>
+      <p style="color:var(--text-secondary);margin-bottom:20px">يمكنك إنشاء صفحات إضافية (مثل: من نحن، الشروط والأحكام، الأسئلة الشائعة). ستظهر هذه الصفحات تلقائياً في القائمة الجانبية (الهامبورغر) للعملاء.</p>
       
-      ${rows || '<div style="text-align:center;color:var(--text-muted);padding:40px">لا توجد صفحات حالياً</div>'}
+      ${pages.length ? `<div class="portal-cards-grid${pages.length === 1 ? ' is-single' : ''}">${rows}</div>` : '<div style="text-align:center;color:var(--text-muted);padding:40px">لا توجد صفحات حالياً</div>'}
     </div>
   `;
 };

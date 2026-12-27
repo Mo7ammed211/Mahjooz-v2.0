@@ -42,8 +42,8 @@ class NotificationManager {
     // إرسال إشعار المتصفح إذا كان مسموحاً
     if ('Notification' in window && Notification.permission === 'granted') {
       new Notification(title, {
-        icon: '📅',
-        badge: '📅',
+        icon: window.MAHJOOZ_ICON_URL || '/icons/icon-192.svg',
+        badge: window.MAHJOOZ_ICON_URL || '/icons/icon-192.svg',
         ...options,
       });
     }
@@ -282,6 +282,7 @@ async function saveNotificationToFirestore(userId, notification) {
     
     const docRef = await db.collection('user_notifications').add({
       userId,
+      uid: userId,
       title: notification.title,
       body: notification.body,
       type: notification.type || 'general',

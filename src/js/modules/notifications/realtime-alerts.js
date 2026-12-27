@@ -192,7 +192,7 @@
     try {
       if (!('Notification' in window)) return;
       if (Notification.permission === 'granted' && document.hidden) {
-        const n = new Notification(title, { body, icon: '/icon-192.png', tag: 'mahjooz-' + Date.now() });
+        const n = new Notification(title, { body, icon: '/icons/icon-192.svg', tag: 'mahjooz-' + Date.now() });
         n.onclick = () => { window.focus(); n.close(); };
       }
     } catch (e) {}
@@ -286,10 +286,19 @@
               if (window.AppData && window.AppData.orders) {
                 const docData = { id: ch.doc.id, ...ch.doc.data() };
                 const idx = window.AppData.orders.findIndex(o => o.id === docData.id);
+                const prevStatus = idx >= 0 ? window.AppData.orders[idx]?.status : null;
                 if (idx >= 0) {
                   window.AppData.orders[idx] = docData;
                 } else {
                   window.AppData.orders.unshift(docData);
+                }
+                if (prevStatus !== 'rejection_pending' && docData.status === 'rejection_pending') {
+                  const req = docData.rejectionRequest || {};
+                  const roleMap = { customer: 'العميل', provider: 'مزود الخدمة', driver: 'مندوب التوصيل' };
+                  const rTitle = `⚖️ طلب رفض معلق من ${roleMap[req.requestedByRole] || 'مستخدم'}`;
+                  const rSub = `#${docData.orderId || docData.id.slice(-6)} · ${req.reasonLabel || 'يرجى المراجعة'}`;
+                  announce(rTitle, rSub, { kind: 'important', icon: '⚖️' });
+                  pushFeed({ icon: '⚖️', title: rTitle, sub: rSub, time: fmtTime(docData.updatedAt), nav: 'admin' });
                 }
                 needsRender = true;
               }

@@ -40,7 +40,7 @@ function renderLoginPage() {
       <!-- Right Side: Info & Features (Hidden on mobile via CSS) -->
       <div class="login-info-side">
         <div class="login-info-content">
-          <div class="login-brand-badge">✨ ${t('app_name')}</div>
+          <div class="login-brand-badge">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(24, 7):''} <span>${t('app_name')}</span></div>
           <h1 class="info-title">مرحباً بك في <span>${t('app_name')}</span></h1>
           <p class="info-desc">المنصة الشاملة التي تجمع كل ما تحتاجه في مكان واحد. احجز، تسوّق، واطلب الخدمات بطريقة عصرية وسهلة.</p>
 
@@ -81,7 +81,7 @@ function renderLoginPage() {
       <div class="login-form-side">
         <div class="login-form-container">
           <div class="form-header-area">
-            <div class="login-logo-mini">🔐 تسجيل الدخول الآمن</div>
+            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'🔐'} <span>${t('app_name')} · تسجيل الدخول الآمن</span></div>
             <h2 class="form-title">أهلاً بك مجدداً</h2>
             <p class="form-subtitle">أدخل بياناتك للمتابعة أو استخدم الدخول بـ Google</p>
           </div>
@@ -179,7 +179,7 @@ function renderForgotPasswordPage() {
       <!-- Right Side: Info -->
       <div class="login-info-side">
         <div class="login-info-content">
-          <div class="login-brand-badge">🔑 استعادة الحساب</div>
+          <div class="login-brand-badge">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(24, 7):'🔑'} <span>${t('app_name')} · استعادة الحساب</span></div>
           <h1 class="info-title">نسيت كلمة <span>المرور؟</span></h1>
           <p class="info-desc">لا تقلق! أدخل بريدك الإلكتروني أو رقم جوالك وسنرسل لك رابطاً لاستعادة كلمة المرور فوراً.</p>
           <div class="info-features">
@@ -203,7 +203,7 @@ function renderForgotPasswordPage() {
       <div class="login-form-side">
         <div class="login-form-container">
           <div class="form-header-area">
-            <div class="login-logo-mini">🔑 استعادة كلمة المرور</div>
+            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'🔑'} <span>استعادة كلمة المرور</span></div>
             <h2 class="form-title">إعادة تعيين كلمة المرور</h2>
             <p class="form-subtitle">أدخل بريدك الإلكتروني أو رقم جوالك المسجل في المنصة</p>
           </div>
@@ -555,7 +555,7 @@ function renderSignupPage() {
       <!-- Right: Info Side -->
       <div class="login-info-side">
         <div class="login-info-content">
-          <div class="login-brand-badge">✨ ${t('app_name')}</div>
+          <div class="login-brand-badge">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(24, 7):'✨'} <span>${t('app_name')}</span></div>
           <h1 class="info-title">انضم إلى <span>محجوز</span></h1>
           <p class="info-desc">منصتك الشاملة للحجوزات والخدمات — اختر دورك وابدأ رحلتك معنا في دقيقتين.</p>
 
@@ -592,7 +592,7 @@ function renderSignupPage() {
         <div class="login-form-container" style="max-width:460px">
 
           <div class="form-header-area">
-            <div class="login-logo-mini">📋 الخطوة 1 من 2</div>
+            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'📋'} <span>الخطوة 1 من 2</span></div>
             <h2 class="form-title">ما هي صفتك في المنصة؟</h2>
             <p class="form-subtitle">اختر دورك لنخصّص تجربتك ونوجهك بشكل صحيح</p>
           </div>
@@ -741,7 +741,7 @@ window.renderSignupFormPage = async function(role) {
     <div class="signup-full-wrapper signup-form-wrapper">
       <div class="signup-full-header">
         <button class="signup-back-btn" onclick="navigate('signup')">← تغيير الدور</button>
-        <div class="signup-logo">✨ ${t('app_name')} — ${labels[role]}</div>
+        <div class="signup-logo" style="display:inline-flex;align-items:center;gap:8px">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(26, 7):'✨'} <span>${t('app_name')} — ${labels[role]}</span></div>
       </div>
 
       <div class="signup-form-scroll">
@@ -1500,6 +1500,12 @@ function escAttr(s) { return escHtml(s); }
 // ───────────────────────────────────────────────────────
 const __originalLoadAllData = typeof loadAllData === 'function' ? loadAllData : null;
 async function loadAllData() {
+  const u = typeof State !== 'undefined' ? State.currentUser : null;
+  const role = u?.role || 'guest';
+  const uid = u?.uid || null;
+  const isPrivileged = ['admin', 'super_admin', 'staff', 'cs'].includes(role);
+  const isAuthedUser = !!(uid && role !== 'guest');
+
   const safe = async (col, appDataKey, isDoc = false) => {
     try {
       const fetchPromise = isDoc ? db.doc(col).get() : fsGetAll(col);
@@ -1511,12 +1517,54 @@ async function loadAllData() {
     } catch(e) {
       console.warn(`[Safe Loader] Failed to load ${col}:`, e);
       if (appDataKey && AppData[appDataKey]) {
-        // Return existing data to avoid wiping out the state on temporary network glitch or slow loads
         return AppData[appDataKey];
       }
       return isDoc ? { ar: {}, en: {} } : [];
     }
   };
+
+  const safeByUid = async (col, field) => {
+    if (!isAuthedUser) return [];
+    if (isPrivileged) return safe(col);
+    try {
+      const snap = await Promise.race([
+        db.collection(col).where(field, '==', uid).get(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 15000)),
+      ]);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) {
+      console.warn(`[Safe Scoped Loader] ${col}:`, e);
+      return [];
+    }
+  };
+
+  const safeSelfOrAllUsers = async () => {
+    if (isPrivileged) return safe('users', 'users');
+    if (!isAuthedUser) return [];
+    try {
+      const snap = await db.collection('users').doc(uid).get();
+      if (snap.exists) return [{ id: snap.id, uid: snap.id, ...snap.data() }];
+    } catch (e) {}
+    return [{ id: uid, uid, ...u }];
+  };
+
+  const safeWallets = async () => {
+    if (isPrivileged) return safe('wallets', 'walletsRaw');
+    if (!isAuthedUser) return [];
+    try {
+      const snap = await db.collection('wallets').doc(uid).get();
+      if (snap.exists) {
+        const wd = { id: snap.id, ...snap.data() };
+        if (typeof State !== 'undefined') State.walletBalance = wd.balance || 0;
+        return [wd];
+      }
+    } catch (e) {}
+    return [];
+  };
+
+  const scopedOrdersFn = typeof fsFetchScopedOrders === 'function'
+    ? (col) => fsFetchScopedOrders(col, u)
+    : (col) => (isPrivileged ? safe(col) : safeByUid(col, 'customerId'));
 
   const [
     catsBookings, catsProfs, cities, services, orders, users, ads, ratings, rr, wr, tr,
@@ -1538,15 +1586,15 @@ async function loadAllData() {
     safe('professions_categories', 'catsProfsRaw'),
     safe('cities', 'cities'),
     safe('services', 'services'),
-    safe('orders', 'orders'),
-    safe('users', 'users'),
+    scopedOrdersFn('orders'),
+    safeSelfOrAllUsers(),
     safe('ads', 'ads'),
     safe('ratings', 'ratings'),
-    safe('recharge_requests', 'rechargeReqs'),
-    safe('withdrawal_requests', 'withdrawReqs'),
-    safe('transactions', 'transactions'),
+    safeByUid('recharge_requests', 'userId'),
+    safeByUid('withdrawal_requests', 'userId'),
+    safeByUid('transactions', 'uid'),
     safe('bank_accounts', 'bankAccounts'),
-    safe('wallets', 'walletsRaw'),
+    safeWallets(),
     safe('stores', 'stores'),
     safe('store_cats', 'storeCats'),
     safe('store_products', 'storeProducts'),
@@ -1555,27 +1603,27 @@ async function loadAllData() {
     safe('service_sections', 'svcSections'),
     safe('delivery_zones', 'deliveryZones'),
     safe('delivery_routes', 'deliveryRoutes'),
-    safe('digital_codes', 'digitalCodes'),
+    isPrivileged ? safe('digital_codes', 'digitalCodes') : safeByUid('digital_codes', 'customerId'),
     safe('digital_store_cats', 'digitalStoreCats'),
     safe('digital_stores', 'digitalStores'),
     safe('digital_products', 'digitalProducts'),
-    safe('depositDocs', 'depositDocs'),
-    safe('platform_agreements', 'agreements'),
-    safe('archivedOrders', 'archivedOrders'),
-    safe('broadcastNotifications', 'broadcastNotifications'),
-    safe('customer_feedback', 'customerFeedback'),
+    safeByUid('depositDocs', 'userId'),
+    isPrivileged ? safe('platform_agreements', 'agreements') : safeByUid('platform_agreements', 'userId'),
+    scopedOrdersFn('archivedOrders'),
+    isAuthedUser ? safe('broadcastNotifications', 'broadcastNotifications') : Promise.resolve([]),
+    safeByUid('customer_feedback', 'userId'),
     safe('rentalStores', 'rentalStores'),
     safe('rentalSubCats', 'rentalSubCats'),
     safe('rentalProducts', 'rentalProducts'),
     safe('catalog_cats', 'catalogCats'),
     safe('product_catalog', 'catalogItems'),
-    safe('provider_groups', 'providerGroupsRaw'),
-    safe('pdb_cats', 'pdbCatsRaw'),
-    safe('pdb_subcats', 'pdbSubcatsRaw'),
-    safe('pdb_entries', 'pdbEntries'),
-    safe('ddb_cats', 'ddbCatsRaw'),
-    safe('ddb_subcats', 'ddbSubcatsRaw'),
-    safe('ddb_entries', 'ddbEntries'),
+    isPrivileged ? safe('provider_groups', 'providerGroupsRaw') : Promise.resolve([]),
+    isPrivileged ? safe('pdb_cats', 'pdbCatsRaw') : Promise.resolve([]),
+    isPrivileged ? safe('pdb_subcats', 'pdbSubcatsRaw') : Promise.resolve([]),
+    isPrivileged ? safe('pdb_entries', 'pdbEntries') : Promise.resolve([]),
+    isPrivileged ? safe('ddb_cats', 'ddbCatsRaw') : Promise.resolve([]),
+    isPrivileged ? safe('ddb_subcats', 'ddbSubcatsRaw') : Promise.resolve([]),
+    isPrivileged ? safe('ddb_entries', 'ddbEntries') : Promise.resolve([]),
     safe('delivery_governorates', 'deliveryGovernorates'),
     safe('settings/dictionary', 'dictionary', true)
   ]);

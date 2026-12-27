@@ -1,4 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="32" fill="#7c3aed"/>
-  <text x="50%" y="62%" font-size="110" text-anchor="middle" fill="white" font-family="serif">📅</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="outerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#a78bfa"/>
+      <stop offset="100%" style="stop-color:#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="innerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#7c3aed;stop-opacity:0.6"/>
+      <stop offset="100%" style="stop-color:#5b21b6;stop-opacity:0.8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer rounded square — transparent outside -->
+  <rect x="6" y="6" width="180" height="180" rx="40" ry="40" fill="url(#outerGrad)"/>
+
+  <!-- Inner glassmorphism card -->
+  <rect x="30" y="30" width="132" height="132" rx="27" ry="27" fill="url(#innerGrad)"/>
+
+  <!-- Subtle border -->
+  <rect x="30" y="30" width="132" height="132" rx="27" ry="27"
+        fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+
+  <!-- White "Г" shape -->
+  <g fill="white">
+    <rect x="63" y="67" width="67" height="22" rx="4" ry="4"/>
+    <rect x="63" y="67" width="22" height="60" rx="4" ry="4"/>
+  </g>
 </svg>

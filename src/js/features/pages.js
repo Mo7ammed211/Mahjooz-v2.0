@@ -59,6 +59,7 @@ function renderHome() {
   return `<div id="app-content" style="padding-top: 0;">
     <!-- Premium Hero Section -->
     <div class="hero-banner" style="background: linear-gradient(135deg, rgba(139,92,246,0.1), rgba(139,92,246,0.05)); border-radius: 0 0 32px 32px; padding: 60px 20px; text-align: center; margin-bottom: 40px; margin-top: -40px; border-bottom: 1px solid var(--glass-border);">
+      <div style="display:inline-flex;align-items:center;gap:10px;background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.28);padding:6px 16px 6px 10px;border-radius:99px;margin-bottom:18px;box-shadow:0 6px 20px rgba(139,92,246,0.18)">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(30, 8):''}<span style="font-weight:800;font-size:14px;color:var(--primary)">${typeof t==='function'?t('app_name'):'محجوز'}</span></div>
       <h1 style="font-size: 42px; font-weight: 800; margin-bottom: 16px; background: linear-gradient(135deg, var(--primary), #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">محجوز .. عالمك بين يديك</h1>
       <p style="color: var(--text-secondary); font-size: 18px; max-width: 600px; margin: 0 auto 32px; line-height: 1.6;">ابحث عن أقرب الفنادق، الخدمات المهنية، المتاجر، والصيدليات بضغطة زر. ماذا تحتاج اليوم؟</p>
       
@@ -128,8 +129,6 @@ function renderHome() {
       </div>
     </div>
 
-    ${sliderAds.length ? renderAdsSlider(sliderAds) : ''}
-    ${u?.role === 'customer' ? renderRegionBanner(_regionId, _regionObj) : ''}
     ${bannerAds.length ? renderStaticBanners(bannerAds) : ''}
 
     ${(!window.SV || window.SV.get('featured') !== false || u?.role === 'admin') && serviceCards.length ? `
@@ -260,7 +259,7 @@ window.renderStaticBanners = function(banners) {
   });
 
   return `
-  <div class="static-banners-container">
+  <div class="static-banners-container${banners.length === 1 ? ' is-single' : ''}">
     ${banners.map(b => `
     <div class="static-ad-card" onclick="if(typeof ph27_openAdLightbox === 'function') ph27_openAdLightbox('${b.id}')" style="cursor:pointer;">
       <div class="static-ad-thumb">
@@ -489,17 +488,17 @@ function renderListing() {
           ${matchSvc.length ? `
           <div style="margin-bottom:8px">
             <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">📅 الحجوزات والخدمات <span style="background:rgba(139,92,246,0.1);color:#8b5cf6;border-radius:99px;padding:2px 10px;font-size:12px">${matchSvc.length}</span></div>
-            <div style="display:grid;gap:10px">${matchSvc.map(s => renderResultCard(s, 'svc')).join('')}</div>
+            <div class="search-results-grid${matchSvc.length === 1 ? ' is-single' : ''}">${matchSvc.map(s => renderResultCard(s, 'svc')).join('')}</div>
           </div>` : ''}
           ${matchRental.length ? `
           <div style="margin-bottom:8px">
             <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">🏷️ منتجات التأجير <span style="background:rgba(245,158,11,0.1);color:#f59e0b;border-radius:99px;padding:2px 10px;font-size:12px">${matchRental.length}</span></div>
-            <div style="display:grid;gap:10px">${matchRental.map(p => renderResultCard(p, 'rental')).join('')}</div>
+            <div class="search-results-grid${matchRental.length === 1 ? ' is-single' : ''}">${matchRental.map(p => renderResultCard(p, 'rental')).join('')}</div>
           </div>` : ''}
           ${matchStore.length ? `
           <div style="margin-bottom:8px">
             <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">🛍️ منتجات المتاجر <span style="background:rgba(16,185,129,0.1);color:#10b981;border-radius:99px;padding:2px 10px;font-size:12px">${matchStore.length}</span></div>
-            <div style="display:grid;gap:10px">${matchStore.map(p => renderResultCard(p, 'store')).join('')}</div>
+            <div class="search-results-grid${matchStore.length === 1 ? ' is-single' : ''}">${matchStore.map(p => renderResultCard(p, 'store')).join('')}</div>
           </div>` : ''}
         </div>`}
     </div>`;
@@ -619,20 +618,22 @@ function renderServiceCard(s) {
     ? `https://wa.me/${waNum}?text=${encodeURIComponent('أهلاً، أريد الاستفسار أكثر عن الخدمة: ' + s.name)}`
     : '';
   
-  const hasTiers = s.tiers && s.tiers.length > 0;
-  const minPrice = hasTiers ? Math.min(...s.tiers.map(t => t.price || 0)) : null;
+  const hasTiers = window.VariantsEngine ? window.VariantsEngine.hasVariants(s) : (s.tiers && s.tiers.length > 0);
+  const vSum = (hasTiers && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(s) : null;
 
-  const defaultPriceHtml = hasTiers
-    ? `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${minPrice.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
-    : (s.price
-      ? `<div class="ph-price-block"><span class="ph-price-num">${s.price.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
-      : `<div class="ph-price-block ph-price-on-contact">${isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل'}</div>`);
+  const defaultPriceHtml = window.VariantsEngine
+    ? window.VariantsEngine.renderCardPriceHtml(s, { emptyLabel: isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل' })
+    : (hasTiers
+        ? `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${Math.min(...s.tiers.map(t => t.price || 0)).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
+        : (s.price
+          ? `<div class="ph-price-block"><span class="ph-price-num">${s.price.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
+          : `<div class="ph-price-block ph-price-on-contact">${isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل'}</div>`));
 
   // ── نظام التنبيهات وحالة التوفر (ph48) ──
   const alertBadgeHtml = typeof ph48_badgeHtml          === 'function' ? ph48_badgeHtml(s)           : '';
   const stockChipHtml  = typeof ph48_stockChipHtml       === 'function' ? ph48_stockChipHtml(s)        : '';
   const svcUnavail      = typeof ph48_unavailOverlayHtml  === 'function' ? ph48_unavailOverlayHtml(s)  : '';
-  const isSvcAvail      = typeof ph48_isAvailable         === 'function' ? ph48_isAvailable(s)         : true;
+  const isSvcAvail      = (typeof ph48_isAvailable === 'function' ? ph48_isAvailable(s) : true) && !(hasTiers && vSum && vSum.allOutOfStock);
 
   return `
   <div class="service-card" style="position:relative">
@@ -646,6 +647,7 @@ function renderServiceCard(s) {
       <div>
         <div class="service-name">${s.name}</div>
         ${s.sku ? `<div style="display:inline-block;font-family:monospace;font-size:10.5px;font-weight:700;background:rgba(139,92,246,0.1);color:#8b5cf6;border:1px solid rgba(139,92,246,0.2);border-radius:4px;padding:1px 6px;margin-top:3px;letter-spacing:0.5px;">#${s.sku}</div>` : ''}
+        ${window.VariantsEngine ? window.VariantsEngine.renderCardBadgesHtml(s) : ''}
         ${stockChipHtml ? `<div style="margin-top:4px">${stockChipHtml}</div>` : ''}
         ${typeof ph_getDeliveryBadge === 'function' ? ph_getDeliveryBadge(s, State.currentUser?.regionId) : ''}
       </div>
@@ -721,11 +723,8 @@ async function bookService(svcId) {
     }
   }
 
-  // ── Reset tier selection ──
+  // ── Reset tier/variant selection (conscious mandatory selection) ──
   window.__ph40_selectedTier = null;
-  if (s.tiers && s.tiers.length) {
-    window.__ph40_selectedTier = { idx: 0, price: s.tiers[0].price, name: s.tiers[0].name };
-  }
 
   // ── Load saved addresses ──
   let savedAddresses = [];
@@ -735,8 +734,12 @@ async function bookService(svcId) {
     }
   } catch (e) {}
   const defaultAddr = savedAddresses.find(a => a.isDefault) || savedAddresses[0];
-  const hasTiers    = s.tiers && s.tiers.length > 0;
-  const initialPrice = window.__ph40_selectedTier ? window.__ph40_selectedTier.price : (s.price || 0);
+  const hasTiers    = window.VariantsEngine ? window.VariantsEngine.hasVariants(s) : (s.tiers && s.tiers.length > 0);
+  const vSum        = (hasTiers && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(s) : null;
+  const initialPrice = hasTiers && vSum ? vSum.minPrice : (s.price || 0);
+  const initialPriceText = hasTiers && vSum && !vSum.hasUniformPrice
+    ? `يبدأ من ${initialPrice.toLocaleString('ar-YE')} ريال`
+    : (initialPrice ? `${initialPrice.toLocaleString('ar-YE')} ريال` : '');
 
   // Define dynamic callback to update prices/deposit inside modal when a tier is selected
   window.ph40_onTierSelected = function(idx, price, name) {
@@ -756,6 +759,24 @@ async function bookService(svcId) {
     }
   };
 
+  const svcSelectorHtml = hasTiers
+    ? (window.VariantsEngine
+        ? window.VariantsEngine.renderSelectorHTML('bk_svc_' + s.id, s, {
+            currency: 'ريال',
+            onChange: (matchedVar, _sels, isComplete) => {
+              if (matchedVar && isComplete) {
+                window.__ph40_selectedTier = window.VariantsEngine.buildSelectionPayload(matchedVar);
+                window.ph40_onTierSelected(matchedVar.idx || 0, Number(matchedVar.price || 0), matchedVar.label);
+              } else {
+                window.__ph40_selectedTier = null;
+                const priceDisp = document.getElementById('bk-selected-price-display');
+                if (priceDisp) priceDisp.innerHTML = initialPriceText;
+              }
+            }
+          })
+        : ph40_renderTierSelector(s))
+    : '';
+
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">📋 تأكيد الحجز${window.ui_helpBtn('checkout')}</h2>
@@ -768,12 +789,12 @@ async function bookService(svcId) {
         <div style="font-size:17px;font-weight:700">${s.name}</div>
         <!-- Provider hidden -->
         <div id="bk-selected-price-display" style="font-size:20px;font-weight:800;margin-top:6px;color:var(--primary)">
-          ${initialPrice ? `${initialPrice.toLocaleString('ar-YE')} ريال` : ''}
+          ${initialPriceText}
         </div>
       </div>
     </div>
 
-    ${hasTiers ? ph40_renderTierSelector(s) : ''}
+    ${svcSelectorHtml}
 
     <div id="bk-deposit-container">
       ${s.depositPercent && initialPrice ? `
@@ -829,10 +850,10 @@ async function bookService(svcId) {
         </button>
       </div>
       
-      <div id="bk-bank-info" style="display:none; margin-top:16px; padding:12px; background:rgba(59,130,246,0.05); border:1px solid rgba(59,130,246,0.2); border-radius:8px;">
-        <div style="font-weight:700; margin-bottom:8px; color:var(--primary)">يرجى التحويل إلى أحد الحسابات التالية:</div>
-        ${(AppData.bankAccounts||[]).filter(b=>b.active!==false).map(b => `<div style="font-size:13px; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid var(--border)">🏦 <strong>${b.bankName}</strong><br><span style="font-family:monospace; font-size:14px">${b.accountNumber}</span><br><span style="color:var(--text-muted)">اسم المستفيد: ${b.ownerName}</span></div>`).join('')}
-        <div style="font-size:12px; color:var(--text-muted); margin-top:8px">سيتم إكمال الطلب، يرجى إرفاق صورة الإيصال لاحقاً في تفاصيل الطلب من صفحة طلباتي لكي نتمكن من اعتماد الطلب.</div>
+      <div id="bk-bank-info" style="display:none; margin-top:14px;">
+        ${typeof BankDepositEngine !== 'undefined'
+          ? BankDepositEngine.renderInlineBankBox('bk', { title: 'بيانات التحويل البنكي ورفع الإيصال', amount: Number(s?.price || 0) })
+          : `<div style="padding:12px;background:rgba(59,130,246,0.05);border:1px solid rgba(59,130,246,0.2);border-radius:8px;font-size:12px">يرجى إرفاق الإيصال من صفحة طلباتي بعد تأكيد الطلب.</div>`}
       </div>
     </div>` : ''}
 
@@ -862,15 +883,22 @@ window.bkSelectPayment = function(method) {
 };
 
 async function confirmBooking(svcId) {
+  const s = AppData.services.find(x => x.id === svcId);
+  const u = State.currentUser;
+
+  let varPayload = window.__ph40_selectedTier || null;
+  if (s && window.VariantsEngine && window.VariantsEngine.hasVariants(s)) {
+    const check = window.VariantsEngine.validate('bk_svc_' + svcId);
+    if (!check.ok) return;
+    varPayload = window.VariantsEngine.buildSelectionPayload(check.variant, check.resolvedImage);
+  }
+
   const date = document.getElementById('bk-date')?.value;
   const time = document.getElementById('bk-time')?.value;
   const addrEl = document.getElementById('bk-addr');
   const addr = addrEl?.value.trim() || '';
   const note = document.getElementById('bk-note')?.value.trim() || '';
   if (!date) { toast('يرجى اختيار التاريخ المطلوب', 'error'); return; }
-
-  const s = AppData.services.find(x => x.id === svcId);
-  const u = State.currentUser;
   const payMethod = State.selectedPaymentMethod || 'wallet';
   const requiresDelivery = s?.requiresDelivery !== false;
   const deliveryType = State._deliveryType || 'delivery';
@@ -898,10 +926,10 @@ async function confirmBooking(svcId) {
 
   const codFee  = payMethod === 'cod' ? 5 : 0;
 
-  // ── Use selected tier price if available, else service price ──
-  const tier      = window.__ph40_selectedTier;
-  const svcPrice  = tier ? tier.price : (s?.price || 0);
-  const tierName  = tier ? tier.name  : null;
+  // ── Use selected tier/variant price if available, else service price ──
+  const tier      = varPayload || window.__ph40_selectedTier;
+  const svcPrice  = tier ? Number(tier.price || 0) : (s?.price || 0);
+  const tierName  = tier ? (tier.label || tier.name) : null;
 
   // ── التوصيل المجاني ───────────────────────────────────────────
   const _sectionId = s?.section || s?.sectionId || s?.category || 'services';
@@ -911,6 +939,12 @@ async function confirmBooking(svcId) {
   }
 
   const total     = svcPrice + deliveryFee + codFee;
+
+  let bankPrep = null;
+  if (payMethod === 'bank_transfer' && typeof BankDepositEngine !== 'undefined') {
+    bankPrep = await BankDepositEngine.collectAndValidateFromUI('bk', total);
+    if (!bankPrep.ok) return;
+  }
 
   if (svcPrice && payMethod === 'wallet') {
     const bal = await getBalance(u.uid);
@@ -933,23 +967,51 @@ async function confirmBooking(svcId) {
     return;
   }
 
-  await fsAdd('orders', {
-    orderId, svcId,
-    svcName: s?.name, svcIcon: s?.icon,
-    tierName,
-    servicePrice: svcPrice, deliveryFee, codFee, total,
-    paymentMethod: payMethod,
-    customerId: u.uid, customerName: u.name, customerAddr: addr,
-    vendorId: assignedVendorId, vendorName: assignedVendorName,
-    driverId: null, driverName: null, requiresDelivery,
-    deliveryType: isPickup ? 'pickup' : 'delivery',
-    date, time, note, status: 'pending',
-    orderRegionId: State.currentUser?.regionId || null,
-  });
-
-  if (svcPrice && payMethod === 'wallet') {
+  let deducted = false;
+  if (svcPrice && payMethod === 'wallet' && total > 0) {
     const desc = `حجز خدمة: ${s?.name}${tierName ? ' — ' + tierName : ''}`;
     await deductWallet(u.uid, total, desc, orderId);
+    deducted = true;
+  }
+
+  try {
+    const dbOrderId = await fsAdd('orders', {
+      orderId, svcId,
+      svcName: s?.name, svcIcon: s?.icon,
+      tierName,
+      variantId: tier?.variantId || tier?.id || null,
+      variantLabel: tierName,
+      variantAttrs: tier?.attrs || null,
+      servicePrice: svcPrice, deliveryFee, codFee, total,
+      paymentMethod: payMethod,
+      paymentStatus: payMethod === 'wallet' ? 'paid' : (payMethod === 'cod' ? 'cod' : 'verifying'),
+      depositVerified: payMethod === 'wallet',
+      bankRefNumber: bankPrep ? bankPrep.refNo : '',
+      bankName: bankPrep ? bankPrep.bankName : '',
+      customerId: u.uid, userId: u.uid, customerName: u.name, customerAddr: addr,
+      vendorId: assignedVendorId, vendorName: assignedVendorName,
+      driverId: null, driverName: null, requiresDelivery,
+      deliveryType: isPickup ? 'pickup' : 'delivery',
+      date, time, note,
+      status: payMethod === 'bank_transfer' ? 'pending_payment' : 'pending',
+      orderRegionId: State.currentUser?.regionId || null,
+    });
+
+    if (payMethod === 'bank_transfer' && bankPrep && typeof BankDepositEngine !== 'undefined') {
+      await BankDepositEngine.recordDepositSubmission({
+        orderId,
+        dbOrderId,
+        depositType: 'order_payment',
+        depositPurpose: `حجز خدمة: ${s?.name || ''}${tierName ? ' — ' + tierName : ''}`,
+        amount: total,
+        ...bankPrep
+      });
+    }
+  } catch (ordErr) {
+    if (deducted && typeof creditWallet === 'function') {
+      await creditWallet(u.uid, total, `استرداد تلقائي — تعذّر تسجيل الطلب #${orderId}`, orderId).catch(()=>{});
+    }
+    throw ordErr;
   }
 
   window.__ph40_selectedTier = null;
@@ -963,49 +1025,115 @@ async function confirmBooking(svcId) {
 // ─── My Orders ────────────────────────────
 function renderMyOrders() {
   const u = State.currentUser;
-  const orders = AppData.orders.filter(o=>o.customerId===u.uid).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  const mergedOrders = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+  const allMine = mergedOrders
+    .filter(o => o.customerId === u.uid || o.userId === u.uid)
+    .sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0));
+  const fTab = State.myOrdersFilter || 'all';
+  const doneStatuses = new Set(['completed', 'delivered', 'received_by_customer']);
+  const closedStatuses = new Set(['cancelled', 'rejected', 'returned']);
+  const payStatuses = new Set(['pending_payment', 'awaiting_payment', 'inspection_customer_accepted']);
+  const orders = allMine.filter(o => {
+    const s = String(o.status || '').toLowerCase();
+    if (fTab === 'payment') return payStatuses.has(s) || o.paymentStatus === 'rejected';
+    if (fTab === 'completed') return doneStatuses.has(s);
+    if (fTab === 'cancelled') return closedStatuses.has(s);
+    if (fTab === 'active') return !doneStatuses.has(s) && !closedStatuses.has(s);
+    return true;
+  });
   const sLabel = {
-    pending:'⏳ بانتظار القبول',
-    pending_admin:'⏳ بانتظار الإدارة',
-    pending_provider:'🔔 عند المزود',
-    pending_final_admin:'🛡️ بانتظار الموافقة النهائية',
-    pending_inspection:'🛠️ بانتظار المعاينة',
-    pending_agreement:'📝 بانتظار الاتفاق',
-    awaiting_payment:'💳 بانتظار الدفع',
-    approved:'✅ تم القبول',
-    provider_accepted:'🔄 جاري تعيين مندوب',
-    accepted:'✅ تم القبول',
-    with_driver:'🚗 مع المندوب',
-    delivered:'📦 تم التوصيل',
-    completed:'🎉 مكتمل',
-    cancelled:'❌ ملغي'
+    pending:                       '⏳ بانتظار القبول',
+    pending_payment:               '💳 بانتظار مراجعة الإيصال',
+    pending_admin:                 '⏳ بانتظار الإدارة',
+    pending_provider:              '🔔 عند المزود',
+    pending_final_admin:           '🛡️ بانتظار الموافقة النهائية',
+    pending_inspection:            '🛠️ بانتظار المعاينة',
+    pending_agreement:             '📝 بانتظار الاتفاق',
+    awaiting_payment:              '💳 بانتظار الدفع',
+    approved:                      '✅ تم القبول',
+    provider_accepted:             '✅ تم الموافقة — بانتظار المندوب',
+    accepted:                      '✅ تم الموافقة على طلبك',
+    driver_accepted:               '🚗 طلبك مع المندوب',
+    going_to_provider:             '🏪 جاري استلام طلبك من المزود',
+    picked_from_provider:          '📦 تم الاستلام — طلبك مع المندوب',
+    going_to_customer:             '🛣️ المندوب في طريقه إليك',
+    arrived_at_customer:           '📍 المندوب وصل إلى موقعك المختار',
+    received_by_customer:          '🤝 تم استلام الطلب بنجاح',
+    inspection_waiting:            '🔍 وصل المندوب — بانتظار قرار المعاينة',
+    inspection_customer_accepted:  '💳 وافقت على الطلب — أكمل الدفع المتبقي',
+    inspection_accepted_paid:      '🧾 تم السداد — بانتظار إغلاق المندوب',
+    inspection_not_met:            '⚠️ لم تتم المقابلة — بانتظار الإدارة',
+    inspection_rejected_returning: '↩️ مرفوض بالمعاينة — جاري الإرجاع',
+    returning_to_provider:         '↩️ تعذّر التوصيل — جاري الإرجاع',
+    at_provider_return:            '🏪 وصل المندوب للمزود لإرجاع الطلب',
+    returned:                      '🔄 تم إرجاع طلبك للمزود',
+    rejection_pending:             '⏳ طلب رفض معلق — بانتظار الإدارة',
+    with_driver:                   '🚗 مع المندوب',
+    delivered:                     '📦 تم التوصيل',
+    completed:                     '🎉 مكتمل',
+    rejected:                      '❌ مرفوض',
+    cancelled:                     '❌ ملغي'
   };
   const sBadge = {
-    pending:'badge-gold',
-    pending_admin:'badge-gold',
-    pending_provider:'badge-purple',
-    pending_final_admin:'badge-gold',
-    pending_inspection:'badge-gold',
-    pending_agreement:'badge-purple',
-    awaiting_payment:'badge-gold',
-    approved:'badge-teal',
-    provider_accepted:'badge-gold',
-    accepted:'badge-teal',
-    with_driver:'badge-purple',
-    delivered:'badge-teal',
-    completed:'badge-teal',
-    cancelled:'badge-rose'
+    pending:                       'badge-gold',
+    pending_payment:               'badge-gold',
+    pending_admin:                 'badge-gold',
+    pending_provider:              'badge-purple',
+    pending_final_admin:           'badge-gold',
+    pending_inspection:            'badge-gold',
+    pending_agreement:             'badge-purple',
+    awaiting_payment:              'badge-gold',
+    approved:                      'badge-teal',
+    provider_accepted:             'badge-gold',
+    accepted:                      'badge-teal',
+    driver_accepted:               'badge-purple',
+    going_to_provider:             'badge-purple',
+    picked_from_provider:          'badge-teal',
+    going_to_customer:             'badge-teal',
+    arrived_at_customer:           'badge-teal',
+    received_by_customer:          'badge-teal',
+    inspection_waiting:            'badge-purple',
+    inspection_customer_accepted:  'badge-teal',
+    inspection_accepted_paid:      'badge-teal',
+    inspection_not_met:            'badge-rose',
+    inspection_rejected_returning: 'badge-rose',
+    returning_to_provider:         'badge-rose',
+    at_provider_return:            'badge-rose',
+    returned:                      'badge-rose',
+    rejection_pending:             'badge-gold',
+    with_driver:                   'badge-purple',
+    delivered:                     'badge-teal',
+    completed:                     'badge-teal',
+    rejected:                      'badge-rose',
+    cancelled:                     'badge-rose'
   };
   // تذكير تلقائي بالتقييم لأي طلب مكتمل غير مُقيَّم
   if (typeof ph36_autoPromptRating === 'function') setTimeout(ph36_autoPromptRating, 1800);
 
   return `<div id="app-content">
-    <div class="page-header"><h1>📋 طلباتي${window.ui_helpBtn('myorders')}</h1></div>
+    <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <h1>📋 طلباتي${window.ui_helpBtn('myorders')}</h1>
+      <span style="font-size:12px;color:var(--text-muted)">الإجمالي: ${allMine.length}</span>
+    </div>
     <div class="listing-container">
-      ${orders.length ? orders.map(o=>`
+      ${allMine.length ? `
+      <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:12px">
+        ${[
+          ['all', `الكل (${allMine.length})`],
+          ['active', `جارية (${allMine.filter(o => !doneStatuses.has(o.status) && !closedStatuses.has(o.status)).length})`],
+          ['payment', `بانتظار الدفع (${allMine.filter(o => payStatuses.has(o.status) || o.paymentStatus === 'rejected').length})`],
+          ['completed', `مكتملة (${allMine.filter(o => doneStatuses.has(o.status)).length})`],
+          ['cancelled', `ملغاة / مرفوضة (${allMine.filter(o => closedStatuses.has(o.status)).length})`],
+        ].map(([k, lbl]) => `
+          <button class="btn btn-sm ${fTab === k ? 'btn-primary' : 'btn-secondary'}" style="white-space:nowrap"
+            onclick="State.myOrdersFilter='${k}';render()">${lbl}</button>
+        `).join('')}
+      </div>` : ''}
+      ${orders.length ? `<div class="orders-cards-grid${orders.length === 1 ? ' is-single' : ''}">${orders.map(o=>`
       <div class="order-card">
         <div class="order-header">
           <div>
+            ${o.isInspectionOrder ? `<span class="badge badge-purple" style="margin-bottom:6px;display:inline-block">🔍 طلب معاينة</span>` : ''}
             <div class="order-id">${o.orderId}</div>
             <div class="order-svc">${o.svcIcon||'🔷'} ${o.svcName}</div>
             ${o.tierName ? `<div style="font-size:12px;color:var(--primary);font-weight:700;margin-top:4px"><span style="background:rgba(139,92,246,0.08);padding:2px 6px;border-radius:6px;border:1px solid rgba(139,92,246,0.15)">🏷️ الفئة: ${escHtml(o.tierName)}</span></div>` : ''}
@@ -1018,10 +1146,66 @@ function renderMyOrders() {
           <span>💰 ${o.total||o.servicePrice||0} ريال</span>
           ${o.driverName?`<span>🚗 ${o.driverName}</span>`:''}
         </div>
+        ${o.isInspectionOrder ? `
+          <div class="insp-order-mini-bar">
+            <span>توصيل مدفوع (ذهاب+إياب): <strong>${Number(o.inspectionInitialPaid||0).toLocaleString('ar-YE')} ر</strong></span>
+            <span>· سعر المنتج: <strong>${Number(o.productPrice||0).toLocaleString('ar-YE')} ر</strong></span>
+            <span>· المتبقي عند القبول: <strong style="color:#10b981">${Number(o.remainingAmount||0).toLocaleString('ar-YE')} ر</strong>${o.remainingPaid ? ' ✅' : ''}</span>
+          </div>
+          ${o.inspectionRejectionReason ? `<div style="font-size:12px;color:#f87171;margin-bottom:8px">❌ سبب الرفض: ${escHtml(o.inspectionRejectionReason)}</div>` : ''}
+          ${o.noRefundForfeited ? `<div style="font-size:12px;color:#f87171;margin-bottom:8px">🚫 تم الإلغاء لعدم مقابلة المندوب — رسوم التوصيل المسبقة غير مستردة لمحفظتك.</div>` : ''}
+        ` : ''}
         ${o.displayStatus ? `<div style="background:rgba(59,130,246,0.05); padding:8px 12px; border-radius:8px; font-size:13px; color:var(--primary); font-weight:600; margin-bottom:10px">📢 ${o.displayStatus}</div>` : ''}
+        ${typeof window.df_renderOrderCardLiveBar === 'function' ? window.df_renderOrderCardLiveBar(o) : ''}
+        ${o.status === 'rejection_pending' ? `
+          <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);border-radius:10px;padding:8px 12px;font-size:12px;color:#fbbf24;margin-bottom:8px;font-weight:700">
+            ⏳ بانتظار موافقة الإدارة على طلب الرفض${o.rejectionRequest?.reasonLabel ? ` — السبب: ${escHtml(o.rejectionRequest.reasonLabel)}` : ''}
+          </div>
+        ` : (o.rejectionDecision?.actionLabel ? `
+          <div style="margin-bottom:8px">${window.RejApproval ? window.RejApproval.renderOutcomeBadge(o) : ''}</div>
+        ` : '')}
         ${o.estimatedArrival?`<div class="order-eta">🕒 وقت الوصول المتوقع: <strong>${o.estimatedArrival}</strong></div>`:''}
+        ${(o.isInspectionOrder && ['inspection_waiting', 'inspection_customer_accepted'].includes(o.status) && !o.remainingPaid) ? `
+          <div class="insp-cust-action-banner">
+            <div style="font-weight:800;font-size:13px;margin-bottom:8px">🔍 المنتج بين يديك للمعاينة — اتخذ قرارك الآن:</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-success btn-sm" style="flex:1;min-width:160px;font-weight:800" onclick="insp_openSettlementModal('${o.id}')">
+                ✅ قبول الطلب وإكمال الدفع (${Number(o.remainingAmount||0).toLocaleString('ar-YE')} ريال)
+              </button>
+              <button class="btn btn-danger btn-sm" style="flex:1;min-width:140px;font-weight:700" onclick="insp_openCustomerRejectModal('${o.id}')">
+                ❌ رفض الطلب وإرجاعه
+              </button>
+            </div>
+          </div>
+        ` : ''}
         <div class="order-actions">
           <button class="btn btn-secondary btn-sm" onclick="showInvoice('${o.id}')">🧾 الفاتورة</button>
+          ${(() => {
+            if (o.paymentMethod !== 'bank_transfer' || o.status === 'cancelled' || o.status === 'completed') return '';
+            const linkedDep = (AppData.bankDeposits || []).find(d => d.dbOrderId === o.id || d.orderId === o.id || d.orderId === o.orderId || d.orderNum === o.orderId)
+              || (AppData.depositDocs || []).find(d => d.referenceId === o.id || d.orderNum === o.orderId);
+            const ps = String(o.paymentStatus || '').toLowerCase();
+            if (ps === 'fraud_rejected' || linkedDep?.status === 'fraud') {
+              return `<span class="badge badge-rose" style="font-size:11px">🚨 مرفوض (مخالفة إيصال)</span>`;
+            }
+            const needsReupload = ps === 'rejected' || linkedDep?.status === 'rejected' || (!linkedDep && (ps === 'verifying' || o.status === 'pending_payment'));
+            if (needsReupload) {
+              const targetJson = escAttr(JSON.stringify({
+                orderId: o.id,
+                orderNum: o.orderId || o.id,
+                bankDepositId: linkedDep?.bankDepositId || (linkedDep?.customerId ? linkedDep.id : '') || '',
+                depositDocId: linkedDep?.depositDocId || (linkedDep?.userId ? linkedDep.id : '') || '',
+                amount: Number(o.total || o.servicePrice || 0),
+                purpose: o.svcName || ('طلب #' + (o.orderId || o.id)),
+                rejectReason: o.depositRejectReason || linkedDep?.rejectReason || ''
+              }));
+              return `<button class="btn btn-sm btn-warning" style="font-weight:700" data-target="${targetJson}" onclick="BankDepositEngine.openReuploadReceiptModal(JSON.parse(this.dataset.target))">📤 ${linkedDep?.status === 'rejected' || ps === 'rejected' ? 'إعادة رفع الإيصال' : 'رفع الإيصال البنكي'}</button>`;
+            }
+            if (ps === 'verifying' || o.status === 'pending_payment') {
+              return `<span class="badge badge-gold" style="font-size:11px">⏳ جاري مراجعة الإيصال</span>`;
+            }
+            return '';
+          })()}
           ${(o.downloadUrl && (o.status==='completed' || o.status==='accepted' || o.status==='delivered')) ? `
             <button class="btn btn-sm" style="background:var(--teal);color:#fff;font-weight:700" onclick="ph45_downloadFile('${o.downloadUrl}', '${escAttr(o.downloadFileName || 'file')}')">⬇️ تحميل الملف</button>
           ` : ''}
@@ -1033,21 +1217,32 @@ function renderMyOrders() {
           `:''}
           ${(o.status==='completed' || o.status==='delivered') && !AppData.ratings.find(r=>r.orderId===o.id&&r.customerId===u.uid) ?
             `<button class="btn btn-primary btn-sm" onclick="(typeof ph36_showOrderRatingModal==='function'?ph36_showOrderRatingModal:ph29_showRatingModal)('${o.id}')">⭐ قيّم الطلب</button>` : ''}
-          ${o.status==='with_driver' && o.driverPhone ?
+          ${['going_to_customer','arrived_at_customer','inspection_waiting','with_driver'].includes(o.status) && o.driverPhone ?
             `<a href="https://wa.me/${o.driverPhone}" target="_blank" class="btn btn-sm" style="background:#25d366;color:#fff">💬 تواصل مع المندوب</a>` : ''}
-          ${(o.status==='with_driver' || o.status==='delivered' || o.status==='completed') ?
-            `<button class="btn btn-sm" style="background:var(--gold);color:#000" onclick="openLiveTrackingModal('${o.id}')">📍 تتبع الطلب</button>` : ''}
+          ${(() => {
+            const _tm = typeof window.df_getCustomerTrackingModel === 'function' ? window.df_getCustomerTrackingModel(o) : null;
+            const _trkLabel = (_tm && !_tm.needsDriverMap) ? '📊 تتبع الحالة' : '🗺️ تتبع الطلب';
+            return `<button class="btn btn-sm" style="background:var(--gold);color:#000;font-weight:700" onclick="typeof df_openOrderTrackerSmart==='function'?df_openOrderTrackerSmart('${o.id}'):ph10_openTracker('${o.id}')">${_trkLabel}</button>`;
+          })()}
+          ${typeof window.RejApproval?.renderCustomerCancelButton === 'function' ? window.RejApproval.renderCustomerCancelButton(o) : ''}
         </div>
-      </div>`).join('') :
+      </div>`).join('')}</div>` :
       `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">لا توجد طلبات بعد</div>
         <button class="btn btn-primary" style="margin-top:20px" onclick="navigate('home')">🏠 ابدأ التسوق</button></div>`}
     </div>
   </div>`;
 }
 function showInvoice(orderId) {
-  const o = AppData.orders.find(x=>x.id===orderId);
+  const merged = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+  const o = merged.find(x => x.id === orderId || x.orderId === orderId);
   if (!o) return;
-  const sLabel = {pending:'⏳ بانتظار القبول',accepted:'✅ تم القبول',with_driver:'🚗 مع المندوب',delivered:'📦 تم التوصيل',completed:'🎉 مكتمل',cancelled:'❌ ملغي'};
+  const sLabel = {
+    pending:'⏳ بانتظار القبول', pending_admin:'⏳ بانتظار الإدارة', pending_provider:'🔔 عند المزود',
+    accepted:'✅ تم القبول', inspection_waiting:'🔍 قيد المعاينة', inspection_accepted_paid:'💳 تم السداد',
+    inspection_not_met:'⚠️ لم تتم المقابلة', inspection_rejected_returning:'↩️ جاري الإرجاع',
+    returning_to_provider:'↩️ في طريق الإرجاع', returned:'🔄 تم الإرجاع للمزود',
+    with_driver:'🚗 مع المندوب', delivered:'📦 تم التوصيل', completed:'🎉 مكتمل', rejected:'❌ مرفوض', cancelled:'❌ ملغي'
+  };
   openModal(`
     <div class="modal-header"><h2 class="modal-title">🧾 فاتورة الطلب</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
     <div class="invoice">
@@ -1056,17 +1251,23 @@ function showInvoice(orderId) {
       ${o.tierName ? `<div class="invoice-row"><span>الفئة المختارة</span><span style="font-weight:700;color:var(--primary)">🏷️ ${escHtml(o.tierName)}</span></div>` : ''}
       ${o.locationCount > 1 ? `<div class="invoice-row"><span>عدد المواقع</span><span>${o.locationCount} مواقع مختلقة</span></div>` : ''}
       <div class="invoice-row"><span>التاريخ</span><span>${o.date||'—'}</span></div>
-      <div class="invoice-row"><span>سعر الخدمة</span><span>${o.servicePrice||0} ريال</span></div>
+      <div class="invoice-row"><span>سعر الخدمة/المنتج</span><span>${o.servicePrice||0} ريال</span></div>
       ${o.taxAmount ? `
       <div class="invoice-row"><span>الضريبة (${o.taxPercent}%)</span><span>${o.taxAmount} ريال</span></div>
       ` : ''}
       <div class="invoice-row"><span>رسوم التوصيل</span><span>${o.deliveryFee||0} ريال</span></div>
+      ${o.isInspectionOrder ? `
+        <div class="invoice-row"><span>المدفوع مسبقاً للمعاينة (ذهاب+إياب)</span><span>${o.inspectionInitialPaid||0} ريال</span></div>
+        <div class="invoice-row"><span>المتبقي عند القبول</span><span>${o.remainingPaid ? '0 ريال (تم السداد ✅)' : (o.remainingAmount||0) + ' ريال'}</span></div>
+      ` : ''}
       <div class="invoice-row total"><span>الإجمالي</span><strong>${o.total||0} ريال</strong></div>
       <div class="invoice-row"><span>الحالة</span><span>${sLabel[o.status]||o.status}</span></div>
     </div>
-    <div style="display:flex;gap:10px;margin-top:16px">
-      <button class="btn btn-primary btn-block" onclick="ph6_generateInvoice('${o.id}')">📥 تنزيل PDF</button>
-      <button class="btn btn-secondary btn-block" onclick="closeModal()">إغلاق</button>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-primary" style="flex:1;min-width:140px" onclick="ph6_generateInvoice('${o.id}')">📥 تنزيل PDF</button>
+      ${typeof shareInvoiceWA === 'function' ? `<button class="btn btn-sm" style="background:#25d366;color:#fff" onclick="shareInvoiceWA('${o.id}')">💬 واتساب</button>` : ''}
+      ${typeof shareInvoiceEmail === 'function' ? `<button class="btn btn-secondary btn-sm" onclick="shareInvoiceEmail('${o.id}')">📧 بريد</button>` : ''}
+      <button class="btn btn-secondary" style="flex:1;min-width:110px" onclick="closeModal()">إغلاق</button>
     </div>`);
 }
 
@@ -1136,48 +1337,70 @@ function renderMyWallet() {
 }
 function showRechargeModal() {
   openModal(`
-    <div class="modal-header"><h2 class="modal-title">➕ شحن الرصيد</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
-    <div style="background:rgba(124,58,237,0.1);border:1px solid rgba(124,58,237,0.2);border-radius:var(--radius-sm);padding:16px;margin-bottom:20px">
-      <p style="color:var(--text-secondary);line-height:1.8">
-        1. حوّل المبلغ المطلوب إلى حساب المنصة<br>
-        2. ارفع صورة إثبات التحويل<br>
-        3. سيتم مراجعة طلبك وإضافة الرصيد خلال 24 ساعة
-      </p>
+    <div class="modal-header"><h2 class="modal-title">➕ شحن الرصيد عبر التحويل البنكي</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="form-group">
+      <label class="form-label">💰 المبلغ المراد شحنه (ريال) *</label>
+      <input class="form-control" id="rc-amount" type="number" min="10" placeholder="مثال: 5000">
     </div>
-    <div class="form-group"><label class="form-label">المبلغ المراد شحنه (ريال)</label><input class="form-control" id="rc-amount" type="number" min="10" placeholder="مثال: 100"></div>
-    <div class="form-group"><label class="form-label">صورة إثبات التحويل</label><input class="form-control" id="rc-proof" type="file" accept="image/*" onchange="previewProof(this)"></div>
-    <div id="proof-preview" style="margin-bottom:16px"></div>
-    <div class="form-group"><label class="form-label">ملاحظة (اختياري)</label><input class="form-control" id="rc-note" placeholder="رقم الحوالة أو أي تفصيل"></div>
-    <button class="btn btn-primary btn-block" onclick="submitRechargeRequest()">إرسال طلب الشحن</button>`);
+    ${typeof BankDepositEngine !== 'undefined'
+      ? BankDepositEngine.renderInlineBankBox('rc', { title: 'بيانات التحويل البنكي لشحن المحفظة', notePlaceholder: 'اسم المحوّل أو ملاحظة للشحن' })
+      : `<div class="form-group"><label class="form-label">صورة إثبات التحويل</label><input class="form-control" id="rc-proof" type="file" accept="image/*" onchange="previewProof(this)"></div><div id="proof-preview" style="margin-bottom:16px"></div><div class="form-group"><label class="form-label">ملاحظة</label><input class="form-control" id="rc-note"></div>`}
+    <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="submitRechargeRequest()">✅ إرسال طلب الشحن والإيصال</button>`);
 }
 function previewProof(input) {
-  const file = input.files[0]; if (!file) return;
+  const file = input?.files?.[0]; if (!file) return;
   const reader = new FileReader();
   reader.onload = e => {
-    document.getElementById('proof-preview').innerHTML = `<img src="${e.target.result}" style="max-width:100%;border-radius:8px;max-height:200px;object-fit:cover">`;
+    const el = document.getElementById('proof-preview');
+    if (el) el.innerHTML = `<img src="${e.target.result}" style="max-width:100%;border-radius:8px;max-height:200px;object-fit:cover">`;
   };
   reader.readAsDataURL(file);
 }
 async function submitRechargeRequest() {
-  const amount = parseFloat(document.getElementById('rc-amount').value);
-  const note   = document.getElementById('rc-note').value.trim();
-  const file   = document.getElementById('rc-proof').files[0];
+  const amount = parseFloat(document.getElementById('rc-amount')?.value || '0');
   if (!amount || amount < 10) { toast('أدخل مبلغاً صحيحاً (10 ريال على الأقل)','error'); return; }
+  const u = State.currentUser;
+
+  if (typeof BankDepositEngine !== 'undefined') {
+    const prep = await BankDepositEngine.collectAndValidateFromUI('rc', amount);
+    if (!prep.ok) return;
+    showLoader('جاري إرسال طلب الشحن وفحص الإيصال...');
+    try {
+      await BankDepositEngine.recordDepositSubmission({
+        depositType: 'wallet_recharge',
+        depositPurpose: 'شحن المحفظة الإلكترونية',
+        amount,
+        ...prep
+      });
+      hideLoader();
+      closeModal();
+      toast('✅ تم إرسال طلب الشحن وإيصال التحويل للمراجعة الإدارية', 'success');
+      if (typeof loadAllData === 'function') await loadAllData();
+      await navigate('wallet');
+    } catch (e) {
+      hideLoader();
+      console.error('[submitRechargeRequest]', e);
+      toast('حدث خطأ أثناء إرسال طلب الشحن: ' + (e?.message || ''), 'error');
+    }
+    return;
+  }
+
+  const note = document.getElementById('rc-note')?.value?.trim() || '';
+  const file = document.getElementById('rc-proof')?.files?.[0];
   let proofBase64 = null;
   if (file) {
     proofBase64 = await new Promise(res => {
       const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(file);
     });
   }
-  const u = State.currentUser;
-  const rechargeRef = await fsAdd('recharge_requests', { userId: u.uid, userName: u.name, amount, note, proofBase64, status: 'pending' });
+  const rechargeId = await fsAdd('recharge_requests', { userId: u.uid, userName: u.name, amount, note, proofBase64, status: 'pending' });
   await fsAdd('depositDocs', {
     userId: u.uid,
     userName: u.name,
     userPhone: u.phone || '',
     userRole: u.role || 'customer',
     depositType: 'wallet_recharge',
-    referenceId: rechargeRef.id || '',
+    referenceId: typeof rechargeId === 'string' ? rechargeId : (rechargeId?.id || ''),
     amount: parseFloat(amount),
     bankName: note || 'إيداع بنكي لشحن المحفظة',
     transferDate: new Date().toISOString().split('T')[0],
@@ -1191,19 +1414,31 @@ async function submitRechargeRequest() {
 
 // ─── My Deposits (سجل الإيداعات البنكية للعميل) ─────────────
 function renderMyDeposits() {
-  const u        = State.currentUser;
-  const deposits = (AppData.bankDeposits || [])
-    .filter(d => d.customerId === u.uid)
+  const u = State.currentUser;
+  const bankList = (AppData.bankDeposits || []).filter(d => d.customerId === u.uid);
+  const linkedDocIds = new Set(bankList.map(b => b.depositDocId).filter(Boolean));
+  const extraDocs = (AppData.depositDocs || [])
+    .filter(doc => doc.userId === u.uid && !linkedDocIds.has(doc.id) && !bankList.some(b => b.id === doc.bankDepositId || (b.orderId && b.orderId === doc.referenceId)))
+    .map(doc => ({
+      ...doc,
+      _isDepositDocOnly: true,
+      customerId: doc.userId,
+      orderId: doc.orderNum || doc.referenceId,
+      approvedBy: doc.reviewedBy
+    }));
+
+  const deposits = [...bankList, ...extraDocs]
     .sort((a, b) => {
-      const ta = a.createdAt?.seconds || (a.createdAt instanceof Date ? a.createdAt.getTime()/1000 : 0);
-      const tb = b.createdAt?.seconds || (b.createdAt instanceof Date ? b.createdAt.getTime()/1000 : 0);
+      const ta = a.createdAt?.seconds || (a.createdAt instanceof Date ? a.createdAt.getTime()/1000 : (a.createdAt ? new Date(a.createdAt).getTime()/1000 : 0));
+      const tb = b.createdAt?.seconds || (b.createdAt instanceof Date ? b.createdAt.getTime()/1000 : (b.createdAt ? new Date(b.createdAt).getTime()/1000 : 0));
       return tb - ta;
     });
 
   const statusInfo = {
-    pending:  { label: '⏳ قيد المراجعة', badge: 'badge-gold',   icon: '⏳' },
-    approved: { label: '✅ تم القبول',     badge: 'badge-teal',   icon: '✅' },
-    rejected: { label: '❌ مرفوض',         badge: 'badge-rose',   icon: '❌' },
+    pending:  { label: '⏳ قيد المراجعة',         badge: 'badge-gold', icon: '⏳' },
+    approved: { label: '✅ تم القبول',             badge: 'badge-teal', icon: '✅' },
+    rejected: { label: '❌ مرفوض — أعد الرفع',    badge: 'badge-rose', icon: '❌' },
+    fraud:    { label: '🚨 مرفوض — مخالفة إيصال', badge: 'badge-rose', icon: '🚨' },
   };
 
   const cards = deposits.length ? deposits.map(d => {
@@ -1212,41 +1447,36 @@ function renderMyDeposits() {
       ? (d.createdAt.toDate ? d.createdAt.toDate() : new Date(d.createdAt.seconds ? d.createdAt.seconds * 1000 : d.createdAt))
       : null;
     const dtStr = dt ? dt.toLocaleString('ar-YE', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—';
+    const refDisp = d.refNo || d.referenceNumber || '';
 
     return `
-    <div style="
-      background:var(--card-bg);
-      border:1.5px solid ${d.status==='approved' ? 'rgba(16,185,129,0.3)' : d.status==='rejected' ? 'rgba(239,68,68,0.3)' : 'var(--border)'};
-      border-radius:16px;
-      padding:18px 20px;
-      margin-bottom:14px;
+    <div class="portal-card-item" style="
+      border-color:${d.status==='approved' ? 'rgba(16,185,129,0.35)' : (d.status==='rejected'||d.status==='fraud') ? 'rgba(239,68,68,0.4)' : 'var(--border)'};
       font-family:'Cairo',sans-serif;
     ">
-      <!-- رأس البطاقة -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
         <div style="display:flex;align-items:center;gap:10px">
-          <div style="width:42px;height:42px;border-radius:12px;background:${d.status==='approved'?'rgba(16,185,129,0.12)':d.status==='rejected'?'rgba(239,68,68,0.1)':'rgba(251,191,36,0.1)'};display:flex;align-items:center;justify-content:center;font-size:22px">
+          <div style="width:42px;height:42px;border-radius:12px;background:${d.status==='approved'?'rgba(16,185,129,0.12)':(d.status==='rejected'||d.status==='fraud')?'rgba(239,68,68,0.1)':'rgba(251,191,36,0.1)'};display:flex;align-items:center;justify-content:center;font-size:22px">
             ${s.icon}
           </div>
           <div>
-            <div style="font-size:14px;font-weight:800;color:var(--text)">إيداع بنكي</div>
+            <div style="font-size:14px;font-weight:800;color:var(--text)">${escHtml(d.depositPurpose || (d.depositType === 'wallet_recharge' ? 'شحن محفظة' : 'إيداع بنكي'))}</div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:1px">${dtStr}</div>
           </div>
         </div>
         <span class="badge ${s.badge}" style="font-size:12px;padding:5px 12px">${s.label}</span>
       </div>
 
-      <!-- تفاصيل -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:${d.status==='rejected' && d.rejectReason ? '14px' : '0'}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:${d.rejectReason ? '12px' : '0'}">
         <div style="background:var(--bg,rgba(255,255,255,0.03));border:1px solid var(--border);border-radius:10px;padding:10px 14px">
           <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:3px">المبلغ</div>
-          <div style="font-size:18px;font-weight:900;color:${d.status==='approved'?'#10b981':d.status==='rejected'?'#ef4444':'var(--text)'}">
+          <div style="font-size:18px;font-weight:900;color:${d.status==='approved'?'#10b981':(d.status==='rejected'||d.status==='fraud')?'#ef4444':'var(--text)'}">
             ${(d.amount||0).toLocaleString('ar-YE')} <span style="font-size:12px;font-weight:600">ر.ي</span>
           </div>
         </div>
         <div style="background:var(--bg,rgba(255,255,255,0.03));border:1px solid var(--border);border-radius:10px;padding:10px 14px">
-          <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:3px">رقم الطلب</div>
-          <div style="font-size:13px;font-weight:800;color:var(--text)">${d.orderId || '—'}</div>
+          <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:3px">${refDisp ? 'رقم المرجع / الطلب' : 'رقم الطلب'}</div>
+          <div style="font-size:13px;font-weight:800;color:var(--text)">${escHtml(refDisp || d.orderNum || d.orderId || '—')}</div>
         </div>
         ${d.bankName ? `
         <div style="grid-column:1/-1;background:var(--bg,rgba(255,255,255,0.03));border:1px solid var(--border);border-radius:10px;padding:10px 14px">
@@ -1255,17 +1485,24 @@ function renderMyDeposits() {
         </div>` : ''}
       </div>
 
-      <!-- سبب الرفض -->
-      ${d.status === 'rejected' && d.rejectReason ? `
-      <div style="background:rgba(239,68,68,0.07);border:1.5px solid rgba(239,68,68,0.25);border-radius:10px;padding:12px 14px;font-size:12.5px;color:#ef4444;font-weight:700;display:flex;align-items:flex-start;gap:8px">
+      ${(d.status === 'rejected' || d.status === 'fraud') && d.rejectReason ? `
+      <div style="margin-top:10px;background:rgba(239,68,68,0.07);border:1.5px solid rgba(239,68,68,0.25);border-radius:10px;padding:12px 14px;font-size:12.5px;color:#ef4444;font-weight:700;display:flex;align-items:flex-start;gap:8px">
         <span style="flex-shrink:0">⚠️</span>
         <span><strong>سبب الرفض:</strong> ${escHtml(d.rejectReason)}</span>
       </div>` : ''}
 
-      ${d.status === 'rejected' && !d.rejectReason ? `
-      <div style="background:rgba(239,68,68,0.07);border:1.5px solid rgba(239,68,68,0.2);border-radius:10px;padding:10px 14px;font-size:12px;color:rgba(239,68,68,0.8)">
-        يرجى التواصل مع الدعم لمعرفة سبب الرفض.
-      </div>` : ''}
+      ${d.status === 'rejected' && typeof BankDepositEngine !== 'undefined' ? (() => {
+        const reupTarget = escAttr(JSON.stringify({
+          orderId: d.dbOrderId || (d.depositType !== 'wallet_recharge' ? d.orderId : ''),
+          orderNum: d.orderNum || d.orderId || '',
+          bankDepositId: d._isDepositDocOnly ? (d.bankDepositId || '') : d.id,
+          depositDocId: d._isDepositDocOnly ? d.id : (d.depositDocId || ''),
+          amount: Number(d.amount || 0),
+          purpose: d.depositPurpose || 'إعادة رفع الإيصال البنكي',
+          rejectReason: d.rejectReason || ''
+        }));
+        return `<button class="btn btn-warning btn-sm" style="margin-top:10px;width:100%;font-weight:700" data-target="${reupTarget}" onclick="BankDepositEngine.openReuploadReceiptModal(JSON.parse(this.dataset.target))">📤 إعادة رفع إيصال صحيح</button>`;
+      })() : ''}
 
       ${d.status === 'approved' && d.approvedBy ? `
       <div style="margin-top:10px;font-size:11px;color:var(--text-muted);text-align:left;direction:ltr">
@@ -1311,9 +1548,9 @@ function renderMyDeposits() {
       <h1>🏦 سجل إيداعاتي</h1>
       <button class="btn btn-secondary btn-sm" onclick="navigate('mydeposits')">🔄 تحديث</button>
     </div>
-    <div class="listing-container" style="max-width:680px;margin:0 auto">
+    <div class="listing-container">
       ${summary}
-      ${cards}
+      ${deposits.length ? `<div class="portal-cards-grid${deposits.length === 1 ? ' is-single' : ''}">${cards}</div>` : cards}
     </div>
   </div>`;
 }
@@ -1322,17 +1559,18 @@ window.renderMyDeposits = renderMyDeposits;
 // ─── Rating ───────────────────────────────
 function renderRatingPage() {
   const { orderId } = State.params;
-  const o = AppData.orders.find(x=>x.id===orderId);
+  const merged = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+  const o = merged.find(x => x.id === orderId || x.orderId === orderId);
   if (!o) { navigate('myorders'); return ''; }
   return `<div id="app-content">
     <div class="page-header">
       <button class="back-btn" onclick="navigate('myorders')">→ رجوع</button>
       <h1>⭐ تقييم الطلب</h1>
-      <p style="color:var(--text-secondary)">${o.orderId} — ${o.svcName}</p>
+      <p style="color:var(--text-secondary)">${escHtml(o.orderId || '')} — ${escHtml(o.svcName || '')}</p>
     </div>
     <div class="listing-container">
       <div class="rating-card">
-        <h3 style="margin-bottom:16px">تقييم صاحب الخدمة: ${o.vendorName||'—'}</h3>
+        <h3 style="margin-bottom:16px">تقييم الخدمة المقدّمة: ${escHtml(o.svcName || '—')}</h3>
         <div class="star-picker" id="vendor-stars">
           ${[1,2,3,4,5].map(n=>`<span class="star" onclick="pickStar('vendor',${n})" data-v="${n}">☆</span>`).join('')}
         </div>
@@ -1415,6 +1653,7 @@ function renderSettingsPage() {
         </div>
         ${u?.phone ? `<div class="info-row"><span>رقم الهاتف</span><strong>${u.phone}</strong></div>` : ''}
         ${u?.phone2 ? `<div class="info-row"><span>رقم هاتف إضافي</span><strong style="direction:ltr;display:inline-block">${u.phone2}</strong></div>` : ''}
+        <button class="btn btn-secondary btn-block" style="margin-top:12px" onclick="showEditProfileModal()">✏️ تعديل الاسم وأرقام التواصل</button>
       </div>
 
       <div class="settings-card">
@@ -1470,3 +1709,33 @@ async function changePassword() {
     toast('كلمة المرور الحالية خاطئة أو حدث خطأ','error');
   }
 }
+window.showEditProfileModal = function() {
+  const u = State.currentUser;
+  if (!u) return;
+  openModal(`
+    <div class="modal-header"><h2 class="modal-title">✏️ تعديل بيانات الحساب</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="form-group"><label class="form-label">الاسم الكامل *</label><input class="form-control" id="ep-name" value="${escAttr(u.name || '')}"></div>
+    <div class="form-group"><label class="form-label">رقم الجوال الأساسي</label><input class="form-control" id="ep-phone" dir="ltr" value="${escAttr(u.phone || '')}"></div>
+    <div class="form-group"><label class="form-label">رقم هاتف إضافي (اختياري)</label><input class="form-control" id="ep-phone2" dir="ltr" value="${escAttr(u.phone2 || '')}"></div>
+    <button class="btn btn-primary btn-block" onclick="saveEditedProfile()">💾 حفظ التعديلات</button>
+  `);
+};
+window.saveEditedProfile = async function() {
+  const u = State.currentUser;
+  if (!u || !u.uid) return;
+  const name = (document.getElementById('ep-name')?.value || '').trim();
+  const phone = (document.getElementById('ep-phone')?.value || '').trim();
+  const phone2 = (document.getElementById('ep-phone2')?.value || '').trim();
+  if (!name || name.length < 2) { toast('يرجى إدخال اسم صحيح', 'error'); return; }
+  try {
+    await fsUpdate('users', u.uid, { name, phone, phone2 });
+    State.currentUser = { ...u, name, phone, phone2 };
+    const idx = (AppData.users || []).findIndex(x => x.uid === u.uid || x.id === u.uid);
+    if (idx >= 0) Object.assign(AppData.users[idx], { name, phone, phone2 });
+    closeModal();
+    toast('✅ تم تحديث بيانات حسابك بنجاح', 'success');
+    await navigate('settings');
+  } catch (e) {
+    toast('تعذر حفظ التعديلات: ' + (e?.message || ''), 'error');
+  }
+};

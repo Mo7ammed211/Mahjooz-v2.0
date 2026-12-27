@@ -330,6 +330,17 @@ window.renderSettingsPage = function () {
             <span class="toggle-slider"></span>
           </label>
         </div>
+        ${typeof window._hcToggleAssistant === 'function' ? `
+        <div class="ph9-toggle-row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+          <div>
+            <div class="ph9-toggle-title">🤖 مساعد محجوز الذكي العائم</div>
+            <div class="ph9-hint">إظهار أو إخفاء زر المساعدة العائم (يمكنك أيضاً سحبه لطرف الشاشة)</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" ${(window._hcIsAssistantVisible && window._hcIsAssistantVisible()) ? 'checked' : ''} onchange="_hcToggleAssistant(this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>` : ''}
       </div>
 
       <!-- Security / 2FA -->

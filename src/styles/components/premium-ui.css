@@ -151,6 +151,11 @@ body.light-theme {
 @keyframes gl-spin { to { transform: rotate(360deg); } }
 
 .gl-logo-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  object-fit: contain;
+  display: block;
   font-size: 46px;
   z-index: 1;
   animation: gl-icon-pulse 2.2s ease-in-out infinite;

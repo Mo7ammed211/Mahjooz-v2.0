@@ -45,7 +45,8 @@
 // ============================================================
 
 window.ph29_showRatingModal = function(orderId, options = {}) {
-  const o = AppData.orders.find(x => x.id === orderId);
+  const merged = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+  const o = merged.find(x => x.id === orderId || x.orderId === orderId);
   if (!o) return;
   
   const svc    = AppData.services.find(s => s.id === o.svcId);
@@ -69,8 +70,8 @@ window.ph29_showRatingModal = function(orderId, options = {}) {
       <div class="ph29-order-summary">
         <div class="ph29-svc-icon">${o.svcIcon || '🔷'}</div>
         <div class="ph29-svc-info">
-          <div class="ph29-svc-name">${o.svcName}</div>
-          <div class="ph29-svc-provider">${o.vendorName || '—'}</div>
+          <div class="ph29-svc-name">${typeof escHtml === 'function' ? escHtml(o.svcName || '') : (o.svcName || '')}</div>
+          <div class="ph29-svc-provider">🛡️ عبر منصة محجوز</div>
         </div>
       </div>
       

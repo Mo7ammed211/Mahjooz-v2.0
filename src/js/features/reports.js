@@ -13,6 +13,99 @@ function getWeekNumber(d) {
   return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
+function classifyOrderAccounting(order) {
+  if (typeof window.AccountingEngine?.computeOrderBreakdown === 'function') {
+    const bd = window.AccountingEngine.computeOrderBreakdown(order);
+    const cancelledStatuses = ['cancelled', 'rejected', 'returned', 'declined', 'failed'];
+    const isCancelledOrRejected = cancelledStatuses.includes(bd.status);
+    const isForfeited = !!(order?.noRefundForfeited || order?.rejectionDecision?.action === 'rejected_no_refund');
+    const refundedAmount = Number(
+      order?.refundedAmount ??
+      order?.refundAmount ??
+      (order?.rejectionDecision?.action === 'approved_refund' ? (order?.rejectionDecision?.refundAmount ?? order?.total ?? 0) : 0)
+    ) || 0;
+    const forfeitedAmount = (isCancelledOrRejected && isForfeited)
+      ? (Number(order?.inspectionInitialPaid || order?.total || order?.paidAmount || 0) || 0)
+      : 0;
+    return {
+      status: bd.status,
+      isRealized: bd.isRealized,
+      isCancelledOrRejected,
+      isPipeline: !bd.isRealized && !isCancelledOrRejected,
+      isForfeited,
+      forfeitedAmount,
+      refundedAmount: (!bd.isRealized && refundedAmount > 0) ? refundedAmount : 0,
+      gross: bd.gross,
+      cost: (Number(order?.serviceCost) || 0) + (bd.marketingExpense || 0),
+      servicePrice: bd.servicePrice,
+      deliveryFee: bd.deliveryFee,
+      taxAmount: bd.taxAmount,
+      codFee: bd.codFee,
+      couponDiscount: bd.couponDiscount,
+      vendorCommission: bd.vendorCommission,
+      vendorNetPayable: bd.vendorNetPayable,
+      driverCommission: bd.driverCommission,
+      driverNetPayable: bd.driverNetPayable,
+      netPlatformIncome: (bd.isRealized ? (bd.platformNetOperating - (Number(order?.serviceCost) || 0)) : forfeitedAmount)
+    };
+  }
+  const s = String(order?.status || 'pending').toLowerCase();
+  const realizedStatuses = ['completed', 'delivered', 'received_by_customer', 'inspection_accepted_paid'];
+  const cancelledStatuses = ['cancelled', 'rejected', 'returned', 'declined', 'failed'];
+
+  const isRealized = realizedStatuses.includes(s);
+  const isCancelledOrRejected = cancelledStatuses.includes(s);
+  const isForfeited = !!(order?.noRefundForfeited || order?.rejectionDecision?.action === 'rejected_no_refund');
+  const refundedAmount = Number(
+    order?.refundedAmount ??
+    order?.refundAmount ??
+    (order?.rejectionDecision?.action === 'approved_refund' ? (order?.rejectionDecision?.refundAmount ?? order?.total ?? 0) : 0)
+  ) || 0;
+
+  const gross = Number(order?.total) || Number(order?.servicePrice) || 0;
+  const cost = Number(order?.serviceCost) || 0;
+  const deliveryFee = order?.deliveryType === 'pickup'
+    ? 0
+    : (Number(order?.deliveryFee ?? order?.driverFee ?? (order?.isInspectionOrder ? order?.inspectionInitialPaid : 0)) || 0);
+  const taxAmount = Number(order?.taxAmount) || 0;
+  const servicePrice = Number(order?.servicePrice ?? order?.productPrice ?? Math.max(0, gross - deliveryFee - taxAmount)) || 0;
+
+  const vRate = order?.platformCommissionRate != null
+    ? Number(order.platformCommissionRate)
+    : (Number(typeof AppData !== 'undefined' ? (AppData.platformSettings?.vendorCommissionPercent ?? 10) : 10) / 100);
+  const dRate = Number(typeof AppData !== 'undefined' ? (AppData.platformSettings?.driverCommissionPercent ?? 5) : 5) / 100;
+
+  const vendorCommission = isRealized ? Math.round(servicePrice * vRate * 100) / 100 : 0;
+  const vendorNetPayable = isRealized ? Math.max(0, Math.round((servicePrice - vendorCommission) * 100) / 100) : 0;
+  const driverCommission = (isRealized || (s === 'returned' && deliveryFee > 0)) ? Math.round(deliveryFee * dRate * 100) / 100 : 0;
+  const driverNetPayable = (isRealized || (s === 'returned' && deliveryFee > 0)) ? Math.max(0, Math.round((deliveryFee - driverCommission) * 100) / 100) : 0;
+
+  const forfeitedAmount = (isCancelledOrRejected && isForfeited)
+    ? (Number(order?.inspectionInitialPaid || order?.total || order?.paidAmount || 0) || 0)
+    : 0;
+
+  return {
+    status: s,
+    isRealized,
+    isCancelledOrRejected,
+    isPipeline: !isRealized && !isCancelledOrRejected,
+    isForfeited,
+    forfeitedAmount,
+    refundedAmount: (!isRealized && refundedAmount > 0) ? refundedAmount : 0,
+    gross,
+    cost,
+    servicePrice,
+    deliveryFee,
+    taxAmount,
+    vendorCommission,
+    vendorNetPayable,
+    driverCommission,
+    driverNetPayable,
+    netPlatformIncome: (isRealized ? (vendorCommission + driverCommission - cost) : forfeitedAmount)
+  };
+}
+window.classifyOrderAccounting = classifyOrderAccounting;
+
 // ─── Reports Manager Class ────────────────────────────────────────
 class ReportsManager {
   constructor() {
@@ -59,9 +152,15 @@ class ReportsManager {
         }
       }
 
-      let ordersList = [...activeList, ...archivedList];
+      // 3. إزالة التكرار بالمعرّف قبل الحساب
+      const dedupMap = new Map();
+      [...activeList, ...archivedList].forEach(o => {
+        const key = o.id || o.orderId;
+        if (key && !dedupMap.has(key)) dedupMap.set(key, o);
+      });
+      let ordersList = Array.from(dedupMap.values());
       
-      // 3. تصفية بديلة من السيرفر كاحتياطي في حال خلو الذاكرة بالكامل
+      // 4. تصفية بديلة من السيرفر كاحتياطي في حال خلو الذاكرة بالكامل
       if (ordersList.length === 0) {
         try {
           const snap = await db.collection('orders')
@@ -76,7 +175,12 @@ class ReportsManager {
             .get();
           const archDb = snapArch.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-          ordersList = [...activeDb, ...archDb];
+          const fbMap = new Map();
+          [...activeDb, ...archDb].forEach(o => {
+            const key = o.id || o.orderId;
+            if (key && !fbMap.has(key)) fbMap.set(key, o);
+          });
+          ordersList = Array.from(fbMap.values());
         } catch(e) {
           console.warn("Firestore query fallback failed", e);
           ordersList = [];
@@ -85,12 +189,32 @@ class ReportsManager {
 
       const salesData = {
         totalOrders: ordersList.length,
+        realizedOrdersCount: 0,
+        cancelledOrdersCount: 0,
+        pipelineOrdersCount: 0,
         totalRevenue: 0,
         totalCost: 0,
         totalProfit: 0,
         avgOrderValue: 0,
         ordersByStatus: {},
         paymentStats: {},
+        accounting: {
+          realizedGMV: 0,
+          pipelineGMV: 0,
+          refundedTotal: 0,
+          forfeitedTotal: 0,
+          serviceSubtotal: 0,
+          deliveryGross: 0,
+          taxCollected: 0,
+          vendorCommission: 0,
+          vendorNetPayable: 0,
+          driverCommission: 0,
+          driverNetPayable: 0,
+          netPlatformIncome: 0,
+          codCashOwed: 0,
+          walletCollected: 0,
+          bankCollected: 0
+        },
         departments: {
           bookings: { name: '📅 الحجوزات والخدمات', revenue: 0, cost: 0, profit: 0, count: 0 },
           stores: { name: '🏪 المتاجر التقليدية', revenue: 0, cost: 0, profit: 0, count: 0 },
@@ -111,22 +235,53 @@ class ReportsManager {
         const d = order.createdAt ? (order.createdAt.toDate ? order.createdAt.toDate() : new Date(order.createdAt)) : null;
         if (!d) return;
 
-        // الإيرادات والتكاليف
-        const rev = Number(order.total) || Number(order.servicePrice) || 0;
-        const cost = Number(order.serviceCost) || 0;
+        const acc = classifyOrderAccounting(order);
+
+        // فرز الحالات للجميع
+        salesData.ordersByStatus[acc.status] = (salesData.ordersByStatus[acc.status] || 0) + 1;
+
+        if (acc.isCancelledOrRejected) {
+          salesData.cancelledOrdersCount += 1;
+          salesData.accounting.refundedTotal += acc.refundedAmount;
+          salesData.accounting.forfeitedTotal += acc.forfeitedAmount;
+          salesData.accounting.driverCommission += acc.driverCommission;
+          salesData.accounting.driverNetPayable += acc.driverNetPayable;
+          salesData.accounting.netPlatformIncome += acc.forfeitedAmount + acc.driverCommission;
+          return;
+        }
+
+        if (acc.isPipeline) {
+          salesData.pipelineOrdersCount += 1;
+          salesData.accounting.pipelineGMV += acc.gross;
+          return;
+        }
+
+        // الطلبات المحققة فعلياً فقط تُحتسب ضمن الإيرادات (GMV)
+        salesData.realizedOrdersCount += 1;
+        const rev = acc.gross;
+        const cost = acc.cost;
         const profit = rev - cost;
 
         salesData.totalRevenue += rev;
         salesData.totalCost += cost;
         salesData.totalProfit += profit;
 
-        // فرز الحالات
-        const status = order.status || 'pending';
-        salesData.ordersByStatus[status] = (salesData.ordersByStatus[status] || 0) + 1;
+        salesData.accounting.realizedGMV += rev;
+        salesData.accounting.serviceSubtotal += acc.servicePrice;
+        salesData.accounting.deliveryGross += acc.deliveryFee;
+        salesData.accounting.taxCollected += acc.taxAmount;
+        salesData.accounting.vendorCommission += acc.vendorCommission;
+        salesData.accounting.vendorNetPayable += acc.vendorNetPayable;
+        salesData.accounting.driverCommission += acc.driverCommission;
+        salesData.accounting.driverNetPayable += acc.driverNetPayable;
+        salesData.accounting.netPlatformIncome += acc.netPlatformIncome;
 
-        // طرق الدفع
-        const payMethod = order.paymentMethod || 'cod';
+        // طرق الدفع للطلبات المحققة فقط
+        const payMethod = order.paymentMethod || order.paymentType || 'cod';
         salesData.paymentStats[payMethod] = (salesData.paymentStats[payMethod] || 0) + rev;
+        if (payMethod === 'cod') salesData.accounting.codCashOwed += rev;
+        else if (payMethod === 'wallet') salesData.accounting.walletCollected += rev;
+        else salesData.accounting.bankCollected += rev;
 
         // تصنيف الأقسام التشغيلية
         let dept = 'bookings';
@@ -140,7 +295,6 @@ class ReportsManager {
         } else if (order.type === 'booking_order') {
           dept = 'bookings';
         } else {
-          // تصنيف احتياطي بناءً على الأيقونات والأدلة
           if (order.svcIcon === '⚡') dept = 'digital';
           else if (order.svcIcon === '🏪') dept = 'stores';
           else if (order.svcIcon === '💼') dept = 'professions';
@@ -152,34 +306,29 @@ class ReportsManager {
         salesData.departments[dept].profit += profit;
         salesData.departments[dept].count += 1;
 
-        // مفاتيح التجميع الدوري
         const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         const yearKey = `${d.getFullYear()}`;
         const weekKey = getWeekNumber(d);
 
-        // يومي
         if (!salesData.timeSeries.daily[dayKey]) salesData.timeSeries.daily[dayKey] = { revenue: 0, cost: 0, profit: 0, count: 0 };
         salesData.timeSeries.daily[dayKey].revenue += rev;
         salesData.timeSeries.daily[dayKey].cost += cost;
         salesData.timeSeries.daily[dayKey].profit += profit;
         salesData.timeSeries.daily[dayKey].count += 1;
 
-        // أسبوعي
         if (!salesData.timeSeries.weekly[weekKey]) salesData.timeSeries.weekly[weekKey] = { revenue: 0, cost: 0, profit: 0, count: 0 };
         salesData.timeSeries.weekly[weekKey].revenue += rev;
         salesData.timeSeries.weekly[weekKey].cost += cost;
         salesData.timeSeries.weekly[weekKey].profit += profit;
         salesData.timeSeries.weekly[weekKey].count += 1;
 
-        // شهري
         if (!salesData.timeSeries.monthly[monthKey]) salesData.timeSeries.monthly[monthKey] = { revenue: 0, cost: 0, profit: 0, count: 0 };
         salesData.timeSeries.monthly[monthKey].revenue += rev;
         salesData.timeSeries.monthly[monthKey].cost += cost;
         salesData.timeSeries.monthly[monthKey].profit += profit;
         salesData.timeSeries.monthly[monthKey].count += 1;
 
-        // سنوي
         if (!salesData.timeSeries.yearly[yearKey]) salesData.timeSeries.yearly[yearKey] = { revenue: 0, cost: 0, profit: 0, count: 0 };
         salesData.timeSeries.yearly[yearKey].revenue += rev;
         salesData.timeSeries.yearly[yearKey].cost += cost;
@@ -187,7 +336,9 @@ class ReportsManager {
         salesData.timeSeries.yearly[yearKey].count += 1;
       });
 
-      salesData.avgOrderValue = salesData.totalOrders > 0 ? Math.round(salesData.totalRevenue / salesData.totalOrders) : 0;
+      salesData.avgOrderValue = salesData.realizedOrdersCount > 0
+        ? Math.round(salesData.totalRevenue / salesData.realizedOrdersCount)
+        : 0;
       return salesData;
     } catch (error) {
       console.error('Error generating sales report:', error);
@@ -199,7 +350,9 @@ class ReportsManager {
   async getCategoryPerformance() {
     try {
       const categories = AppData.cats || [];
-      const allOrders = [...(AppData.orders || []), ...(AppData.archivedOrders || [])];
+      const allOrders = typeof getAllOrdersMerged === 'function'
+        ? getAllOrdersMerged()
+        : [...(AppData.orders || []), ...(AppData.archivedOrders || [])];
       
       const ordersByCategory = {};
       allOrders.forEach(o => {
@@ -214,7 +367,9 @@ class ReportsManager {
 
       for (const cat of categories) {
         const orders = ordersByCategory[cat.id] || [];
-        const totalRevenue = orders.reduce((sum, o) => sum + (Number(o.totalAmount) || Number(o.total) || 0), 0);
+        const totalRevenue = orders
+          .filter(o => classifyOrderAccounting(o).isRealized)
+          .reduce((sum, o) => sum + (Number(o.totalAmount) || Number(o.total) || 0), 0);
         const avgRating = orders.length > 0 
           ? (orders.reduce((sum, o) => sum + (o.rating || 0), 0) / orders.length).toFixed(1)
           : 0;
@@ -256,9 +411,11 @@ class ReportsManager {
       for (const vendor of allVendors) {
         const vid = vendor.id || vendor.uid;
         const orders = ordersByVendor[vid] || [];
-        const totalRevenue = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-        const completedOrders = orders.filter(o => o.status === 'completed').length;
-        const cancelledOrders = orders.filter(o => o.status === 'cancelled').length;
+        const totalRevenue = orders
+          .filter(o => classifyOrderAccounting(o).isRealized)
+          .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+        const completedOrders = orders.filter(o => classifyOrderAccounting(o).isRealized).length;
+        const cancelledOrders = orders.filter(o => ['cancelled', 'rejected'].includes(o.status)).length;
         const avgRating = orders.length > 0 
           ? (orders.reduce((sum, o) => sum + (o.rating || 0), 0) / orders.length).toFixed(1)
           : 0;
@@ -331,7 +488,9 @@ class ReportsManager {
       for (const customer of customers) {
         const cid = customer.id || customer.uid;
         const orders = ordersByCustomer[cid] || [];
-        const totalSpent = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+        const totalSpent = orders
+          .filter(o => classifyOrderAccounting(o).isRealized)
+          .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
         const lastOrderDate = orders.length > 0 
           ? Math.max(...orders.map(o => {
               const d = o.createdAt ? (o.createdAt.toDate ? o.createdAt.toDate() : new Date(o.createdAt)) : null;
@@ -922,32 +1081,47 @@ async function renderOverviewReport(salesData) {
   const rev = salesData.totalRevenue || 0;
   const cost = salesData.totalCost || 0;
   const profit = salesData.totalProfit || 0;
-  const ordersCount = salesData.totalOrders || 0;
+  const ordersCount = salesData.realizedOrdersCount != null ? salesData.realizedOrdersCount : (salesData.totalOrders || 0);
+  const allCount = salesData.totalOrders || 0;
   const aov = salesData.avgOrderValue || 0;
+  const acc = salesData.accounting || {};
 
   return `
   <div class="overview-report">
     <!-- كروت إحصائيات الأداء KPIs -->
     <div class="key-metrics">
       <div class="metric-card orders-card">
-        <div class="metric-value">${ordersCount.toLocaleString()}</div>
-        <div class="metric-label">📦 إجمالي العمليات</div>
+        <div class="metric-value">${ordersCount.toLocaleString()} <span style="font-size:12px;opacity:.7">/ ${allCount.toLocaleString()}</span></div>
+        <div class="metric-label">📦 عمليات محققة / إجمالي الطلبات</div>
       </div>
       <div class="metric-card">
         <div class="metric-value">${rev.toLocaleString()} <span style="font-size:12px">ر</span></div>
-        <div class="metric-label">💰 الإيرادات المحصلة</div>
+        <div class="metric-label">💰 الإيرادات المحققة فعلياً (GMV)</div>
       </div>
       <div class="metric-card cost-card">
-        <div class="metric-value">${cost.toLocaleString()} <span style="font-size:12px">ر</span></div>
-        <div class="metric-label">💸 إجمالي التكلفة الكلية</div>
+        <div class="metric-value">${(acc.vendorNetPayable || 0).toLocaleString()} <span style="font-size:12px">ر</span></div>
+        <div class="metric-label">🏪 مستحقات المزودين الصافية</div>
       </div>
       <div class="metric-card profit-card">
-        <div class="metric-value" style="color:#10b981">${profit.toLocaleString()} <span style="font-size:12px">ر</span></div>
-        <div class="metric-label">🟢 صافي الأرباح التشغيلية</div>
+        <div class="metric-value" style="color:#10b981">${(acc.netPlatformIncome != null ? acc.netPlatformIncome : profit).toLocaleString()} <span style="font-size:12px">ر</span></div>
+        <div class="metric-label">🟢 صافي دخل المنصة (عمولات + مصادرات)</div>
       </div>
       <div class="metric-card comm-card">
         <div class="metric-value">${aov.toLocaleString()} <span style="font-size:12px">ر</span></div>
-        <div class="metric-label">🧾 متوسط قيمة المعاملة</div>
+        <div class="metric-label">🧾 متوسط الطلب المحقق</div>
+      </div>
+    </div>
+
+    <!-- الدفتر المحاسبي الفعلي والتسوية (Accrual & COD Reconciliation) -->
+    <div class="overview-section" style="margin-bottom:20px">
+      <h3>📒 الدفتر المحاسبي ومطابقة التسوية (Accrual & COD Reconciliation)</h3>
+      <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+        <div class="stat-item"><span class="stat-label">⏳ طلبات قيد التنفيذ (Pipeline):</span><span class="stat-value">${(acc.pipelineGMV || 0).toLocaleString()} ر (${salesData.pipelineOrdersCount || 0})</span></div>
+        <div class="stat-item"><span class="stat-label">🔄 مستردات ملغية:</span><span class="stat-value" style="color:#ef4444">${(acc.refundedTotal || 0).toLocaleString()} ر (${salesData.cancelledOrdersCount || 0})</span></div>
+        <div class="stat-item"><span class="stat-label">🛡️ رسوم مصادرة إدارياً:</span><span class="stat-value" style="color:#f59e0b">${(acc.forfeitedTotal || 0).toLocaleString()} ر</span></div>
+        <div class="stat-item"><span class="stat-label">🚗 مستحقات المناديب الصافية:</span><span class="stat-value">${(acc.driverNetPayable || 0).toLocaleString()} ر</span></div>
+        <div class="stat-item"><span class="stat-label">💵 كاش بحوزة المناديب (COD):</span><span class="stat-value" style="color:#f97316">${(acc.codCashOwed || 0).toLocaleString()} ر</span></div>
+        <div class="stat-item"><span class="stat-label">💳 تحصيل إلكتروني (محفظة + بنوك):</span><span class="stat-value" style="color:#10b981">${((acc.walletCollected || 0) + (acc.bankCollected || 0)).toLocaleString()} ر</span></div>
       </div>
     </div>
 

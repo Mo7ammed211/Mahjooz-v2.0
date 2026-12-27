@@ -231,11 +231,33 @@ function ph6_brandHeader(subtitle) {
   const isAr = t('language') !== 'Language';
   const brandName = isAr ? 'محجوز' : 'Mahjooz';
   const brandTag = isAr ? 'منصة الحجوزات والخدمات الشاملة' : 'Bookings & Services Platform';
+  const officialLogoSvg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="44" height="44" style="border-radius:11px;flex-shrink:0">
+      <defs>
+        <linearGradient id="ph6OuterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#a78bfa"/>
+          <stop offset="100%" style="stop-color:#6d28d9"/>
+        </linearGradient>
+        <linearGradient id="ph6InnerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#7c3aed;stop-opacity:0.6"/>
+          <stop offset="100%" style="stop-color:#5b21b6;stop-opacity:0.8"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="6" width="180" height="180" rx="40" ry="40" fill="url(#ph6OuterGrad)"/>
+      <rect x="30" y="30" width="132" height="132" rx="27" ry="27" fill="url(#ph6InnerGrad)" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+      <g fill="white">
+        <rect x="63" y="67" width="67" height="22" rx="4" ry="4"/>
+        <rect x="63" y="67" width="22" height="60" rx="4" ry="4"/>
+      </g>
+    </svg>`;
   return `
     <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:3px solid #7c3aed;margin-bottom:20px">
-      <div>
-        <div class="brand-text" style="font-size:28px;font-weight:800;color:#7c3aed;letter-spacing:1px">${brandName}</div>
-        <div style="font-size:12px;color:#6b7280;margin-top:2px">${brandTag}</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        ${officialLogoSvg}
+        <div>
+          <div class="brand-text" style="font-size:28px;font-weight:800;color:#7c3aed;letter-spacing:1px">${brandName}</div>
+          <div style="font-size:12px;color:#6b7280;margin-top:2px">${brandTag}</div>
+        </div>
       </div>
       <div style="text-align:left;font-size:12px;color:#6b7280">
         <div style="font-weight:700;color:#1f2937;font-size:14px;margin-bottom:2px">${subtitle || ''}</div>
@@ -476,7 +498,7 @@ async function ph6_generateStatement(userId, days = 30) {
   const credits = tx.filter(t => t.type === 'credit').reduce((a, t) => a + (Number(t.amount) || 0), 0);
   const debits  = tx.filter(t => t.type === 'debit').reduce((a, t) => a + (Number(t.amount) || 0), 0);
   const net = credits - debits;
-  const closingBalance = Number(user.walletBalance || user.balance || 0);
+  const closingBalance = Number((AppData.wallets?.[userId]?.balance) ?? user.walletBalance ?? user.balance ?? 0);
   const openingBalance = closingBalance - net;
 
   // Build running-balance column

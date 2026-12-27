@@ -22,11 +22,19 @@ window.ph15_buildSnapshot = async function () {
   if (!u) return null;
   const orders = (AppData.orders || []).filter(o => o.customerId === u.uid);
   const ratings = (AppData.ratings || []).filter(r => r.customerId === u.uid);
-  // Wallet history
+  // Wallet history (canonical `transactions` + legacy `wallet_transactions`)
   let wallet = [];
   try {
-    const snap = await db.collection('wallet_transactions').where('uid', '==', u.uid).get();
-    wallet = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const [txSnap, legacySnap] = await Promise.all([
+      db.collection('transactions').where('uid', '==', u.uid).get().catch(() => ({ docs: [] })),
+      db.collection('wallet_transactions').where('uid', '==', u.uid).get().catch(() => ({ docs: [] }))
+    ]);
+    const merged = [
+      ...txSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+      ...legacySnap.docs.map(d => ({ id: d.id, ...d.data() }))
+    ];
+    const seen = new Set();
+    wallet = merged.filter(x => !seen.has(x.id) && seen.add(x.id));
   } catch (e) {}
   // Activity log
   let activity = [];

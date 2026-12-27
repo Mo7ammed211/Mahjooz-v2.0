@@ -98,7 +98,7 @@
   function browserNotify(title, body) {
     try {
       if (Notification.permission === 'granted') {
-        new Notification(title, { body, icon: '/icons/icon-192.png', dir: 'rtl', lang: 'ar' });
+        new Notification(title, { body, icon: '/icons/icon-192.svg', dir: 'rtl', lang: 'ar' });
       } else if (Notification.permission !== 'denied') {
         Notification.requestPermission().then(p => {
           if (p === 'granted') new Notification(title, { body, icon: '/icons/icon-192.png', dir: 'rtl', lang: 'ar' });
@@ -323,6 +323,17 @@
 
   /* ── تأكيد الرفض ──────────────────────────────────── */
   window.VA_confirmReject = function (orderId) {
+    const order = (window.AppData?.orders || []).find(o => o.id === orderId);
+    if (order?.isInspectionOrder && typeof window.insp_showRejectModal === 'function') {
+      VA_closeBanner();
+      window.insp_showRejectModal(orderId, 'provider');
+      return;
+    }
+    if (typeof window.RejApproval?.openRequestModal === 'function') {
+      VA_closeBanner();
+      window.RejApproval.openRequestModal(orderId, 'provider');
+      return;
+    }
     if (document.getElementById('va-reject-confirm')) return;
     ensureStyles();
 
@@ -382,6 +393,7 @@
     const id = doc.id;
 
     if (changeType === 'added') {
+      VA._lastStatus[id] = d.status;
       const createdMs = d.createdAt?.toMillis ? d.createdAt.toMillis() : 0;
       const tooOld    = createdMs && createdMs < VA.attachedAt - 1000;
       if (VA.seenIds.has(id) || tooOld) { VA.seenIds.add(id); return; }
@@ -393,7 +405,9 @@
       const amount   = d.total ? fmtAmount(d.total) : '';
       const isPending = d.status === 'pending_provider';
 
-      const title = isPending ? '🆕 طلب جديد يحتاج موافقتك!' : '📋 طلب جديد وصلك';
+      const title = isPending
+        ? (d.isInspectionOrder ? '🔍 طلب معاينة جديد يحتاج موافقتك!' : '🆕 طلب جديد يحتاج موافقتك!')
+        : (d.isInspectionOrder ? '🔍 طلب معاينة جديد وصلك' : '📋 طلب جديد وصلك');
       const sub   = `طلب #${orderNum} · ${customer} · ${service}${amount ? ' · ' + amount : ''}`;
 
       playChime();
@@ -411,7 +425,7 @@
         const uid = window.State?.currentUser?.uid;
         if (uid && typeof db !== 'undefined' && db?.collection) {
           db.collection('user_notifications').add({
-            uid, title, body: sub, type: 'success',
+            uid, userId: uid, title, body: sub, type: 'success',
             link: 'vendor', read: false,
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
           }).catch(() => {});
@@ -424,13 +438,25 @@
       VA._lastStatus[id] = newStatus;
 
       const statusLabels = {
-        cancelled:         '❌ تم إلغاء الطلب',
-        completed:         '✅ اكتمل الطلب',
-        delivered:         '📦 تم التسليم',
-        paid:              '💰 تم الدفع',
-        in_progress:       '🔄 الطلب قيد التنفيذ',
-        provider_accepted: '🔄 جاري البحث عن مندوب',
-        approved:          '✅ تم إتمام الطلب',
+        cancelled:                     '❌ تم إلغاء الطلب',
+        completed:                     '🎉 اكتمل الطلب وأُغلق بنجاح',
+        delivered:                     '📦 تم التسليم بنجاح',
+        paid:                          '💰 تم الدفع',
+        in_progress:                   '🔄 الطلب قيد التنفيذ',
+        provider_accepted:             '🔄 جاري البحث عن مندوب',
+        driver_accepted:               '🚗 قبِل المندوب الطلب وفي طريقه للاستلام',
+        going_to_provider:             '🏃 المندوب في طريقه إليك لاستلام الطلب',
+        picked_from_provider:          '📦 استلم المندوب الطلب منك',
+        going_to_customer:             '🛣️ المندوب في طريقه للعميل',
+        arrived_at_customer:           '📍 وصل المندوب لموقع العميل',
+        received_by_customer:          '🤝 استلم العميل الطلب بنجاح',
+        inspection_accepted_paid:      '💳 وافق العميل على المعاينة وسدد المتبقي',
+        inspection_rejected_returning: '↩️ رفض العميل المعاينة — المندوب راجع إليك',
+        returning_to_provider:         '↩️ المندوب في طريقه لإرجاع الطلب إليك',
+        at_provider_return:            '🏪 وصل المندوب لمحلك لإرجاع الطلب',
+        returned:                      '🔄 تم إرجاع الطلب وإغلاقه',
+        rejection_pending:             '⏳ طلب رفض معلق — بانتظار قرار الإدارة',
+        approved:                      '✅ تم تأكيد الطلب',
       };
 
       if (prevStatus && prevStatus !== newStatus && statusLabels[newStatus]) {

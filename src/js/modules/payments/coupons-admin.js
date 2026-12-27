@@ -31,6 +31,10 @@ window.ph14_loadCoupons = async function () {
   try {
     const snap = await db.collection('coupons').get();
     window.__ph14_coupons = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (typeof AppData !== 'undefined') {
+      AppData.coupons = window.__ph14_coupons;
+      AppData.cupons = window.__ph14_coupons;
+    }
   } catch (e) { window.__ph14_coupons = []; }
 };
 
@@ -56,15 +60,18 @@ window.ph14_renderCouponsAdmin = function () {
               <th>الاستخدامات</th><th>الحالة</th><th>إجراءات</th>
             </tr></thead>
             <tbody>${list.map(c => {
-              const uses = usedCount(c.id);
-              const expired = c.expiresAt && (c.expiresAt.seconds * 1000 < Date.now());
+              const uses = Math.max(Number(c.uses || 0), usedCount(c.id));
+              const expMs = c.expiresAt ? (c.expiresAt.seconds ? c.expiresAt.seconds * 1000 : new Date(c.expiresAt).getTime()) : null;
+              const expired = expMs && (expMs < Date.now());
               const maxed = c.maxUses && uses >= c.maxUses;
               const status = c.active === false ? '🚫 موقوف' : expired ? '⏰ منتهي' : maxed ? '🛑 مستنفد' : '✅ نشط';
-              const expDate = c.expiresAt ? new Date(c.expiresAt.seconds*1000).toLocaleDateString('ar-EG') : '∞';
+              const expDate = expMs ? new Date(expMs).toLocaleDateString('ar-EG') : '∞';
+              const kindNorm = (c.kind === 'percent' || c.type === 'percentage' || c.type === 'percent') ? 'percent' : 'fixed';
+              const valNorm = c.value != null ? c.value : (c.discountValue || 0);
               return `<tr>
                 <td><strong>${escHtml(c.code)}</strong></td>
-                <td>${c.kind === 'percent' ? 'نسبة %' : 'مبلغ ثابت'}</td>
-                <td>${c.value}${c.kind === 'percent' ? '%' : ' ر'}</td>
+                <td>${kindNorm === 'percent' ? 'نسبة %' : 'مبلغ ثابت'}</td>
+                <td>${valNorm}${kindNorm === 'percent' ? '%' : ' ر'}</td>
                 <td>${expDate}</td>
                 <td>${uses}${c.maxUses ? ` / ${c.maxUses}` : ''}</td>
                 <td>${status}</td>
@@ -172,16 +179,24 @@ window.ph14_validateAndApply = async function () {
   if (!code) { window.__ph14_appliedCoupon = null; if (summaryEl) summaryEl.innerHTML = ''; return; }
   // Lazy-load coupons if empty
   if (!window.__ph14_coupons || !window.__ph14_coupons.length) await ph14_loadCoupons();
-  const c = window.__ph14_coupons.find(x => x.code === code);
+  const c = window.__ph14_coupons.find(x => (x.code || '').toUpperCase() === code);
   if (!c || c.active === false) { window.__ph14_appliedCoupon = null; if (summaryEl) summaryEl.innerHTML = `<span style="color:#ef4444">${t('coupon_invalid')}</span>`; return; }
-  if (c.expiresAt && (c.expiresAt.seconds * 1000 < Date.now())) { window.__ph14_appliedCoupon = null; if (summaryEl) summaryEl.innerHTML = `<span style="color:#ef4444">${t('coupon_expired')}</span>`; return; }
-  const usesAll = (AppData.orders || []).filter(o => o.couponId === c.id).length;
+  const expMs = c.expiresAt ? (c.expiresAt.seconds ? c.expiresAt.seconds * 1000 : new Date(c.expiresAt).getTime()) : null;
+  if (expMs && expMs < Date.now()) { window.__ph14_appliedCoupon = null; if (summaryEl) summaryEl.innerHTML = `<span style="color:#ef4444">${t('coupon_expired')}</span>`; return; }
+  const mergedOrders = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
+  const usesAll = Math.max(Number(c.uses || 0), mergedOrders.filter(o => o.couponId === c.id).length);
   if (c.maxUses && usesAll >= c.maxUses) { window.__ph14_appliedCoupon = null; if (summaryEl) summaryEl.innerHTML = `<span style="color:#ef4444">${t('coupon_maxed')}</span>`; return; }
   const u = State.currentUser;
-  const usesByMe = (AppData.orders || []).filter(o => o.couponId === c.id && o.customerId === u.uid).length;
+  const usedByList = Array.isArray(c.usedBy) ? c.usedBy : [];
+  const usesByMe = Math.max(
+    usedByList.filter(uid => uid === u?.uid).length,
+    mergedOrders.filter(o => o.couponId === c.id && o.customerId === u?.uid).length
+  );
   if (c.maxPerUser && usesByMe >= c.maxPerUser) { window.__ph14_appliedCoupon = null; if (summaryEl) summaryEl.innerHTML = `<span style="color:#ef4444">${t('coupon_user_max')}</span>`; return; }
-  window.__ph14_appliedCoupon = c;
-  if (summaryEl) summaryEl.innerHTML = `<span style="color:#10b981">${t('coupon_applied')}: ${c.kind === 'percent' ? c.value + '%' : c.value + ' ر'} خصم</span>`;
+  const kindNorm = (c.kind === 'percent' || c.type === 'percentage' || c.type === 'percent') ? 'percent' : 'fixed';
+  const valNorm = Number(c.value != null ? c.value : (c.discountValue || 0));
+  window.__ph14_appliedCoupon = { ...c, kind: kindNorm, value: valNorm };
+  if (summaryEl) summaryEl.innerHTML = `<span style="color:#10b981">${t('coupon_applied')}: ${kindNorm === 'percent' ? valNorm + '%' : valNorm + ' ر'} خصم</span>`;
 };
 
 // Inject coupon input into booking modal — wrap openModal to detect bookings
@@ -218,20 +233,70 @@ window.ph14_validateAndApply = async function () {
   window.confirmBooking = async function (svcId) {
     const c = window.__ph14_appliedCoupon;
     if (!c) return __orig.apply(this, arguments);
-    // Wrap fsAdd one time to inject coupon discount into the order
+
+    const svc = (AppData.services || []).find(s => s.id === svcId);
+    const tier = window.__ph40_selectedTier;
+    const basePrice = tier ? Number(tier.price || 0) : Number(svc?.price || 0);
+    const minOrder = Number(c.minOrder || c.minOrderValue || 0);
+    if (minOrder > 0 && basePrice < minOrder) {
+      toast(`الحد الأدنى لاستخدام هذا الكوبون هو ${minOrder} ريال`, 'warning');
+      window.__ph14_appliedCoupon = null;
+      return __orig.apply(this, arguments);
+    }
+
+    const discount = c.kind === 'percent'
+      ? Math.round(basePrice * (Number(c.value || 0) / 100))
+      : Math.min(basePrice, Number(c.value || 0));
+
     const __origAdd = window.fsAdd;
+    const __origDeduct = window.deductWallet;
+    const __origBdeRecord = window.BankDepositEngine?.recordDepositSubmission;
+    let couponConsumed = false;
+
+    if (typeof __origDeduct === 'function') {
+      window.deductWallet = async function (uid, amount, note, orderId) {
+        const netAmount = Math.max(0, Number(amount || 0) - discount);
+        if (netAmount === 0) return true;
+        return __origDeduct.call(this, uid, netAmount, `${note} (خصم كوبون ${c.code})`, orderId);
+      };
+    }
+
+    if (window.BankDepositEngine && typeof __origBdeRecord === 'function') {
+      window.BankDepositEngine.recordDepositSubmission = async function (params) {
+        if (params && params.depositType === 'order_payment') {
+          params = { ...params, amount: Math.max(0, Number(params.amount || 0) - discount) };
+        }
+        return __origBdeRecord.call(this, params);
+      };
+    }
+
     window.fsAdd = async function (col, data) {
-      if (col === 'orders' && c) {
-        const base = data.servicePrice || 0;
-        const discount = c.kind === 'percent' ? Math.round(base * c.value / 100) : Math.min(base, c.value);
-        const newTotal = Math.max(0, (data.total || 0) - discount);
-        data = { ...data, couponId: c.id, couponCode: c.code, couponDiscount: discount, total: newTotal };
-        window.__ph14_appliedCoupon = null;
-        window.fsAdd = __origAdd;
+      if (col === 'orders' && !couponConsumed) {
+        couponConsumed = true;
+        const newTotal = Math.max(0, Number(data.total || 0) - discount);
+        data = { ...data, couponId: c.id, couponCode: c.code, couponDiscount: discount, couponAttribution: 'platform', total: newTotal };
+        const res = await __origAdd.call(this, col, data);
+        // تحديث عداد استخدام الكوبون ذرياً في قاعدة البيانات
+        try {
+          const uid = State.currentUser?.uid;
+          const upd = { uses: firebase.firestore.FieldValue.increment(1), updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+          if (uid) upd.usedBy = firebase.firestore.FieldValue.arrayUnion(uid);
+          await db.collection('coupons').doc(c.id).update(upd);
+          c.uses = (c.uses || 0) + 1;
+        } catch (err) { console.warn('[Coupon] Increment uses failed:', err); }
+        return res;
       }
       return __origAdd.call(this, col, data);
     };
-    return __orig.apply(this, arguments);
+
+    try {
+      return await __orig.apply(this, arguments);
+    } finally {
+      window.__ph14_appliedCoupon = null;
+      window.fsAdd = __origAdd;
+      if (__origDeduct) window.deductWallet = __origDeduct;
+      if (window.BankDepositEngine && __origBdeRecord) window.BankDepositEngine.recordDepositSubmission = __origBdeRecord;
+    }
   };
 })();
 

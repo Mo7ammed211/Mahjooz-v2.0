@@ -993,16 +993,17 @@
     const btn    = document.getElementById('wa-submit-btn');
 
     /* تحقق من المدخلات */
-    if (!amount || amount <= 0)     { toast('يرجى إدخال مبلغ صحيح أكبر من الصفر', 'error'); return; }
+    if (!Number.isFinite(amount) || amount <= 0) { toast('يرجى إدخال مبلغ صحيح أكبر من الصفر', 'error'); return; }
+    const cleanAmount = Math.round(amount * 100) / 100;
     if (!note)                       { toast('يرجى إدخال سبب العملية — مطلوب للتدقيق', 'error'); return; }
-    if (action === 'debit' && amount > balanceBefore) {
+    if (action === 'debit' && cleanAmount > balanceBefore) {
       toast(`الرصيد الحالي (${balanceBefore} ر.ي) أقل من المبلغ المطلوب خصمه`, 'error');
       return;
     }
 
     /* تأكيد مزدوج للمبالغ الكبيرة */
-    if (amount >= LARGE_AMOUNT_THRESHOLD) {
-      if (!confirm(`⚠️ تأكيد مزدوج مطلوب\n\nأنت على وشك ${action==='credit'?'إضافة':action==='debit'?'خصم':'تعيين'} ${amount} ريال\nالمستخدم: ${userName}\nالسبب: ${note}\n\nهل أنت متأكد تماماً؟`)) return;
+    if (cleanAmount >= LARGE_AMOUNT_THRESHOLD) {
+      if (!confirm(`⚠️ تأكيد مزدوج مطلوب\n\nأنت على وشك ${action==='credit'?'إضافة':action==='debit'?'خصم':'تعيين'} ${cleanAmount} ريال\nالمستخدم: ${userName}\nالسبب: ${note}\n\nهل أنت متأكد تماماً؟`)) return;
     }
 
     btn.disabled    = true;
@@ -1010,44 +1011,52 @@
 
     try {
       let balanceAfter = balanceBefore;
+      let actualBefore = balanceBefore;
+      const txType = action === 'credit' ? 'credit' : action === 'debit' ? 'debit' : 'admin_set';
 
       await db.runTransaction(async t => {
         const ref = db.collection('wallets').doc(uid);
         const doc = await t.get(ref);
-        const cur = doc.exists ? (doc.data().balance || 0) : 0;
+        const curRaw = doc.exists ? Number(doc.data().balance || 0) : 0;
+        const cur = Number.isFinite(curRaw) ? curRaw : 0;
+        actualBefore = cur;
 
         if (action === 'credit') {
-          balanceAfter = cur + amount;
-          t.set(ref, { balance: balanceAfter, uid }, { merge: true });
+          balanceAfter = Math.round((cur + cleanAmount) * 100) / 100;
         } else if (action === 'debit') {
-          if (cur < amount) throw new Error(`رصيد غير كافٍ: المتاح ${cur} ر.ي`);
-          balanceAfter = cur - amount;
-          t.set(ref, { balance: balanceAfter, uid }, { merge: true });
+          if (cur < cleanAmount) throw new Error(`رصيد غير كافٍ: المتاح ${cur} ر.ي`);
+          balanceAfter = Math.round((cur - cleanAmount) * 100) / 100;
         } else if (action === 'set') {
-          balanceAfter = amount;
-          t.set(ref, { balance: balanceAfter, uid }, { merge: true });
+          balanceAfter = cleanAmount;
         }
-      });
+        t.set(ref, {
+          balance: balanceAfter,
+          uid,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
 
-      /* تسجيل في جدول transactions */
-      const txType = action === 'credit' ? 'credit' : action === 'debit' ? 'debit' : 'admin_set';
-      await fsAdd('transactions', {
-        uid,
-        type:      txType,
-        amount,
-        note:      `[إداري] ${note}`,
-        adminUid:  State.currentUser?.uid,
-        adminName: State.currentUser?.displayName || State.currentUser?.email || '',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        /* تسجيل المعاملة ذرياً داخل نفس transaction */
+        const txRef = db.collection('transactions').doc();
+        t.set(txRef, {
+          uid,
+          type:          txType,
+          amount:        cleanAmount,
+          balanceBefore: actualBefore,
+          balanceAfter,
+          note:          `[إداري] ${note}`,
+          adminUid:      State.currentUser?.uid || null,
+          adminName:     State.currentUser?.displayName || State.currentUser?.email || '',
+          createdAt:     firebase.firestore.FieldValue.serverTimestamp(),
+        });
       });
 
       /* سجل التدقيق */
       await _writeAuditLog({
-        targetUid:   uid,
-        targetName:  userName,
+        targetUid:     uid,
+        targetName:    userName,
         action,
-        amount,
-        balanceBefore,
+        amount:        cleanAmount,
+        balanceBefore: actualBefore,
         balanceAfter,
         note,
       });

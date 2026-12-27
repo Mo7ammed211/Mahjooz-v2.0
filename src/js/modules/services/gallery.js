@@ -158,8 +158,8 @@ function renderServiceCard(s) {
 
   const activeOffer = typeof ph_getActiveOffer === 'function' ? ph_getActiveOffer(s.id) : null;
   const offerPct = activeOffer ? (activeOffer.discountPercent || (activeOffer.originalPrice > 0 ? Math.round(((activeOffer.originalPrice - activeOffer.discountedPrice) / activeOffer.originalPrice) * 100) : 0)) : 0;
-  const hasTiers = s.tiers && s.tiers.length > 0;
-  const minPrice = hasTiers ? Math.min(...s.tiers.map(t => t.price || 0)) : null;
+  const hasTiers = window.VariantsEngine ? window.VariantsEngine.hasVariants(s) : (s.tiers && s.tiers.length > 0);
+  const vSum = (hasTiers && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(s) : null;
 
   let waNum = '';
   if (cat?.section === 'bookings') {
@@ -174,17 +174,19 @@ function renderServiceCard(s) {
     ? `https://wa.me/${waNum}?text=${encodeURIComponent('أهلاً، أريد الاستفسار أكثر عن الخدمة: ' + s.name)}`
     : '';
 
-  const defaultPriceHtml = hasTiers
-    ? `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${minPrice.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
-    : (s.price
-      ? `<div class="ph-price-block"><span class="ph-price-num">${s.price.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
-      : `<div class="ph-price-block ph-price-on-contact">${isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل'}</div>`);
+  const defaultPriceHtml = window.VariantsEngine
+    ? window.VariantsEngine.renderCardPriceHtml(s, { emptyLabel: isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل' })
+    : (hasTiers
+        ? `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${Math.min(...s.tiers.map(t => t.price || 0)).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
+        : (s.price
+          ? `<div class="ph-price-block"><span class="ph-price-num">${s.price.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
+          : `<div class="ph-price-block ph-price-on-contact">${isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل'}</div>`));
 
   // ── نظام التنبيهات (ph48) ─────────────────────────────────────
   const alertBadgeHtml = typeof ph48_badgeHtml   === 'function' ? ph48_badgeHtml(s)   : '';
   const stockChipHtml  = typeof ph48_stockChipHtml === 'function' ? ph48_stockChipHtml(s) : '';
   const unavailHtml    = typeof ph48_unavailOverlayHtml === 'function' ? ph48_unavailOverlayHtml(s) : '';
-  const isAvail        = typeof ph48_isAvailable === 'function' ? ph48_isAvailable(s) : true;
+  const isAvail        = (typeof ph48_isAvailable === 'function' ? ph48_isAvailable(s) : true) && !(hasTiers && vSum && vSum.allOutOfStock);
 
   return `
   <div class="service-card" onclick="navigate('service',{id:'${s.id}'})" style="cursor:pointer;position:relative">
@@ -202,6 +204,7 @@ function renderServiceCard(s) {
     </div>
     <div class="service-body">
       <div class="service-name">${escHtml(s.name)}</div>
+      ${window.VariantsEngine ? window.VariantsEngine.renderCardBadgesHtml(s) : ''}
       ${stockChipHtml ? `<div style="margin-top:4px">${stockChipHtml}</div>` : ''}
       ${s.sku ? `<div style="display:inline-block;font-family:monospace;font-size:10.5px;font-weight:700;background:rgba(139,92,246,0.1);color:#8b5cf6;border:1px solid rgba(139,92,246,0.2);border-radius:4px;padding:1px 6px;margin-top:3px;letter-spacing:0.5px;">#${s.sku}</div>` : ''}
       <div class="service-provider">${region?`📍 ${escHtml(region.name)}`:''}</div>
@@ -259,17 +262,18 @@ function renderServiceDetail() {
   const mapsLink = (s.lat && s.lng) ? `https://www.google.com/maps?q=${s.lat},${s.lng}` : null;
 
   const isProf = cat?.section === 'professions' || cat?.section === 'services';
-  const hasTiers = s.tiers && s.tiers.length > 0;
-  const minPrice = hasTiers ? Math.min(...s.tiers.map(t => t.price || 0)) : null;
+  const hasTiers = window.VariantsEngine ? window.VariantsEngine.hasVariants(s) : (s.tiers && s.tiers.length > 0);
+  const vSumDetail = (hasTiers && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(s) : null;
+  const minPrice = vSumDetail ? vSumDetail.minPrice : (hasTiers ? Math.min(...s.tiers.map(t => t.price || 0)) : null);
   const priceDisp = hasTiers
-    ? `يبدأ من ${minPrice.toLocaleString('ar-YE')} ريال`
+    ? (vSumDetail && vSumDetail.hasUniformPrice ? `${minPrice.toLocaleString('ar-YE')} ريال` : `يبدأ من ${minPrice.toLocaleString('ar-YE')} ريال`)
     : (s.price ? s.price.toLocaleString('ar-YE') + ' ريال' : (isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل'));
 
   // ── نظام التنبيهات (ph48) ─────────────────────────────────────
   const alertBadgeHtml = typeof ph48_badgeHtml   === 'function' ? ph48_badgeHtml(s)   : '';
   const stockChipHtml  = typeof ph48_stockChipHtml === 'function' ? ph48_stockChipHtml(s) : '';
   const unavailHtml    = typeof ph48_unavailOverlayHtml === 'function' ? ph48_unavailOverlayHtml(s) : '';
-  const isAvail        = typeof ph48_isAvailable === 'function' ? ph48_isAvailable(s) : true;
+  const isAvail        = (typeof ph48_isAvailable === 'function' ? ph48_isAvailable(s) : true) && !(vSumDetail && vSumDetail.allOutOfStock);
 
   return `<div id="app-content">
     <div class="page-header">
@@ -321,14 +325,20 @@ function renderServiceDetail() {
 
         ${s.desc ? `<div class="svc-section"><h3>${t('description')}</h3><p>${escHtml(s.desc)}</p></div>` : ''}
 
-        ${hasTiers ? `
+        ${hasTiers ? (() => {
+          const vList = window.VariantsEngine ? window.VariantsEngine.getNormalizedVariants(s) : s.tiers;
+          const vGroups = window.VariantsEngine ? window.VariantsEngine.getOptionGroups(s) : [];
+          return `
         <div class="svc-section">
-          <h3>🏷️ فئات الخدمة والأسعار</h3>
+          <h3>🏷️ فئات ومواصفات الخدمة والأسعار</h3>
+          ${vGroups.length > 1 && window.VariantsEngine ? `
+            <div style="margin-bottom:10px">${window.VariantsEngine.renderCardBadgesHtml(s)}</div>
+          ` : ''}
           <div class="ph40-tier-cards-grid" style="margin-top:12px">
-            ${s.tiers.map((t, idx) => `
+            ${vList.map((t) => `
               <div class="ph40-tier-card-v2" style="cursor:default">
-                <div class="ph40-tcv2-icon">${t.icon || '🏷️'}</div>
-                <div class="ph40-tcv2-name">${escHtml(t.name)}</div>
+                ${t.imageBase64 ? `<img src="${t.imageBase64}" style="width:48px;height:48px;border-radius:10px;object-fit:cover">` : `<div class="ph40-tcv2-icon">${t.icon || '🏷️'}</div>`}
+                <div class="ph40-tcv2-name">${escHtml(t.label || t.name)}</div>
                 ${t.desc ? `<div class="ph40-tcv2-desc">${escHtml(t.desc)}</div>` : ''}
                 <div class="ph40-tcv2-price-row">
                   <span class="ph40-tcv2-price">${(t.price || 0).toLocaleString('ar-YE')}</span>
@@ -342,7 +352,8 @@ function renderServiceDetail() {
               </div>
             `).join('')}
           </div>
-        </div>` : ''}
+        </div>`;
+        })() : ''}
 
         <div class="svc-section">
           <h3>📞 التواصل</h3>
@@ -485,7 +496,7 @@ function globalSearch() {
   const out = document.getElementById('search-results');
   if (!q) { out.innerHTML = ''; out.classList.remove('show'); return; }
   const score = (s) => {
-    const txt = `${s.name} ${s.provider||''} ${s.desc||''}`.toLowerCase();
+    const txt = `${s.name} ${s.desc||''}`.toLowerCase();
     if (txt.startsWith(q)) return 3;
     if (txt.includes(' '+q)) return 2;
     if (txt.includes(q)) return 1;
