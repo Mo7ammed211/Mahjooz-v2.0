@@ -39,6 +39,7 @@
   add('amount_to_credit', 'مبلغ الإضافة (ريال)', 'Amount to credit (YER)');
   add('amount_to_debit', 'مبلغ الخصم (ريال)', 'Amount to debit (YER)');
   add('reason', 'السبب', 'Reason');
+  add('staff_workspace_nav', 'لوحة العمل', 'Workspace');
   if (typeof applyLang === 'function') applyLang();
 })();
 
@@ -760,11 +761,11 @@ window.renderNavbar = function () {
     const active = State.currentPage === 'admin' ? ' active' : '';
     html = html.replace(
       /<div class="nav-links[^"]*">[\s\S]*?<\/div>/,
-      `<div class="nav-links nav-links-desktop"><button class="nav-link${active}" onclick="navigate('admin')"><span>لوحة العمل</span></button></div>`
+      `<div class="nav-links nav-links-desktop"><button class="nav-link${active}" onclick="navigate('admin')"><span>${t('staff_workspace_nav')}</span></button></div>`
     );
     html = html.replace(
       /<nav class="drawer-nav">[\s\S]*?<\/nav>/,
-      `<nav class="drawer-nav"><button class="drawer-link${active}" onclick="navigate('admin');closeDrawer()"><span>لوحة العمل</span></button></nav>`
+      `<nav class="drawer-nav"><button class="drawer-link${active}" onclick="navigate('admin');closeDrawer()"><span>${t('staff_workspace_nav')}</span></button></nav>`
     );
   }
   return html;
@@ -1155,9 +1156,14 @@ window.renderAdminDeliveryPricing = function() {
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;flex-wrap:wrap;gap:12px">
       <div>
         <h2 style="margin:0;font-family:'Cairo',sans-serif;font-weight:800;font-size:22px">🚚 أسعار التوصيل</h2>
-        <p style="color:var(--text-muted);font-size:13px;margin:6px 0 0">اختر نوع المركبة لإدارة مناطقها وأسعارها</p>
+        <p style="color:var(--text-muted);font-size:13px;margin:6px 0 0">اضبط التسعير التلقائي/الهجين بالمسافة والشرائح، أو اختر نوع المركبة لإدارة مساراتها اليدوية</p>
       </div>
     </div>
+
+    ${typeof window.dp_renderAutoPricingPanel === 'function' ? (() => {
+      setTimeout(() => { try { window.dp_updateSimulator && window.dp_updateSimulator(); } catch(_) {} }, 80);
+      return window.dp_renderAutoPricingPanel();
+    })() : ''}
 
     ${vehicleTypes.length === 0 ? `
       <div style="text-align:center;padding:80px 20px;background:rgba(139,92,246,0.03);border:2px dashed rgba(139,92,246,0.15);border-radius:20px">

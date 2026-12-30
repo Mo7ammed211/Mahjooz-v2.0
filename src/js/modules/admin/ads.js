@@ -66,14 +66,15 @@ window.renderAdminAds = function () {
       totalClicks: ads.reduce((s, a) => s + (a.clicks || 0), 0)
     };
 
-    const i18n = (typeof I18N !== 'undefined' && I18N.ar) ? I18N.ar : {};
+    const _langKey = (typeof getLang === 'function') ? getLang() : 'ar';
+    const i18n = (typeof I18N !== 'undefined' && I18N[_langKey]) ? I18N[_langKey] : {};
 
     // ── Header ──
     let h = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px">
       <div style="display:flex;align-items:center;gap:12px">
-        <h2>📢 ${i18n.ads_management || 'إدارة الإعلانات'}</h2>
-        <span class="badge badge-teal">${totals.active} نشط</span>
+        <h2>📢 ${typeof t === 'function' ? t('ads_management') : (i18n.ads_management || 'إدارة الإعلانات')}</h2>
+        <span class="badge badge-teal">${totals.active} ${typeof t === 'function' ? t('active') : 'نشط'}</span>
       </div>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
         <input type="text" class="form-control" id="admin-ads-search"

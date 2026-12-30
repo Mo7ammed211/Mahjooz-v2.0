@@ -30,12 +30,12 @@
   .wsec-gate {
     max-width: 420px;
     margin: 60px auto;
-    background: var(--card-bg, #1e1e2e);
+    background: var(--card-bg);
     border: 2px solid rgba(124,58,237,0.3);
     border-radius: 20px;
     padding: 36px 32px;
     text-align: center;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    box-shadow: var(--shadow-lg);
     font-family: 'Cairo', sans-serif;
   }
   .wsec-gate-icon { font-size: 48px; margin-bottom: 12px; }
@@ -43,7 +43,7 @@
   .wsec-gate-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 24px; }
   .wsec-gate-input {
     width: 100%;
-    background: var(--input-bg, #12121f);
+    background: var(--input-bg);
     border: 1.5px solid var(--border);
     border-radius: 12px;
     padding: 12px 16px;
@@ -217,7 +217,7 @@
 
   .wsec-modal-input {
     width: 100%;
-    background: var(--input-bg, #12121f);
+    background: var(--input-bg);
     border: 1.5px solid var(--border);
     border-radius: 10px;
     padding: 11px 14px;
@@ -314,12 +314,12 @@
   }
   .wsec-audit-table td {
     padding: 10px 12px;
-    border-bottom: 1px solid rgba(255,255,255,0.04);
+    border-bottom: 1px solid var(--subtle-divider, rgba(255,255,255,0.06));
     color: var(--text);
     vertical-align: middle;
   }
   .wsec-audit-table tr:last-child td { border-bottom: none; }
-  .wsec-audit-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .wsec-audit-table tr:hover td { background: var(--table-hover, rgba(255,255,255,0.02)); }
 
   .wsec-badge {
     display: inline-flex;
@@ -434,10 +434,10 @@
     left: 24px;
     width: 360px;
     max-height: 520px;
-    background: var(--card-bg, #1a1a2e);
+    background: var(--card-bg);
     border: 1.5px solid rgba(124,58,237,0.35);
     border-radius: 18px;
-    box-shadow: 0 16px 60px rgba(0,0,0,0.45);
+    box-shadow: var(--shadow-lg);
     z-index: 8400;
     display: none;
     flex-direction: column;
@@ -502,7 +502,7 @@
 
   /* ── بطاقة الإشعار الواحد ── */
   .wsec-alert-card {
-    background: var(--card-bg, #1e1e2e);
+    background: var(--card-bg);
     border: 1.5px solid var(--border);
     border-radius: 12px;
     padding: 12px 14px;
@@ -629,9 +629,38 @@
     return icons[u?.role] || '👤';
   }
 
-  function _walletBalance(uid) {
+  function _walletBalance(uid, code = 'YER_NEW') {
     const w = AppData.wallets && AppData.wallets[uid];
-    return w ? (w.balance || 0) : 0;
+    if (!w) return 0;
+    if (window.CurrencyEngine && typeof window.CurrencyEngine.getWalletBalance === 'function') {
+      return window.CurrencyEngine.getWalletBalance(w, code);
+    }
+    return w.balance || 0;
+  }
+
+  function _walletTotalBase(uid) {
+    const w = AppData.wallets && AppData.wallets[uid];
+    if (!w) return 0;
+    if (window.CurrencyEngine && typeof window.CurrencyEngine.getTotalInBase === 'function') {
+      return window.CurrencyEngine.getTotalInBase(w);
+    }
+    return w.balance || 0;
+  }
+
+  function _walletSummaryBadges(uid) {
+    const w = AppData.wallets && AppData.wallets[uid];
+    if (!window.CurrencyEngine) {
+      const b = _walletBalance(uid);
+      return `<div class="wsec-user-balance ${b === 0 ? 'zero' : ''}">${b.toLocaleString('ar-YE')} ر.ي</div>`;
+    }
+    const bals = window.CurrencyEngine.getWalletAllBalances(w, { includeOrphans: true });
+    const nonZero = Object.entries(bals).filter(([, v]) => v > 0);
+    if (!nonZero.length) {
+      return `<div class="wsec-user-balance zero">0 ر.ي جديد</div>`;
+    }
+    return `<div style="margin-right:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px">${nonZero.map(([code, val]) =>
+      `<span class="wsec-user-balance" style="font-size:12px;margin-right:0">${_esc(window.CurrencyEngine.formatAmount(val, code))}</span>`
+    ).join('')}</div>`;
   }
 
   /* ══════════════════════════════════════════════════════════
@@ -647,6 +676,7 @@
         targetUid:        data.targetUid    || '',
         targetName:       data.targetName   || '',
         action:           data.action       || 'unknown',
+        currency:         data.currency     || 'YER_NEW',
         amount:           data.amount       || 0,
         balanceBefore:    data.balanceBefore ?? null,
         balanceAfter:     data.balanceAfter  ?? null,
@@ -794,9 +824,19 @@
       return bBal - aBal;
     });
 
-    /* ملخص إجمالي */
+    /* ملخص إجمالي متعدد العملات */
     let totalBalance = 0;
-    users.forEach(u => { totalBalance += _walletBalance(u.uid || u.id); });
+    const totalsByCur = {};
+    users.forEach(u => {
+      const uid = u.uid || u.id;
+      totalBalance += _walletTotalBase(uid);
+      if (window.CurrencyEngine) {
+        const bals = window.CurrencyEngine.getWalletAllBalances(AppData.wallets?.[uid], { includeOrphans: true });
+        Object.entries(bals).forEach(([c, v]) => {
+          totalsByCur[c] = (totalsByCur[c] || 0) + (Number(v) || 0);
+        });
+      }
+    });
 
     const sessionLeft = Math.max(0, Math.ceil((SESSION_AUTH_TTL - (Date.now() - _lastAuthTime)) / 60000));
 
@@ -824,16 +864,19 @@
       <!-- ملخص -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:22px">
         <div style="background:rgba(16,185,129,0.07);border:1.5px solid rgba(16,185,129,0.2);border-radius:14px;padding:16px;text-align:center">
-          <div style="font-size:24px;font-weight:900;color:#10b981">${totalBalance.toLocaleString('ar-YE')}</div>
-          <div style="font-size:11px;color:var(--text-muted)">إجمالي أرصدة المحافظ (ريال)</div>
+          <div style="font-size:22px;font-weight:900;color:#10b981">≈ ${Math.round(totalBalance).toLocaleString('en-US')}</div>
+          <div style="font-size:11px;color:var(--text-muted)">المعادل التقديري (ر.ي جديد)</div>
         </div>
-        <div style="background:rgba(124,58,237,0.07);border:1.5px solid rgba(124,58,237,0.2);border-radius:14px;padding:16px;text-align:center">
-          <div style="font-size:24px;font-weight:900;color:#a78bfa">${users.length}</div>
-          <div style="font-size:11px;color:var(--text-muted)">إجمالي المستخدمين</div>
-        </div>
+        ${window.CurrencyEngine ? window.CurrencyEngine.getAllCurrenciesNormalized().map(c => {
+          const tVal = totalsByCur[c.code] || 0;
+          return `<div style="background:var(--surface2,rgba(255,255,255,0.03));border:1.5px solid var(--border);border-radius:14px;padding:14px;text-align:center">
+            <div style="font-size:18px;font-weight:900;color:${tVal>0?'#10b981':'var(--text-muted)'}">${_esc(window.CurrencyEngine.formatAmount(tVal, c.code))}</div>
+            <div style="font-size:11px;color:var(--text-muted)">${_esc(c.flag)} ${_esc(c.name)}</div>
+          </div>`;
+        }).join('') : ''}
         <div style="background:rgba(251,191,36,0.07);border:1.5px solid rgba(251,191,36,0.2);border-radius:14px;padding:16px;text-align:center">
-          <div style="font-size:24px;font-weight:900;color:#fbbf24">${users.filter(u => _walletBalance(u.uid||u.id) > 0).length}</div>
-          <div style="font-size:11px;color:var(--text-muted)">محافظ نشطة (رصيد > 0)</div>
+          <div style="font-size:22px;font-weight:900;color:#fbbf24">${users.filter(u => _walletTotalBase(u.uid||u.id) > 0).length}</div>
+          <div style="font-size:11px;color:var(--text-muted)">محافظ نشطة</div>
         </div>
       </div>
 
@@ -857,7 +900,6 @@
     return filtered.map(u => {
       const uid     = u.uid || u.id;
       const name    = _esc(u.displayName || u.name || u.email || '—');
-      const balance = _walletBalance(uid);
       return `
       <div class="wsec-user-card" onclick="${canEdit ? `wsecOpenAdjust('${uid}')` : ''}">
         <div class="wsec-user-avatar">${_userAvatar(u)}</div>
@@ -865,9 +907,7 @@
           <div class="wsec-user-name">${name}</div>
           <div class="wsec-user-role">${_roleName(u.role)}</div>
         </div>
-        <div class="wsec-user-balance ${balance === 0 ? 'zero' : ''}">
-          ${balance.toLocaleString('ar-YE')} ر.ي
-        </div>
+        ${_walletSummaryBadges(uid)}
       </div>`;
     }).join('');
   }
@@ -882,37 +922,49 @@
       if (!q) return true;
       const name = (u.displayName || u.name || u.email || '').toLowerCase();
       return name.includes(q);
-    }).sort((a, b) => _walletBalance(b.uid||b.id) - _walletBalance(a.uid||a.id));
+    }).sort((a, b) => _walletTotalBase(b.uid||b.id) - _walletTotalBase(a.uid||a.id));
     return _renderUserList(filtered, canEdit);
   };
 
   /* ══════════════════════════════════════════════════════════
      نافذة تعديل محفظة مستخدم محدد
   ══════════════════════════════════════════════════════════ */
-  window.wsecOpenAdjust = function (uid) {
+  window.wsecOpenAdjust = function (uid, initialCurrency = 'YER_NEW') {
     if (!_isSessionValid()) {
-      wsecShowGate(() => wsecOpenAdjust(uid));
+      wsecShowGate(() => wsecOpenAdjust(uid, initialCurrency));
       return;
     }
 
+    const _ce     = window.CurrencyEngine;
+    const cur     = _ce ? _ce.normalizeCurrencyCode(initialCurrency) : 'YER_NEW';
     const user    = (AppData.users || []).find(u => (u.uid || u.id) === uid);
     const name    = user ? (user.displayName || user.name || user.email || '—') : uid;
-    const balance = _walletBalance(uid);
-    const isLarge = balance >= LARGE_AMOUNT_THRESHOLD;
+    const balance = _walletBalance(uid, cur);
+    const fmtBal  = _ce ? _ce.formatAmount(balance, cur) : `${balance.toLocaleString('ar-YE')} ريال`;
+    const thresholdForCur = _ce ? _ce.getThresholdInCurrency(LARGE_AMOUNT_THRESHOLD, cur) : LARGE_AMOUNT_THRESHOLD;
+    const isLarge = balance >= thresholdForCur;
 
     openModal(`
     <div class="modal-header">
       <div>
-        <h2 class="modal-title">💰 تعديل محفظة</h2>
+        <h2 class="modal-title">💰 تعديل محفظة (متعدد العملات)</h2>
         <p style="font-size:12px;color:var(--text-muted);margin:0">${_esc(name)}</p>
       </div>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
 
+    <!-- اختيار العملة -->
+    <div class="wsec-modal-section">
+      <span class="wsec-modal-label">💱 العملة</span>
+      <select class="wsec-modal-input" id="wa-currency" onchange="wsecOnCurrencyChange('${uid}', this.value)">
+        ${_ce ? _ce.renderCurrencyOptions(cur, { forAdmin: true }) : `<option value="YER_NEW" selected>🇾🇪 ريال يمني جديد (YER_NEW)</option>`}
+      </select>
+    </div>
+
     <!-- الرصيد الحالي -->
     <div class="wsec-balance-display">
-      <div class="wsec-balance-num">${balance.toLocaleString('ar-YE')} <span style="font-size:14px;color:var(--text-muted)">ريال</span></div>
-      <div class="wsec-balance-label">الرصيد الحالي</div>
+      <div class="wsec-balance-num" id="wa-cur-balance">${_esc(fmtBal)}</div>
+      <div class="wsec-balance-label">الرصيد الحالي لهذه العملة</div>
     </div>
 
     <!-- اختيار نوع العملية -->
@@ -933,7 +985,7 @@
 
     <!-- المبلغ -->
     <div class="wsec-modal-section">
-      <span class="wsec-modal-label">المبلغ (ريال)</span>
+      <span class="wsec-modal-label">المبلغ</span>
       <input class="wsec-modal-input" id="wa-amount" type="number" min="0" step="0.01"
              placeholder="0.00" oninput="wsecCheckLarge(this.value)" />
     </div>
@@ -951,14 +1003,25 @@
     </div>
 
     <button class="wsec-submit-btn credit" id="wa-submit-btn"
-            onclick="wsecSubmitAdjust('${uid}', '${_esc(name)}', ${balance})">
+            onclick="wsecSubmitAdjust('${uid}', '${_esc(name)}')">
       ✅ تنفيذ العملية
     </button>
     <p style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:10px">
-      🛡️ ستُسجَّل هذه العملية باسمك في سجل التدقيق الدائم
+      🛡️ ستُسجَّل هذه العملية باسمك مع رمز العملة في سجل التدقيق الدائم
     </p>`, 'md');
 
     window._wsecCurrentAction = 'credit';
+    window._wsecCurrentCurrency = cur;
+  };
+
+  window.wsecOnCurrencyChange = function (uid, cur) {
+    const _ce = window.CurrencyEngine;
+    const norm = _ce ? _ce.normalizeCurrencyCode(cur) : cur;
+    window._wsecCurrentCurrency = norm;
+    const bal = _walletBalance(uid, norm);
+    const el = document.getElementById('wa-cur-balance');
+    if (el) el.textContent = _ce ? _ce.formatAmount(bal, norm) : `${bal.toLocaleString('ar-YE')} ر.ي`;
+    wsecCheckLarge(document.getElementById('wa-amount')?.value || 0);
   };
 
   window.wsecSelectAction = function (action) {
@@ -977,15 +1040,25 @@
 
   window.wsecCheckLarge = function (val) {
     const warn = document.getElementById('wa-large-warn');
-    if (warn) warn.style.display = (parseFloat(val) >= LARGE_AMOUNT_THRESHOLD) ? 'flex' : 'none';
+    const cur = window._wsecCurrentCurrency || document.getElementById('wa-currency')?.value || 'YER_NEW';
+    const thresh = window.CurrencyEngine
+      ? window.CurrencyEngine.getThresholdInCurrency(LARGE_AMOUNT_THRESHOLD, cur)
+      : LARGE_AMOUNT_THRESHOLD;
+    if (warn) warn.style.display = (parseFloat(val) >= thresh) ? 'flex' : 'none';
   };
 
-  window.wsecSubmitAdjust = async function (uid, userName, balanceBefore) {
+  window.wsecSubmitAdjust = async function (uid, userName) {
     if (!_isSessionValid()) {
       closeModal();
       wsecShowGate(() => wsecOpenAdjust(uid));
       return;
     }
+
+    const _ce    = window.CurrencyEngine;
+    const base   = _ce ? _ce.BASE_CODE : 'YER_NEW';
+    const cur    = _ce ? _ce.normalizeCurrencyCode(document.getElementById('wa-currency')?.value || window._wsecCurrentCurrency || base) : 'YER_NEW';
+    const fmt    = (val) => _ce ? _ce.formatAmount(val, cur) : `${Number(val).toLocaleString('ar-YE')} ر.ي`;
+    const balanceBefore = _walletBalance(uid, cur);
 
     const action = window._wsecCurrentAction || 'credit';
     const amount = parseFloat(document.getElementById('wa-amount')?.value || '0');
@@ -997,13 +1070,14 @@
     const cleanAmount = Math.round(amount * 100) / 100;
     if (!note)                       { toast('يرجى إدخال سبب العملية — مطلوب للتدقيق', 'error'); return; }
     if (action === 'debit' && cleanAmount > balanceBefore) {
-      toast(`الرصيد الحالي (${balanceBefore} ر.ي) أقل من المبلغ المطلوب خصمه`, 'error');
+      toast(`الرصيد الحالي (${fmt(balanceBefore)}) أقل من المبلغ المطلوب خصمه`, 'error');
       return;
     }
 
-    /* تأكيد مزدوج للمبالغ الكبيرة */
-    if (cleanAmount >= LARGE_AMOUNT_THRESHOLD) {
-      if (!confirm(`⚠️ تأكيد مزدوج مطلوب\n\nأنت على وشك ${action==='credit'?'إضافة':action==='debit'?'خصم':'تعيين'} ${cleanAmount} ريال\nالمستخدم: ${userName}\nالسبب: ${note}\n\nهل أنت متأكد تماماً؟`)) return;
+    /* تأكيد مزدوج للمبالغ الكبيرة (مقيّم نسبياً حسب العملة!) */
+    const thresh = _ce ? _ce.getThresholdInCurrency(LARGE_AMOUNT_THRESHOLD, cur) : LARGE_AMOUNT_THRESHOLD;
+    if (cleanAmount >= thresh) {
+      if (!confirm(`⚠️ تأكيد مزدوج مطلوب\n\nأنت على وشك ${action==='credit'?'إضافة':action==='debit'?'خصم':'تعيين'} ${fmt(cleanAmount)}\nالمستخدم: ${userName}\nالسبب: ${note}\n\nهل أنت متأكد تماماً؟`)) return;
     }
 
     btn.disabled    = true;
@@ -1017,20 +1091,26 @@
       await db.runTransaction(async t => {
         const ref = db.collection('wallets').doc(uid);
         const doc = await t.get(ref);
-        const curRaw = doc.exists ? Number(doc.data().balance || 0) : 0;
-        const cur = Number.isFinite(curRaw) ? curRaw : 0;
-        actualBefore = cur;
+        const data = doc.exists ? doc.data() : { balance: 0, balances: { [base]: 0 } };
+        const balances = { ...(data.balances || {}) };
+        if (balances[base] === undefined) balances[base] = Math.round((Number(data.balance || 0)) * 100) / 100;
+        const curRaw = Number(balances[cur] ?? 0);
+        const curVal = Number.isFinite(curRaw) ? curRaw : 0;
+        actualBefore = curVal;
 
         if (action === 'credit') {
-          balanceAfter = Math.round((cur + cleanAmount) * 100) / 100;
+          balanceAfter = Math.round((curVal + cleanAmount) * 100) / 100;
         } else if (action === 'debit') {
-          if (cur < cleanAmount) throw new Error(`رصيد غير كافٍ: المتاح ${cur} ر.ي`);
-          balanceAfter = Math.round((cur - cleanAmount) * 100) / 100;
+          if (curVal < cleanAmount) throw new Error(`رصيد غير كافٍ: المتاح ${fmt(curVal)}`);
+          balanceAfter = Math.round((curVal - cleanAmount) * 100) / 100;
         } else if (action === 'set') {
           balanceAfter = cleanAmount;
         }
+        balances[cur] = balanceAfter;
+
         t.set(ref, {
-          balance: balanceAfter,
+          balance: Number(balances[base] || 0),
+          balances,
           uid,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
         }, { merge: true });
@@ -1040,6 +1120,7 @@
         t.set(txRef, {
           uid,
           type:          txType,
+          currency:      cur,
           amount:        cleanAmount,
           balanceBefore: actualBefore,
           balanceAfter,
@@ -1055,6 +1136,7 @@
         targetUid:     uid,
         targetName:    userName,
         action,
+        currency:      cur,
         amount:        cleanAmount,
         balanceBefore: actualBefore,
         balanceAfter,
@@ -1062,14 +1144,15 @@
       });
 
       /* تحديث AppData محلياً */
-      if (AppData.wallets) {
+      if (_ce) _ce.syncLocalWallet(uid, cur, balanceAfter);
+      else if (AppData.wallets) {
         if (!AppData.wallets[uid]) AppData.wallets[uid] = { uid };
         AppData.wallets[uid].balance = balanceAfter;
       }
 
       closeModal();
       const actionLabel = { credit:'✅ تمت إضافة', debit:'✅ تم خصم', set:'✅ تم تعيين' }[action];
-      toast(`${actionLabel} ${amount.toLocaleString('ar-YE')} ريال من محفظة ${userName}`, 'success');
+      toast(`${actionLabel} ${fmt(cleanAmount)} لمحفظة ${userName}`, 'success');
 
       /* إعادة رسم الصفحة */
       await render();
@@ -1081,6 +1164,7 @@
         targetUid:  uid,
         targetName: userName,
         action:     `${action}_failed`,
+        currency:   cur,
         amount,
         note:       `فشل: ${err.message}`,
       });
@@ -1206,7 +1290,7 @@
       <td>${actionLabel[log.action] || `<span class="wsec-badge view">${_esc(log.action)}</span>`}</td>
       <td>${log.targetName ? _esc(log.targetName) : '<span style="color:var(--text-muted)">—</span>'}</td>
       <td style="font-weight:800;color:${log.action==='credit'?'#10b981':log.action==='debit'?'#ef4444':'#a78bfa'}">
-        ${log.amount ? `${log.amount.toLocaleString('ar-YE')} ر.ي` : '—'}
+        ${log.amount ? (window.CurrencyEngine ? _esc(window.CurrencyEngine.formatAmount(log.amount, log.currency || 'YER_NEW')) : `${log.amount.toLocaleString('ar-YE')} ر.ي`) : '—'}
       </td>
       <td style="font-size:11px;color:var(--text-muted)">
         ${log.balanceBefore != null ? log.balanceBefore.toLocaleString('ar-YE') : '—'}
@@ -1317,7 +1401,7 @@
         <td style="padding:7px 10px;font-size:11px;font-weight:700;color:${clr};border-bottom:1px solid #f3f4f6">${actionText[log.action] || log.action}</td>
         <td style="padding:7px 10px;font-size:12px;border-bottom:1px solid #f3f4f6">${_esc(log.targetName || '—')}</td>
         <td style="padding:7px 10px;font-size:12px;font-weight:800;color:${clr};text-align:center;border-bottom:1px solid #f3f4f6">
-          ${log.amount ? log.amount.toLocaleString('ar-YE') + ' ر.ي' : '—'}
+          ${log.amount ? (window.CurrencyEngine ? _esc(window.CurrencyEngine.formatAmount(log.amount, log.currency || 'YER_NEW')) : (log.amount.toLocaleString('ar-YE') + ' ر.ي')) : '—'}
         </td>
         <td style="padding:7px 10px;font-size:11px;color:#6b7280;border-bottom:1px solid #f3f4f6">
           ${log.balanceBefore != null ? log.balanceBefore.toLocaleString('ar-YE') : '—'}
@@ -1511,11 +1595,14 @@
     /* تحديث الجرس الموحد إن وُجد */
     if (typeof window.__unifiedNotif === 'undefined') return;
     const seen = _getSeenIds();
+    const fmtAlertAmt = (rec) => window.CurrencyEngine
+      ? window.CurrencyEngine.formatAmount(rec.amount || 0, rec.currency || 'YER_NEW')
+      : `${(rec.amount || 0).toLocaleString('ar-YE')} ر.ي`;
     const walletItems = _alertsStore.map(a => {
       const m = _alertMeta(a.action);
       return {
         icon:   m.icon,
-        title:  `${m.label} — ${(a.amount || 0).toLocaleString('ar-YE')} ر.ي`,
+        title:  `${m.label} — ${fmtAlertAmt(a)}`,
         sub:    [a.targetName, a.adminName].filter(Boolean).join(' · '),
         time:   _fmtTs(a.timestamp),
         nav:    'wallet_audit',
@@ -1524,7 +1611,7 @@
     });
     const purchaseItems = _purchaseAlertsStore.map(a => ({
       icon:   '🏦',
-      title:  `إيداع/شراء كبير — ${(a.amount || 0).toLocaleString('ar-YE')} ر.ي`,
+      title:  `إيداع/شراء كبير — ${fmtAlertAmt(a)}`,
       sub:    a.customerName || '—',
       time:   _fmtTs(a.createdAt || a.timestamp),
       nav:    'wallet',
@@ -1575,7 +1662,7 @@
       <div class="wsec-ta-body">
         <div class="wsec-ta-title">${m.label}</div>
         <div class="wsec-ta-amount" style="color:${m.color}">
-          ${alert.amount?.toLocaleString('ar-YE') || '—'} ر.ي
+          ${alert.amount != null ? (window.CurrencyEngine ? _esc(window.CurrencyEngine.formatAmount(alert.amount, alert.currency || 'YER_NEW')) : `${alert.amount.toLocaleString('ar-YE')} ر.ي`) : '—'}
         </div>
         <div class="wsec-ta-meta">
           ${_esc(alert.targetName || '—')} · بواسطة: ${_esc(alert.adminName || '—')}
@@ -1633,7 +1720,7 @@
             <div class="wsec-alert-icon">${m.icon}</div>
             <div class="wsec-alert-body">
               <div class="wsec-alert-title">${m.label}</div>
-              <div class="wsec-alert-amount ${m.cls}">${(a.amount||0).toLocaleString('ar-YE')} ر.ي</div>
+              <div class="wsec-alert-amount ${m.cls}">${window.CurrencyEngine ? _esc(window.CurrencyEngine.formatAmount(a.amount || 0, a.currency || 'YER_NEW')) : `${(a.amount||0).toLocaleString('ar-YE')} ر.ي`}</div>
               <div class="wsec-alert-meta">${nameRow}</div>
               <div class="wsec-alert-meta">${_fmtTs(a.timestamp || a.createdAt)}</div>
               ${a.note ? `<div class="wsec-alert-meta" style="color:var(--text)">${_esc(a.note)}</div>` : ''}

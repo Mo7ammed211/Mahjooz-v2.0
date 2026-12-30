@@ -43,6 +43,12 @@ service cloud.firestore {
       return userRole() in ['vendor', 'provider', 'tech'];
     }
 
+    function isDocOwner(data) {
+      return data.get('vendorId', '') == request.auth.uid
+          || data.get('ownerId', '') == request.auth.uid
+          || data.get('providerUid', '') == request.auth.uid;
+    }
+
     function isDriver() {
       return userRole() == 'driver';
     }
@@ -94,13 +100,18 @@ service cloud.firestore {
     match /ddb_entries/{id}             { allow read: if isAdminOrStaff(); allow write: if isAdminOrStaff(); }
     match /ads/{id}                     { allow read: if true; allow write: if isAdminOrStaff(); }
     match /banners/{id}                 { allow read: if true; allow write: if isAdminOrStaff(); }
-    match /offers/{id}                  { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /offers/{id} {
+      allow read: if true;
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() || (isVendorOrProvider() && isDocOwner(resource.data));
+    }
     match /pages/{id}                   { allow read: if true; allow write: if isAdminOrStaff(); }
     match /signup_fields/{id}           { allow read: if true; allow write: if isAdmin(); }
     match /payment_methods/{id}         { allow read: if true; allow write: if isAdmin(); }
     match /bank_accounts/{id}           { allow read: if true; allow write: if isAdmin(); }
     match /app_settings/{id}            { allow read: if true; allow write: if isAdmin(); }
     match /platform_settings/{id}       { allow read: if true; allow write: if isAdmin(); }
+    match /platform_config/{id}         { allow read: if true; allow write: if isAdmin(); }
     match /settings/{id}                { allow read: if true; allow write: if isAdmin(); }
 
     // ══════════════════════════════════════════════════════
@@ -118,11 +129,41 @@ service cloud.firestore {
       allow update, delete: if isAdminOrStaff() ||
         (isVendorOrProvider() && resource.data.get('vendorId', '') == request.auth.uid);
     }
-    match /store_cats/{id}              { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
-    match /store_products/{id}          { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
-    match /rentalStores/{id}            { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
-    match /rentalSubCats/{id}           { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
-    match /rentalProducts/{id}          { allow read: if true; allow write: if isAdminOrStaff() || isVendorOrProvider(); }
+    match /store_cats/{id} {
+      allow read: if true;
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() || (isVendorOrProvider() && (
+        isDocOwner(resource.data) ||
+        (resource.data.get('storeId', '') != '' && isDocOwner(get(/databases/$(database)/documents/stores/$(resource.data.storeId)).data))
+      ));
+    }
+    match /store_products/{id} {
+      allow read: if true;
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() || (isVendorOrProvider() && (
+        isDocOwner(resource.data) ||
+        (resource.data.get('storeId', '') != '' && isDocOwner(get(/databases/$(database)/documents/stores/$(resource.data.storeId)).data))
+      ));
+    }
+    // Secret wholesale/cost prices — strictly admin & staff only
+    match /product_vendor_costs/{productId} {
+      allow read, write: if isAdminOrStaff();
+    }
+    match /rentalStores/{id} {
+      allow read: if true;
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() || (isVendorOrProvider() && isDocOwner(resource.data));
+    }
+    match /rentalSubCats/{id} {
+      allow read: if true;
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() || (isVendorOrProvider() && isDocOwner(resource.data));
+    }
+    match /rentalProducts/{id} {
+      allow read: if true;
+      allow create: if isAdminOrStaff() || isVendorOrProvider();
+      allow update, delete: if isAdminOrStaff() || (isVendorOrProvider() && isDocOwner(resource.data));
+    }
     match /digital_stores/{id}          { allow read: if true; allow write: if isAdminOrStaff(); }
     match /digital_store_cats/{id}      { allow read: if true; allow write: if isAdminOrStaff(); }
     match /digital_products/{id}        { allow read: if true; allow write: if isAdminOrStaff(); }
@@ -176,23 +217,97 @@ service cloud.firestore {
     }
 
     // ══════════════════════════════════════════════════════
-    //  💰 المحافظ وسجل المعاملات والتدقيق
+    //  💰 المحافظ متعددة العملات وسجل المعاملات والمصارفة والتدقيق
     // ══════════════════════════════════════════════════════
+    function isValidExchangeRateBound(op) {
+      let settings = get(/databases/$(database)/documents/app_settings/global).data;
+      let rates = settings.get('ratesMap', { 'YER_NEW': 1, 'YER_OLD': 3, 'SAR': 425, 'USD': 1600 });
+      let fromRate = rates.get(op.get('fromCode', ''), 0);
+      let toRate = rates.get(op.get('toCode', ''), 0);
+      let fromAmt = op.get('fromAmount', 0);
+      let toAmt = op.get('toAmount', 0);
+      return settings.get('exchangeEnabled', true) == true
+        && fromRate is number && fromRate > 0
+        && toRate is number && toRate > 0
+        && fromAmt is number && fromAmt > 0
+        && toAmt is number && toAmt > 0
+        && toAmt <= (fromAmt * fromRate / toRate) * 1.0002;
+    }
+
+    function isValidWalletExchange(uid) {
+      let op = request.resource.data.get('lastOp', {});
+      let fromCode = op.get('fromCode', '');
+      let toCode = op.get('toCode', '');
+      let oldBals = resource.data.get('balances', { 'YER_NEW': resource.data.get('balance', 0) });
+      let newBals = request.resource.data.get('balances', {});
+      let oldFrom = oldBals.get(fromCode, (fromCode == 'YER_NEW' ? resource.data.get('balance', 0) : 0));
+      let oldTo = oldBals.get(toCode, (toCode == 'YER_NEW' ? resource.data.get('balance', 0) : 0));
+      return op.get('type', '') == 'exchange'
+        && fromCode != '' && toCode != '' && fromCode != toCode
+        && isValidExchangeRateBound(op)
+        && newBals.diff(oldBals).affectedKeys().hasOnly([fromCode, toCode])
+        && newBals.get(fromCode, -1) >= 0
+        && newBals.get(fromCode, -1) <= oldFrom - op.fromAmount + 0.01
+        && newBals.get(fromCode, -1) >= oldFrom - op.fromAmount - 0.01
+        && newBals.get(toCode, -1) >= 0
+        && newBals.get(toCode, -1) <= oldTo + op.toAmount + 0.01
+        && request.resource.data.get('balance', 0) == newBals.get('YER_NEW', resource.data.get('balance', 0));
+    }
+
     match /wallets/{uid} {
       allow read:   if isSelf(uid) || hasStaffPerm('view_wallets');
       allow create: if hasStaffPerm('adjust_wallets') || (
         isSelf(uid) &&
         request.resource.data.get('uid', uid) == uid &&
-        request.resource.data.get('balance', 0) == 0
+        request.resource.data.get('balance', 0) == 0 &&
+        request.resource.data.get('balances', {}).get('YER_NEW', 0) == 0
       );
       allow update: if hasStaffPerm('adjust_wallets') || (
         isSelf(uid) &&
         request.resource.data.get('uid', uid) == uid &&
-        request.resource.data.balance is number &&
-        request.resource.data.balance >= 0 &&
-        request.resource.data.balance <= resource.data.get('balance', 0)
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'balances', 'heldBalance', 'heldBalances', 'updatedAt', 'uid', 'lastOp']) &&
+        (
+          (
+            request.resource.data.get('lastOp', {}).get('type', '') == 'exchange' &&
+            isValidWalletExchange(uid)
+          ) ||
+          (
+            request.resource.data.get('lastOp', {}).get('type', '') != 'exchange' &&
+            request.resource.data.get('balance', 0) is number &&
+            request.resource.data.get('balance', 0) >= 0 &&
+            request.resource.data.get('balance', 0) <= resource.data.get('balance', 0) &&
+            (
+              !('balances' in request.resource.data) ||
+              (
+                request.resource.data.balances.diff(resource.data.get('balances', {})).affectedKeys().size() <= 1 &&
+                (
+                  (
+                    request.resource.data.get('lastOp', {}).get('currency', '') != '' &&
+                    request.resource.data.balances.diff(resource.data.get('balances', {})).affectedKeys().hasOnly([request.resource.data.lastOp.currency]) &&
+                    request.resource.data.balances.get(request.resource.data.lastOp.currency, -1) >= 0 &&
+                    request.resource.data.balances.get(request.resource.data.lastOp.currency, -1) <= resource.data.get('balances', {}).get(request.resource.data.lastOp.currency, (request.resource.data.lastOp.currency == 'YER_NEW' ? resource.data.get('balance', 0) : 0))
+                  ) ||
+                  (
+                    request.resource.data.balances.diff(resource.data.get('balances', {})).affectedKeys().hasOnly(['YER_NEW']) &&
+                    request.resource.data.balances.get('YER_NEW', -1) >= 0 &&
+                    request.resource.data.balances.get('YER_NEW', -1) <= resource.data.get('balances', {}).get('YER_NEW', resource.data.get('balance', 0))
+                  )
+                )
+              )
+            )
+          )
+        )
       );
       allow delete: if false;
+    }
+
+    match /currency_exchanges/{exId} {
+      allow read:   if isAdminOrStaff() || (isAuth() && resource.data.uid == request.auth.uid);
+      allow create: if isAuth() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.fromAmount is number && request.resource.data.fromAmount > 0 &&
+        request.resource.data.toAmount is number && request.resource.data.toAmount > 0;
+      allow update, delete: if false;
     }
 
     match /wallet_audit_log/{logId} {
@@ -206,9 +321,12 @@ service cloud.firestore {
       allow create: if hasStaffPerm('adjust_wallets') || (
         isAuth() &&
         request.resource.data.uid == request.auth.uid &&
-        request.resource.data.type == 'debit' &&
         request.resource.data.amount is number &&
-        request.resource.data.amount > 0
+        request.resource.data.amount > 0 &&
+        (
+          request.resource.data.type == 'debit' ||
+          (request.resource.data.type == 'credit' && request.resource.data.get('subType', '') == 'exchange_in' && request.resource.data.get('exchangeId', '') != '')
+        )
       );
       allow update, delete: if false;
     }
@@ -271,10 +389,18 @@ service cloud.firestore {
         request.resource.data.get('status', 'pending') in ['pending', 'pending_admin', 'pending_payment', 'pending_inspection', 'pending_agreement']
       );
       allow update: if isAdminOrStaff()
-        || (isOrderCustomer(resource.data) &&
-            request.resource.data.get('total', 0) == resource.data.get('total', 0) &&
-            request.resource.data.get('servicePrice', 0) == resource.data.get('servicePrice', 0) &&
-            request.resource.data.get('deliveryFee', 0) == resource.data.get('deliveryFee', 0))
+        || (isOrderCustomer(resource.data) && (
+            (
+              request.resource.data.get('total', 0) == resource.data.get('total', 0) &&
+              request.resource.data.get('servicePrice', 0) == resource.data.get('servicePrice', 0) &&
+              request.resource.data.get('deliveryFee', 0) == resource.data.get('deliveryFee', 0)
+            ) || (
+              resource.data.get('status', '') == 'awaiting_customer_zone_approval' &&
+              request.resource.data.get('servicePrice', 0) == resource.data.get('servicePrice', 0) &&
+              request.resource.data.get('deliveryFee', 0) == resource.data.get('pendingZoneSwitch', {}).get('newFee', resource.data.get('deliveryFee', 0)) &&
+              request.resource.data.get('total', 0) == resource.data.get('pendingZoneSwitch', {}).get('newTotal', resource.data.get('total', 0))
+            )
+        ))
         || isOrderVendor(resource.data)
         || (isDriver() && (
             isOrderDriver(resource.data) ||
@@ -293,6 +419,18 @@ service cloud.firestore {
     match /counters/{docId}               { allow read: if isAuth(); allow create, update: if isAuth() && docId == 'orders'; allow delete: if false; }
     match /order_routing/{id}             { allow read, write: if isAdminOrStaff(); }
     match /delivery_missing_routes/{id}   { allow read: if isAdminOrStaff(); allow create: if isAuth(); allow update, delete: if isAdminOrStaff(); }
+    match /restock_alerts/{id}            { allow read: if isAdminOrStaff() || (isAuth() && resource.data.get('uid', '') == request.auth.uid); allow create: if isAuth() && request.resource.data.get('uid', '') == request.auth.uid; allow update, delete: if isAdminOrStaff(); }
+    match /search_analytics/{docId} {
+      allow read: if isAdminOrStaff();
+      allow create: if isAuth()
+                    && request.resource.data.keys().hasOnly(['norm', 'query', 'count', 'lastAt', 'regionName'])
+                    && request.resource.data.count == 1;
+      allow update: if isAuth()
+                    && request.resource.data.keys().hasOnly(['norm', 'query', 'count', 'lastAt', 'regionName'])
+                    && request.resource.data.count == resource.data.get('count', 0) + 1;
+      allow delete: if isAdminOrStaff();
+    }
+    match /product_requests/{id}          { allow read: if isAdminOrStaff() || (isAuth() && resource.data.get('userId', '') == request.auth.uid); allow create: if isAuth() && request.resource.data.get('userId', '') == request.auth.uid; allow update, delete: if isAdminOrStaff(); }
     match /platform_agreements/{id}       { allow read: if isAdminOrStaff() || (isAuth() && resource.data.get('uid', '') == request.auth.uid); allow create: if isAuth(); allow update, delete: if isAdmin(); }
 
     // ══════════════════════════════════════════════════════

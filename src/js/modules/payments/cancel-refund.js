@@ -94,7 +94,7 @@ window.ph32_showCancelModal = function(orderId) {
   if (!o) return;
   
   if (o.status === 'cancelled') {
-    toast(I18N.ar.already_cancelled, 'error');
+    toast(t('already_cancelled'), 'error');
     return;
   }
   
@@ -103,7 +103,7 @@ window.ph32_showCancelModal = function(orderId) {
   
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">❌ ${I18N.ar.cancel_order}</h2>
+      <h2 class="modal-title">❌ ${t('cancel_order')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     
@@ -113,7 +113,7 @@ window.ph32_showCancelModal = function(orderId) {
     </div>
     
     <div class="ph32-policy" style="background:linear-gradient(135deg,#f59e0b20,#fef3c7);padding:16px;border-radius:12px;margin-bottom:16px">
-      <div style="font-weight:600;margin-bottom:8px">📋 ${I18N.ar.cancel_policy}</div>
+      <div style="font-weight:600;margin-bottom:8px">📋 ${t('cancel_policy')}</div>
       <div style="font-size:14px">
         ${window.ph32_config.policies.map(p => `
           <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
@@ -125,13 +125,13 @@ window.ph32_showCancelModal = function(orderId) {
     </div>
     
     <div class="ph32-refund-preview" style="background:linear-gradient(135deg,#10b98120,#05966920);padding:16px;border-radius:12px;margin-bottom:16px;text-align:center">
-      <div style="font-size:12px;color:var(--text-muted)">${I18N.ar.refund_amount}</div>
-      <div style="font-size:32px;font-weight:800;color:#10b981">${calc.refund} ريال</div>
+      <div style="font-size:12px;color:var(--text-muted)">${t('refund_amount')}</div>
+      <div style="font-size:32px;font-weight:800;color:#10b981">${calc.refund} ${t('sar')}</div>
       <div style="font-size:12px;color:var(--text-muted)">${calc.label}</div>
     </div>
     
     <div class="form-group">
-      <label class="form-label">${I18N.ar.select_reason}</label>
+      <label class="form-label">${t('select_reason')}</label>
       <select class="form-control" id="ph32-cancel-reason">
         <option value="">-- اختر --</option>
         ${reasons.map(r => `<option value="${r.id}" data-refund="${r.refundPercent}">${r.label}</option>`).join('')}
@@ -139,12 +139,12 @@ window.ph32_showCancelModal = function(orderId) {
     </div>
     
     <div class="form-group">
-      <label class="form-label">${I18N.ar.cancel_reason} (اختياري)</label>
+      <label class="form-label">${t('cancel_reason')} (${t('optional')})</label>
       <textarea class="form-control" id="ph32-cancel-note" rows="2" placeholder="اكتب ملاحظاتك..."></textarea>
     </div>
     
     <button class="btn btn-danger btn-block btn-lg" onclick="ph32_confirmCancel('${orderId}')">
-      ❌ ${I18N.ar.cancel_order} والاسترداد
+      ❌ ${t('cancel_order')} ${t('cancel_and_refund')}
     </button>
   `);
   
@@ -185,7 +185,7 @@ window.ph32_confirmCancel = async function(orderId) {
   // (Add notification code here if needed)
   
   closeModal();
-  toast(`${I18N.ar.order_cancelled}${refundAmount > 0 ? ` + ${refundAmount} ريال مسترد` : ''}`, 'success');
+  toast(`${t('order_cancelled')}${refundAmount > 0 ? ` + ${refundAmount} ${t('sar')} ${t('refunded_suffix')}` : ''}`, 'success');
   navigate('myorders');
 };
 
@@ -204,7 +204,7 @@ window.ph32_renderCancelButton = function(order) {
   
   return `
     <button class="btn btn-sm" style="background:var(--danger);color:#fff" onclick="ph32_showCancelModal('${order.id}')">
-      ❌ ${I18N.ar.cancel_order}
+      ❌ ${t('cancel_order')}
     </button>
   `;
 };

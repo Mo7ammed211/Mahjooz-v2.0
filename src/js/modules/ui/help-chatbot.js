@@ -196,7 +196,7 @@
     .hc-cats-bar {
       display: flex; align-items: center; gap: 5px;
       padding: 5px 10px;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-bottom: 1px solid var(--subtle-divider, rgba(255,255,255,0.06));
       overflow-x: auto; scrollbar-width: none;
       flex-shrink: 0;
     }

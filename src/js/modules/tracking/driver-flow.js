@@ -7,6 +7,37 @@
 // ═══════════════════════════════════════════════════════════════════
 'use strict';
 
+if (typeof registerI18N === 'function') {
+  registerI18N({
+    ar: {
+      df_order_not_found: 'الطلب غير موجود',
+      df_track_booking: '🏨 تتبع مراحل الحجز',
+      df_track_profession: '🛠️ تتبع مراحل الطلب المهني',
+      df_track_pickup: '🛍️ تتبع تجهيز الطلب للاستلام',
+      df_info_order_no: 'رقم الطلب',
+      df_info_datetime: 'التاريخ / الموعد',
+      df_info_total: 'الإجمالي',
+      df_contact_admin: '💬 تواصل مع إدارة محجوز للاستفسار',
+      df_arrival_photos: '📸 صور وصول المندوب لمنزلك وباب المنزل:',
+      df_accept_and_pay: '✅ قبول وإكمال الدفع',
+      df_reject_and_return: '❌ رفض وإرجاع الطلب',
+    },
+    en: {
+      df_order_not_found: 'Order not found',
+      df_track_booking: '🏨 Track Booking Stages',
+      df_track_profession: '🛠️ Track Service Order Stages',
+      df_track_pickup: '🛍️ Track Order Pickup Preparation',
+      df_info_order_no: 'Order #',
+      df_info_datetime: 'Date / Time',
+      df_info_total: 'Total',
+      df_contact_admin: '💬 Contact MAHJOOZ Support',
+      df_arrival_photos: '📸 Courier arrival photos:',
+      df_accept_and_pay: '✅ Accept & Complete Payment',
+      df_reject_and_return: '❌ Reject & Return Order',
+    },
+  });
+}
+
 // ── حالات الطلب الجديدة ──────────────────────────────────────────
 const DRIVER_STATUSES = {
   // ── الحالات القديمة (متوافقة) ──
@@ -1080,17 +1111,17 @@ window.df_renderOrderCardLiveBar = function(o) {
 // ── فتح متتبع الحجز / المهنة / الاستلام الشخصي (بدون خريطة مندوب) ──
 window.df_openNonDeliveryTracker = function(orderId) {
   const o = (AppData.orders || []).find(x => x.id === orderId);
-  if (!o) { toast('الطلب غير موجود', 'error'); return; }
+  if (!o) { toast(t('df_order_not_found'), 'error'); return; }
   const m = window.df_getCustomerTrackingModel(o);
   if (!m) return;
 
   const doneBoundary = m.allDone ? m.steps.length : m.curIdx;
   const waAdmin = (AppData.platformSettings?.whatsappNumber || '').replace(/\D/g, '');
   const modeTitle = m.mode === 'booking'
-    ? '🏨 تتبع مراحل الحجز'
+    ? t('df_track_booking')
     : m.mode === 'profession'
-      ? '🛠️ تتبع مراحل الطلب المهني'
-      : '🛍️ تتبع تجهيز الطلب للاستلام';
+      ? t('df_track_profession')
+      : t('df_track_pickup');
 
   openModal(`
     <div class="ph10-tracker">
@@ -1099,7 +1130,7 @@ window.df_openNonDeliveryTracker = function(orderId) {
           <div class="ph10-trk-title">${modeTitle}</div>
           <div class="ph10-trk-sub">${o.svcIcon || '🔷'} ${escHtml(o.svcName || '')} — <span style="opacity:.8">${escHtml(o.orderId || '')}</span></div>
         </div>
-        <button class="modal-close" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        <button class="modal-close" onclick="closeModal()" aria-label="${t('close')}">✕</button>
       </div>
 
       <div class="df-customer-timeline" style="margin-top:16px">
@@ -1117,23 +1148,23 @@ window.df_openNonDeliveryTracker = function(orderId) {
 
       <div class="ph10-trk-info" style="margin-top:12px">
         <div class="ph10-info-cell">
-          <div class="ph10-info-k">رقم الطلب</div>
+          <div class="ph10-info-k">${t('df_info_order_no')}</div>
           <div class="ph10-info-v">${escHtml(o.orderId || '—')}</div>
         </div>
         <div class="ph10-info-cell">
-          <div class="ph10-info-k">التاريخ / الموعد</div>
+          <div class="ph10-info-k">${t('df_info_datetime')}</div>
           <div class="ph10-info-v">${escHtml((o.date || '—') + (o.time ? ' ' + o.time : ''))}</div>
         </div>
         <div class="ph10-info-cell">
-          <div class="ph10-info-k">الإجمالي</div>
-          <div class="ph10-info-v" style="color:#10b981">${Number(o.total || o.servicePrice || 0).toLocaleString('ar-YE')} ريال</div>
+          <div class="ph10-info-k">${t('df_info_total')}</div>
+          <div class="ph10-info-v" style="color:#10b981">${typeof fmtNum === 'function' ? fmtNum(o.total || o.servicePrice || 0) : Number(o.total || o.servicePrice || 0).toLocaleString('ar-YE')} ${t('sar')}</div>
         </div>
       </div>
 
       ${waAdmin ? `
       <div style="margin-top:14px;text-align:center">
         <a href="https://wa.me/${waAdmin}?text=${encodeURIComponent('أهلاً إدارة محجوز، أستفسر عن الطلب رقم: ' + (o.orderId || o.id))}" target="_blank" rel="noopener" class="btn btn-sm" style="background:rgba(37,211,102,0.14);color:#25d366;border:1px solid rgba(37,211,102,0.35);font-weight:700">
-          💬 تواصل مع إدارة محجوز للاستفسار
+          ${t('df_contact_admin')}
         </a>
       </div>` : ''}
     </div>
@@ -1168,7 +1199,7 @@ function _df_renderCustomerTimeline(o) {
   const doneBoundary = m.allDone ? m.steps.length : m.curIdx;
   const arrivalPicsHtml = (Array.isArray(o.arrivalPhotos) && o.arrivalPhotos.length)
     ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(139,92,246,0.18)">
-         <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">📸 صور وصول المندوب لمنزلك وباب المنزل:</div>
+         <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">${t('df_arrival_photos')}</div>
          <div style="display:flex;gap:8px;flex-wrap:wrap">
            ${o.arrivalPhotos.map(src => `<img src="${escAttr(src)}" style="width:68px;height:68px;object-fit:cover;border-radius:8px;border:1.5px solid rgba(139,92,246,0.35);cursor:pointer" onclick="window.open('${escAttr(src)}','_blank')">`).join('')}
          </div>
@@ -1191,10 +1222,10 @@ function _df_renderCustomerTimeline(o) {
     ${m.showDecisionBtns ? `
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(139,92,246,0.2);display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button class="btn btn-sm btn-success" onclick="insp_openSettlementModal('${o.id}')">
-        ✅ قبول وإكمال الدفع (${Number(o.remainingAmount || 0).toLocaleString('ar-YE')} ريال)
+        ${t('df_accept_and_pay')} (${typeof fmtNum === 'function' ? fmtNum(o.remainingAmount || 0) : Number(o.remainingAmount || 0).toLocaleString('ar-YE')} ${t('sar')})
       </button>
       <button class="btn btn-sm btn-danger" onclick="insp_openCustomerRejectModal('${o.id}')">
-        ❌ رفض وإرجاع الطلب
+        ${t('df_reject_and_return')}
       </button>
     </div>` : ''}
     ${arrivalPicsHtml}
@@ -1222,7 +1253,7 @@ const TRACKABLE_STATUSES = [
 // استدعاء ذكي يوجه الطلب الموصل إلى الخريطة، وطلب الحجز/المهنة إلى متتبع المراحل
 window.df_openOrderTrackerSmart = function(orderId) {
   const o = (AppData.orders || []).find(x => x.id === orderId);
-  if (!o) { toast('الطلب غير موجود', 'error'); return; }
+  if (!o) { toast(t('df_order_not_found'), 'error'); return; }
   const m = window.df_getCustomerTrackingModel(o);
   if (m && !m.needsDriverMap) {
     window.df_openNonDeliveryTracker(orderId);

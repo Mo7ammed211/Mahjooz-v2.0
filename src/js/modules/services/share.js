@@ -86,7 +86,7 @@ window.ph34_shareItem = async function(type, id, extra = {}) {
 
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">📤 ${I18N.ar.share || 'مشاركة'}</h2>
+      <h2 class="modal-title">📤 ${t('share')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     
@@ -100,27 +100,27 @@ window.ph34_shareItem = async function(type, id, extra = {}) {
     <div class="ph34-share-options">
       <button class="ph34-share-btn" onclick="ph34_copySharedLink()" style="background:var(--primary)">
         <span style="font-size:20px">🔗</span>
-        <span>${I18N.ar.copy_link || 'نسخ الرابط'}</span>
+        <span>${t('copy_link')}</span>
       </button>
       
       <button class="ph34-share-btn" style="background:#25d366" onclick="ph34_shareWhatsAppGeneric()">
         <span style="font-size:20px">💬</span>
-        <span>${I18N.ar.share_whatsapp || 'مشاركة واتساب'}</span>
+        <span>${t('share_whatsapp')}</span>
       </button>
       
       <button class="ph34-share-btn" style="background:#1877f2" onclick="ph34_shareFacebookGeneric()">
         <span style="font-size:20px">📘</span>
-        <span>${I18N.ar.share_facebook || 'مشاركة فيسبوك'}</span>
+        <span>${t('share_facebook')}</span>
       </button>
       
       <button class="ph34-share-btn" style="background:#1da1f2" onclick="ph34_shareTwitterGeneric()">
         <span style="font-size:20px">🐦</span>
-        <span>${I18N.ar.share_twitter || 'مشاركة تويتر'}</span>
+        <span>${t('share_twitter')}</span>
       </button>
       
       <button class="ph34-share-btn" style="background:#ea4335" onclick="ph34_shareEmailGeneric()">
         <span style="font-size:20px">📧</span>
-        <span>${I18N.ar.share_email || 'مشاركة بريد إلكتروني'}</span>
+        <span>${t('share_email')}</span>
       </button>
     </div>
   `);
@@ -137,7 +137,7 @@ window.ph34_copySharedLink = async function() {
   if (!url) return;
   try {
     await navigator.clipboard.writeText(url);
-    toast(I18N.ar.link_copied || 'تم نسخ الرابط بنجاح', 'success');
+    toast(t('link_copied'), 'success');
   } catch(e) {
     const input = document.createElement('input');
     input.value = url;
@@ -145,7 +145,7 @@ window.ph34_copySharedLink = async function() {
     input.select();
     document.execCommand('copy');
     document.body.removeChild(input);
-    toast(I18N.ar.link_copied || 'تم نسخ الرابط بنجاح', 'success');
+    toast(t('link_copied'), 'success');
   }
 };
 
@@ -189,7 +189,7 @@ window.ph34_inviteFriend = async function() {
   
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">👥 ${I18N.ar.invite_friend}</h2>
+      <h2 class="modal-title">👥 ${t('invite_friend')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     
@@ -218,7 +218,7 @@ window.ph34_inviteFriend = async function() {
 window.ph34_copyReferralLink = async function(url) {
   try {
     await navigator.clipboard.writeText(url);
-    toast(I18N.ar.link_copied || 'تم نسخ الرابط بنجاح', 'success');
+    toast(t('link_copied'), 'success');
   } catch(e) {
     const input = document.createElement('input');
     input.value = url;
@@ -226,7 +226,7 @@ window.ph34_copyReferralLink = async function(url) {
     input.select();
     document.execCommand('copy');
     document.body.removeChild(input);
-    toast(I18N.ar.link_copied || 'تم نسخ الرابط بنجاح', 'success');
+    toast(t('link_copied'), 'success');
   }
 };
 

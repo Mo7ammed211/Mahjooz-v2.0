@@ -147,7 +147,7 @@ window.ph31_renderLoyaltyCard = function(user) {
     <div class="ph31-loyalty-card" style="background:linear-gradient(135deg,${level.color}30,${level.color}10);border:2px solid ${level.color};border-radius:20px;padding:24px;margin-bottom:20px">
       <div class="ph31-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
         <div>
-          <div style="font-size:12px;color:var(--text-muted)">${I18N.ar.points_balance}</div>
+          <div style="font-size:12px;color:var(--text-muted)">${t('points_balance')}</div>
           <div style="font-size:36px;font-weight:800;color:${level.color}">${userPoints.balance || 0}</div>
         </div>
         <div class="ph31-level-badge" style="background:${level.color};color:#000;padding:8px 16px;border-radius:20px;font-weight:700">
@@ -173,11 +173,11 @@ window.ph31_renderLoyaltyCard = function(user) {
       <div class="ph31-stats" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div style="text-align:center;padding:12px;background:rgba(0,0,0,0.1);border-radius:12px">
           <div style="font-size:20px;font-weight:700">${userPoints.earned || 0}</div>
-          <div style="font-size:11px;color:var(--text-muted)">${I18N.ar.points_earned}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${t('points_earned')}</div>
         </div>
         <div style="text-align:center;padding:12px;background:rgba(0,0,0,0.1);border-radius:12px">
           <div style="font-size:20px;font-weight:700">${userPoints.spent || 0}</div>
-          <div style="font-size:11px;color:var(--text-muted)">${I18N.ar.points_spent}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${t('points_spent')}</div>
         </div>
       </div>
       
@@ -208,7 +208,7 @@ window.ph31_renderHistory = function(user) {
         <div class="ph31-history-item" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--border)">
           <div>
             <div style="font-weight:600">${h.reason}</div>
-            <div style="font-size:12px;color:var(--text-muted)">${new Date(h.date).toLocaleDateString('ar-YE')}</div>
+            <div style="font-size:12px;color:var(--text-muted)">${typeof fmtDate === 'function' ? fmtDate(h.date) : new Date(h.date).toLocaleDateString('ar-YE')}</div>
           </div>
           <div style="font-size:18px;font-weight:700;color:${h.type === 'earn' ? '#10b981' : '#ef4444'}">
             ${h.type === 'earn' ? '+' : '-'}${Math.abs(h.amount)}
@@ -235,7 +235,7 @@ window.ph31_renderRewards = function(user) {
   
   return `
     <div class="ph31-rewards">
-      <div style="margin-bottom:16px;font-weight:600">${I18N.ar.rewards}</div>
+      <div style="margin-bottom:16px;font-weight:600">${t('rewards')}</div>
       ${rewards.map(r => `
         <div class="ph31-reward-card" style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;margin-bottom:8px">
           <div style="display:flex;align-items:center;gap:12px">
@@ -248,7 +248,7 @@ window.ph31_renderRewards = function(user) {
           <button class="btn btn-sm ${userPoints.balance >= r.points ? 'btn-primary' : 'btn-secondary'}" 
             onclick="ph31_redeemReward('${r.name}', ${r.points}, ${r.value})"
             ${userPoints.balance < r.points ? 'disabled' : ''}>
-            ${I18N.ar.redeem}
+            ${t('redeem')}
           </button>
         </div>
       `).join('')}

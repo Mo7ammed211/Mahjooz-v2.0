@@ -176,7 +176,7 @@
       return `<div class="ph18-timeline ph18-cancelled">
         <div class="ph18-tl-row done"><span class="ph18-tl-ic">⏳</span><span>تم استلام الطلب</span></div>
         <div class="ph18-tl-row cancelled"><span class="ph18-tl-ic">❌</span><span>أُلغي الطلب${order.cancelReason?` — ${escHtml(order.cancelReason)}`:''}</span></div>
-        ${order.refundAmount?`<div class="ph18-tl-row done"><span class="ph18-tl-ic">💰</span><span>تم استرداد ${order.refundAmount} ﷼ إلى محفظتك</span></div>`:''}
+        ${order.refundAmount?`<div class="ph18-tl-row done"><span class="ph18-tl-ic">💰</span><span>تم استرداد ${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(order.refundAmount, order.currency) : (order.refundAmount + ' ر.ي جديد')} إلى محفظتك</span></div>`:''}
       </div>`;
     }
     return `<div class="ph18-timeline">
@@ -207,7 +207,7 @@
       status: 'cancelled', cancelledAt: nowTs(),
       cancelledBy: State.currentUser.uid, cancelReason: reason, refundAmount: refund
     });
-    toast(refund?`تم الإلغاء — استُردّ ${refund} ﷼ لمحفظتك ✅`:'تم الإلغاء','success');
+    toast(refund?`تم الإلغاء — استُردّ ${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(refund) : (refund + ' ر.ي جديد')} لمحفظتك ✅`:'تم الإلغاء','success');
     if (typeof loadAllData==='function') await loadAllData();
     await render();
   };
@@ -215,70 +215,22 @@
   // ── تتبّع وإلغاء الطلبات مُدار بالكامل داخل renderMyOrders + driver-flow + RejApproval ──
 
   // ══════════════════════════════════════════════════════════════════
-  //  4) GLOBAL SEARCH overlay
+  //  4) GLOBAL SEARCH overlay — delegated to UnifiedSearchEngine (search-engine.js)
   // ══════════════════════════════════════════════════════════════════
   window.ph18_openSearch = function () {
-    const overlay = document.createElement('div');
-    overlay.className = 'ph18-search-overlay';
-    overlay.id = 'ph18-search-overlay';
-    overlay.innerHTML = `
-      <div class="ph18-search-box">
-        <div class="ph18-search-bar">
-          <span class="ph18-search-ic">🔎</span>
-          <input id="ph18-search-input" placeholder="ابحث عن خدمة، تصنيف، أو مزوّد..." autocomplete="off">
-          <button class="ph18-search-close" onclick="ph18_closeSearch()">✕</button>
-        </div>
-        <div class="ph18-search-results" id="ph18-search-results">
-          <div class="ph18-search-empty">ابدأ الكتابة للبحث في كل المحتوى...</div>
-        </div>
-      </div>`;
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) ph18_closeSearch(); });
-    document.body.appendChild(overlay);
-    setTimeout(() => {
-      const inp = document.getElementById('ph18-search-input');
-      if (inp) { inp.focus(); inp.addEventListener('input', () => ph18_runSearch(inp.value)); }
-    }, 50);
-    document.addEventListener('keydown', ph18_searchEsc);
+    if (window.UnifiedSearchEngine && typeof window.UnifiedSearchEngine.open === 'function') {
+      window.UnifiedSearchEngine.open();
+    }
   };
-  window.ph18_searchEsc = function (e) { if (e.key === 'Escape') ph18_closeSearch(); };
   window.ph18_closeSearch = function () {
-    const o = document.getElementById('ph18-search-overlay');
-    if (o) o.remove();
-    document.removeEventListener('keydown', ph18_searchEsc);
+    if (window.UnifiedSearchEngine && typeof window.UnifiedSearchEngine.close === 'function') {
+      window.UnifiedSearchEngine.close();
+    }
   };
   window.ph18_runSearch = function (q) {
-    q = (q||'').trim().toLowerCase();
-    const box = document.getElementById('ph18-search-results');
-    if (!box) return;
-    if (q.length < 2) { box.innerHTML = '<div class="ph18-search-empty">اكتب حرفين على الأقل...</div>'; return; }
-    const cats = (AppData.cats||[]).filter(c => (c.name||'').toLowerCase().includes(q)).slice(0,8);
-    const svcs = (AppData.services||[]).filter(s =>
-      (s.name||'').toLowerCase().includes(q) ||
-      (s.desc||'').toLowerCase().includes(q) ||
-      (s.provider||'').toLowerCase().includes(q)
-    ).slice(0,15);
-    const html = [];
-    if (cats.length) {
-      html.push('<div class="ph18-search-section">📂 التصنيفات</div>');
-      cats.forEach(c => html.push(`
-        <div class="ph18-search-item" onclick="ph18_closeSearch();navigate('listing',{catId:'${c.id}'})">
-          <span class="ph18-si-ic">${c.icon||'📂'}</span>
-          <div><div class="ph18-si-name">${escHtml(c.name)}</div><div class="ph18-si-meta">${c.section||''}</div></div>
-        </div>`));
+    if (window.UnifiedSearchEngine && typeof window.UnifiedSearchEngine.open === 'function') {
+      window.UnifiedSearchEngine.open(q);
     }
-    if (svcs.length) {
-      html.push('<div class="ph18-search-section">🛎️ الخدمات</div>');
-      svcs.forEach(s => html.push(`
-        <div class="ph18-search-item" onclick="ph18_closeSearch();bookService('${s.id}')">
-          <span class="ph18-si-ic">${s.icon||'🔷'}</span>
-          <div>
-            <div class="ph18-si-name">${escHtml(s.name)}</div>
-            <div class="ph18-si-meta">${s.price?s.price+' ﷼':''}</div>
-          </div>
-        </div>`));
-    }
-    if (!html.length) html.push('<div class="ph18-search-empty">لا توجد نتائج</div>');
-    box.innerHTML = html.join('');
   };
 
   // Inject search button right next to the notifications bell inside .nav-user.

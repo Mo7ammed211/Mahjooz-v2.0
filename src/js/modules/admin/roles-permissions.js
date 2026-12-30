@@ -25,9 +25,10 @@
     couponsEnabled: true,
     loyaltyEnabled: true,
     currencies: [
-      { code: 'YER', name: 'ريال يمني',   nameEn: 'Yemeni Rial',  rate: 1,    base: true,  symbol: '﷼ يمني' },
-      { code: 'YER', name: 'ريال سعودي',  nameEn: 'Saudi Riyal',  rate: 406,  base: false, symbol: '﷼ سعودي' },
-      { code: 'USD', name: 'دولار أمريكي', nameEn: 'US Dollar',    rate: 1589, base: false, symbol: '$' }
+      { code: 'YER_NEW', name: 'ريال يمني جديد', nameEn: 'Yemeni Rial (New)', rate: 1,    rateToBase: 1,    decimals: 0, base: true,  active: true, hidden: false, flag: '🇾🇪', symbol: 'ر.ي جديد' },
+      { code: 'YER_OLD', name: 'ريال يمني قديم', nameEn: 'Yemeni Rial (Old)', rate: 3,    rateToBase: 3,    decimals: 0, base: false, active: true, hidden: false, flag: '🇾🇪', symbol: 'ر.ي قديم' },
+      { code: 'SAR',     name: 'ريال سعودي',    nameEn: 'Saudi Riyal',       rate: 425,  rateToBase: 425,  decimals: 2, base: false, active: true, hidden: false, flag: '🇸🇦', symbol: 'ر.س' },
+      { code: 'USD',     name: 'دولار أمريكي',   nameEn: 'US Dollar',         rate: 1600, rateToBase: 1600, decimals: 2, base: false, active: true, hidden: false, flag: '🇺🇸', symbol: '$' }
     ]
   };
   window.PH17_DEFAULTS = DEFAULT_SETTINGS;
@@ -38,9 +39,12 @@
   }
   window.ph17_settings = function () {
     const s = (window.AppData && AppData.appSettings) || {};
+    const normalizedCurrencies = (window.CurrencyEngine && typeof window.CurrencyEngine.getAllCurrenciesNormalized === 'function')
+      ? window.CurrencyEngine.getAllCurrenciesNormalized().map(c => ({ ...c, rate: c.rateToBase }))
+      : ((s.currencies && s.currencies.length) ? s.currencies : DEFAULT_SETTINGS.currencies);
     return Object.assign({}, DEFAULT_SETTINGS, s, {
       loyaltyEnabled: false, // FORCE DISABLED globally
-      currencies: (s.currencies && s.currencies.length) ? s.currencies : DEFAULT_SETTINGS.currencies
+      currencies: normalizedCurrencies
     });
   };
   window.ph17_loadSettings = async function () {
@@ -155,11 +159,17 @@
   // 3) Currency converter — popup on price/booking, no navbar UI
   // ──────────────────────────────────────────────────────────────────
   window.ph17_convert = function (amountYer, code) {
+    if (window.CurrencyEngine && typeof window.CurrencyEngine.convert === 'function') {
+      return window.CurrencyEngine.convert(amountYer, window.CurrencyEngine.BASE_CODE, code);
+    }
     const cur = (ph17_settings().currencies || []).find(c => c.code === code);
     if (!cur || !cur.rate) return null;
     return cur.base ? amountYer : (amountYer / cur.rate);
   };
   window.ph17_fmt = function (n, code) {
+    if (window.CurrencyEngine && typeof window.CurrencyEngine.formatAmount === 'function') {
+      return window.CurrencyEngine.formatAmount(n, code);
+    }
     if (n === null || n === undefined || isNaN(n)) return '—';
     const v = Math.round(n * 100) / 100;
     const cur = (ph17_settings().currencies || []).find(c => c.code === code);
@@ -804,7 +814,7 @@
             <div class="ph17-route-h">🏪 طلب متجر — ${escHtml(svc?.name||o.svcName||'')}</div>
             <div class="ph17-route-b">
               <div>العميل: <b>${escHtml(o.customerName||'—')}</b> ${distInfo?`<span class="ph17-route-dist">${distInfo}</span>`:''}</div>
-              <div>القيمة: <b>${o.total||0} ﷼</b> · رقم: ${o.orderId||o.id}</div>
+              <div>القيمة: <b>${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(o.total || 0, o.currency) : ((o.total||0) + ' ر.ي جديد')}</b> · رقم: ${o.orderId||o.id}</div>
               <div>المحاولة: ${(o.providerIdx||0)+1} من ${o.providerPool?.length||1}</div>
             </div>
             <div class="ph17-route-acts">
@@ -845,7 +855,7 @@
             <div class="ph17-route-b">
               <div>العميل: <b>${escHtml(o.customerName||'—')}</b> ${distInfo?`<span class="ph17-route-dist">${distInfo}</span>`:''}</div>
               <div>عنوان: ${escHtml(o.customerAddr||'—')}</div>
-              <div>القيمة: <b>${o.total||0} ﷼</b> · رقم: ${o.orderId||o.id}</div>
+              <div>القيمة: <b>${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(o.total || 0, o.currency) : ((o.total||0) + ' ر.ي جديد')}</b> · رقم: ${o.orderId||o.id}</div>
               <div>المحاولة: ${(o.driverIdx||0)+1} من ${o.driverPool?.length||1}</div>
             </div>
             <div class="ph17-route-acts">

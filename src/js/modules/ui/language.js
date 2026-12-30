@@ -1,65 +1,67 @@
 /* ============================================================
-   phase35.js — Language Switcher
+   language.js — Unified Language Switcher Adapter (Phase 35)
+   Delegates all state to core/i18n.js (single source of truth)
    ============================================================ */
 
 (function () {
   if (typeof I18N === 'undefined') return;
-
-  const add = (k, ar, en) => { I18N.ar[k] = ar; I18N.en[k] = en; };
-
-  add('language', 'اللغة', 'Language');
-  add('arabic', 'العربية', 'Arabic');
-  add('english', 'English', 'English');
-  add('switch_language', 'تبديل اللغة', 'Switch Language');
-  add('current_language', 'اللغة الحالية', 'Current Language');
-
+  if (typeof registerI18N === 'function') {
+    registerI18N({
+      ar: {
+        language: 'اللغة',
+        arabic: 'العربية',
+        english: 'English',
+        switch_language: 'تبديل اللغة',
+        current_language: 'اللغة الحالية',
+      },
+      en: {
+        language: 'Language',
+        arabic: 'Arabic',
+        english: 'English',
+        switch_language: 'Switch Language',
+        current_language: 'Current Language',
+      },
+    });
+  }
 })();
 
-window.ph35_currentLang = window.ph35_currentLang || 'ar';
-window.ph35_direction = window.ph35_direction || 'rtl';
+window.ph35_currentLang = (typeof getLang === 'function') ? getLang() : 'ar';
+window.ph35_direction = (typeof getDir === 'function') ? getDir() : 'rtl';
 
 window.ph35_setLanguage = function(lang) {
   if (!['ar', 'en'].includes(lang)) return;
-  
+  if (typeof setLang === 'function') {
+    setLang(lang);
+  }
   window.ph35_currentLang = lang;
   window.ph35_direction = lang === 'ar' ? 'rtl' : 'ltr';
-  
-  document.documentElement.lang = lang;
-  document.documentElement.dir = window.ph35_direction;
-  
-  try { localStorage.setItem('app_lang', lang); } catch(e) {}
-  
-  document.body.classList.remove('rtl', 'ltr');
-  document.body.classList.add(window.ph35_direction);
-  
-  if (typeof render === 'function') render();
-  
-  toast(lang === 'ar' ? 'تم التبديل للعربية' : 'Switched to English', 'success');
 };
 
 window.ph35_toggleLanguage = function() {
-  const newLang = window.ph35_currentLang === 'ar' ? 'en' : 'ar';
-  window.ph35_setLanguage(newLang);
+  const current = (typeof getLang === 'function') ? getLang() : (window.ph35_currentLang || 'ar');
+  window.ph35_setLanguage(current === 'ar' ? 'en' : 'ar');
 };
 
 window.ph35_renderSwitcher = function() {
-  const current = window.ph35_currentLang;
+  const current = (typeof getLang === 'function') ? getLang() : (window.ph35_currentLang || 'ar');
   return `
-    <button class="btn btn-sm" onclick="ph35_toggleLanguage()" style="background:var(--bg-card);border:none">
-      ${current === 'ar' ? '🇸🇦 العربية' : '🇺🇸 English'}
+    <button type="button" class="btn btn-sm" data-no-i18n onclick="ph35_toggleLanguage()" style="background:var(--bg-card);border:1px solid var(--glass-border)">
+      ${current === 'ar' ? '🌐 EN' : '🌐 عربي'}
     </button>
   `;
 };
 
 window.ph35_init = function() {
-  try {
-    const saved = localStorage.getItem('app_lang');
-    if (saved && ['ar', 'en'].includes(saved)) {
-      window.ph35_setLanguage(saved);
-    }
-  } catch(e) {}
+  const lang = (typeof getLang === 'function') ? getLang() : 'ar';
+  window.ph35_currentLang = lang;
+  window.ph35_direction = lang === 'ar' ? 'rtl' : 'ltr';
 };
 
-window.addEventListener('DOMContentLoaded', window.ph35_init);
+window.addEventListener('mahjooz:langchange', function(e) {
+  if (e && e.detail) {
+    window.ph35_currentLang = e.detail.lang;
+    window.ph35_direction = e.detail.dir;
+  }
+});
 
-console.log('[Phase 35] Language Switcher loaded');
+window.addEventListener('DOMContentLoaded', window.ph35_init);

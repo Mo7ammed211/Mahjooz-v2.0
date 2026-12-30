@@ -26,6 +26,7 @@
     { cat: 'ui',      key: 'featured',   icon: '⭐', label: 'أبرز الخدمات',           desc: 'قسم الخدمات المميّزة في الرئيسية',       hasMaint: false, color: '#fbbf24' },
     { cat: 'ui',      key: 'search',     icon: '🔍', label: 'شريط البحث',             desc: 'البحث العام في الرأسية وصفحة الرئيسية',  hasMaint: false, color: '#60a5fa' },
     { cat: 'ui',      key: 'region_picker', icon: '📍', label: 'اختيار المنطقة',     desc: 'بانر اختيار منطقة التوصيل للعميل',      hasMaint: false, color: '#34d399' },
+    { cat: 'ui',      key: 'english_lang',  icon: '🌐', label: 'اللغة الإنجليزية (English)', desc: 'إظهار أو إخفاء زر التبديل للغة الإنجليزية للعملاء والمستخدمين', hasMaint: false, color: '#3b82f6' },
 
     // ══ أنواع الحجوزات ════════════════════════════════════════
     { cat: 'bookings_types', key: 'hotels',      icon: '🏨', label: 'الفنادق والإقامة',   desc: 'حجوزات الغرف والشقق الفندقية',       hasMaint: true,  color: '#8b5cf6' },
@@ -43,9 +44,12 @@
     { cat: 'order',   key: 'live_tracking', icon: '📍', label: 'التتبع الحيّ للتوصيل',    desc: 'خريطة تتبع مسار المندوب لحظياً',        hasMaint: false, color: '#06b6d4' },
     { cat: 'order',   key: 'order_notes',   icon: '📝', label: 'ملاحظات الطلب',           desc: 'حقل ملاحظات وتعليمات التوصيل',          hasMaint: false, color: '#94a3b8' },
     { cat: 'order',   key: 'inspection',    icon: '🔍', label: 'نظام المعاينة للمنتجات',   desc: 'زر طلب معاينة في متاجر التأجير ومتاجر محجوز (توصيل ذهاب+إياب)', hasMaint: false, color: '#8b5cf6' },
+    { cat: 'order',   key: 'store_region_scope', icon: '🌍', label: 'نطاق المنطقة للمتاجر (حد المنطقة / الكل)', desc: 'السماح للعميل بالتبديل بين منطقته وجميع المناطق مع شفافية التوصيل', hasMaint: true, color: '#06b6d4' },
+    { cat: 'order',   key: 'auto_distance_pricing', icon: '📏', label: 'تسعير التوصيل التلقائي بالمسافة (GPS)', desc: 'حساب رسوم التوصيل تلقائياً بالمتر/الشرائح عند توفر الإحداثيات', hasMaint: false, color: '#7c3aed' },
 
     // ══ المدفوعات والمحافظ ════════════════════════════════════
     { cat: 'payments', key: 'wallet',      icon: '👛', label: 'المحفظة الإلكترونية',   desc: 'محفظة رصيد العملاء والمزوّدين',          hasMaint: false, color: '#10b981' },
+    { cat: 'payments', key: 'currency_exchange', icon: '💱', label: 'مصارفة العملات بالمحفظة', desc: 'التحويل والمصارفة بين عملات المحفظة بهامش ربح', hasMaint: true, color: '#06b6d4' },
     { cat: 'payments', key: 'deposits',    icon: '💰', label: 'الإيداعات',              desc: 'شحن رصيد المحفظة',                       hasMaint: false, color: '#f59e0b' },
     { cat: 'payments', key: 'refunds',     icon: '↩️', label: 'الاسترداد والإلغاء',    desc: 'نظام استرداد المبالغ عند الإلغاء',       hasMaint: false, color: '#ef4444' },
     { cat: 'payments', key: 'coupons',     icon: '🎟️', label: 'الكوبونات والعروض',      desc: 'أكواد الخصم الترويجية عند الدفع',        hasMaint: false, color: '#a78bfa' },
@@ -95,6 +99,7 @@
     featured:       [`#featured-section, .featured-section { display:none!important; }`],
     search:         [`.search-wrap, #global-search, .search-box { display:none!important; }`],
     region_picker:  [`[onclick*="ph9_showRegionPicker"], .region-banner-wrap { display:none!important; }`],
+    english_lang:   [`.lang-toggle, .ph9-lang-card, [onclick*="setLang('en')"], [onclick*="ph9_setLang('en')"], [onclick*="ph35_toggleLanguage"] { display:none!important; }`],
 
     // مميزات الطلب
     delivery:       [`[data-feature="delivery"], .delivery-option, .driver-section { display:none!important; }`],
@@ -108,10 +113,14 @@
                      .track-order-btn, [onclick*="trackOrder"] { display:none!important; }`],
     order_notes:    [`[data-feature="order_notes"], .order-notes-field { display:none!important; }`],
     inspection:     [`[data-feature="inspection"], .inspection-request-btn { display:none!important; }`],
+    store_region_scope: [`[data-feature="store_region_scope"], .rse-scope-bar { display:none!important; }`],
+    auto_distance_pricing: [`#dp-auto-pricing-panel { display:none!important; }`],
 
     // المدفوعات
     wallet:         [`[onclick*="navigate('wallet"],.wallet-btn,.wallet-section,
                      [data-feature="wallet"] { display:none!important; }`],
+    currency_exchange: [`[data-feature="currency_exchange"], .currency-exchange-btn,
+                     [onclick*="CurrencyEngine.openExchangeModal"] { display:none!important; }`],
     deposits:       [`[data-feature="deposits"], .deposit-section { display:none!important; }`],
     refunds:        [`[onclick*="ph32_"], .refund-btn, .ph32-refund-btn { display:none!important; }`],
     coupons:        [`#coupon-input-wrap, .coupon-section, [data-feature="coupons"] { display:none!important; }`],
@@ -182,10 +191,16 @@
     async toggle(key) { await this.set(key, !this._data[key]); },
     async setMsg(key, msg) { await this.set(key + '_maint_msg', msg); },
 
-    // تطبيق كل التأثيرات (صيانة كاملة + حقن CSS)
+    // تطبيق كل التأثيرات (صيانة كاملة + حقن CSS + قفل الإنجليزية عند تعطيلها)
     _apply() {
       this._applyFullMaint();
       this._applyCSS();
+      // إذا عطّل المدير اللغة الإنجليزية، أعد أي مستخدم غير مدير فوراً للعربية
+      if (!this.isAdmin() && this._data.english_lang === false) {
+        if (typeof window.getLang === 'function' && window.getLang() === 'en' && typeof window.setLang === 'function') {
+          window.setLang('ar', { silent: true, fromPrefSync: true });
+        }
+      }
     },
 
     // ── صيانة كاملة للمنصة ────────────────────────────────

@@ -516,7 +516,7 @@
       display: flex; align-items: center; justify-content: space-between;
       padding: 16px 16px 12px;
       background: linear-gradient(135deg, rgba(124,58,237,0.18), rgba(99,102,241,0.08));
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid var(--subtle-divider, rgba(255,255,255,0.08));
       flex-shrink: 0; border-radius: 20px 20px 0 0;
     }
     .ub-header-left { display: flex; align-items: center; gap: 10px; }

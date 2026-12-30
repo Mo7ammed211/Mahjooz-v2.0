@@ -3,6 +3,59 @@
 // ═══════════════════════════════════════════════════════
 'use strict';
 
+if (typeof registerI18N === 'function') {
+  registerI18N({
+    ar: {
+      pay_options_title: '💳 خيارات الدفع',
+      pay_total_due: 'إجمالي المبلغ المطلوب',
+      pay_service_price: 'سعر الخدمة',
+      pay_delivery_label: '🚚 التوصيل',
+      pay_free_badge: 'مجاني 🎉',
+      pay_delivery_fee: 'رسوم التوصيل:',
+      pay_available_bal: 'الرصيد المتاح',
+      pay_swap_hint: '💱 لديك رصيد بعملة أخرى؟ حوّله فوراً عبر المصارفة',
+      pay_no_methods: 'لا توجد طرق دفع متاحة حالياً',
+      pay_bank_box_title: 'بيانات التحويل البنكي ورفع الإيصال',
+      pay_transfer_notes: 'ملاحظات التحويل',
+      pay_attach_receipt: 'إرفاق إيصال التحويل',
+      pay_confirm_submit: 'تأكيد الدفع وإرسال الطلب',
+      pay_no_banks_admin: 'لا توجد حسابات بنكية مضافة من الإدارة',
+      pay_choose_bank: 'اختر الحساب المحول إليه',
+      pay_attach_receipt_err: 'يرجى إرفاق إيصال التحويل',
+      pay_choose_bank_err: 'يرجى اختيار الحساب البنكي',
+      pay_processing_order: 'جاري معالجة الطلب...',
+      pay_insufficient_bal: 'رصيدك بعملة {cur} ({bal}) غير كافٍ. المطلوب: {req}. يمكنك الشحن أو المصارفة من المحفظة.',
+      pay_method_wallet: 'المحفظة',
+      pay_method_cod: 'دفع عند الاستلام',
+      pay_method_bank: 'إيداع بنكي',
+    },
+    en: {
+      pay_options_title: '💳 Payment Options',
+      pay_total_due: 'Total Amount Due',
+      pay_service_price: 'Service Price',
+      pay_delivery_label: '🚚 Delivery',
+      pay_free_badge: 'Free 🎉',
+      pay_delivery_fee: 'Delivery fee:',
+      pay_available_bal: 'Available Balance',
+      pay_swap_hint: '💱 Have balance in another currency? Swap it instantly',
+      pay_no_methods: 'No payment methods are currently available',
+      pay_bank_box_title: 'Bank Transfer Details & Receipt Upload',
+      pay_transfer_notes: 'Transfer Notes',
+      pay_attach_receipt: 'Attach Transfer Receipt',
+      pay_confirm_submit: 'Confirm Payment & Submit Order',
+      pay_no_banks_admin: 'No bank accounts have been added by admin yet',
+      pay_choose_bank: 'Select destination bank account',
+      pay_attach_receipt_err: 'Please attach the transfer receipt',
+      pay_choose_bank_err: 'Please select a bank account',
+      pay_processing_order: 'Processing your order...',
+      pay_insufficient_bal: 'Your {cur} balance ({bal}) is insufficient. Required: {req}. You can top up or swap currencies from your wallet.',
+      pay_method_wallet: 'Wallet',
+      pay_method_cod: 'Cash on Delivery',
+      pay_method_bank: 'Bank Transfer',
+    },
+  });
+}
+
 // ─── INIT DATA ─────────────────────────────────────────
 if (typeof AppData !== 'undefined') {
   if (!AppData.paymentMethods) {
@@ -104,6 +157,16 @@ function renderAdminPlatformSettings() {
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
       <h2>⚙️ الإعدادات العامة للمنصة</h2>
     </div>
+
+    <!-- ═══ إدارة العملات والمحافظ متعددة العملات ونظام المصارفة ═══ -->
+    ${window.CurrencyEngine && typeof window.CurrencyEngine.renderAdminCurrencySettings === 'function'
+      ? window.CurrencyEngine.renderAdminCurrencySettings()
+      : ''}
+
+    <!-- ═══ إعدادات نطاق المنطقة للمتاجر والشفافية الجغرافية (#72) ═══ -->
+    ${window.RegionScopeEngine && typeof window.RegionScopeEngine.renderAdminSettingsCard === 'function'
+      ? window.RegionScopeEngine.renderAdminSettingsCard()
+      : ''}
 
     <!-- ═══ واتساب الاستفسار ═══ -->
     <div class="settings-card" style="max-width:600px;margin-bottom:20px;border:1.5px solid rgba(37,211,102,0.25);background:rgba(37,211,102,0.04)">
@@ -402,10 +465,12 @@ function renderAdminBankDeposits() {
           : d.status === 'approved' ? '<span class="badge badge-teal">✅ معتمد</span>'
           : d.status === 'fraud' ? '<span class="badge badge-rose">🚨 إيصال مزور</span>'
           : '<span class="badge badge-rose">❌ مرفوض</span>';
+        const dCur = window.CurrencyEngine ? window.CurrencyEngine.normalizeCurrencyCode(d.currency || 'YER_NEW') : 'YER_NEW';
+        const dAmtFmt = window.CurrencyEngine ? window.CurrencyEngine.formatAmount(d.amount || 0, dCur) : `${Number(d.amount || 0).toLocaleString('ar-YE')} ر.ي`;
         return `<tr>
           <td style="font-weight:700">${escHtml(d.orderNum || d.orderId || '—')}</td>
           <td>${escHtml(d.customerName || '—')}</td>
-          <td style="font-weight:700;color:var(--primary)">${Number(d.amount || 0).toLocaleString('ar-YE')} ر.ي</td>
+          <td style="font-weight:700;color:var(--primary)">${escHtml(dAmtFmt)}</td>
           <td>
             <div style="font-family:monospace;font-size:12px;font-weight:700">${escHtml(d.refNo || d.referenceNumber || '—')}</div>
             <div style="font-size:11px;color:var(--text-muted)">${escHtml(d.bankName || '—')}</div>
@@ -577,7 +642,12 @@ window.confirmBooking = async function(svcId) {
 // ─── DYNAMIC PAYMENT MODAL ──────────────────────────────
 window.showDynamicPaymentModal = async function(orderDetails) {
   const methods = (AppData.paymentMethods || []).filter(m => m.active);
-  const walletBal = await getBalance(orderDetails.u.uid);
+  const _ce = window.CurrencyEngine;
+  const orderCurrency = _ce ? _ce.normalizeCurrencyCode(orderDetails.currency || orderDetails.s?.currency || _ce.BASE_CODE) : 'YER_NEW';
+  orderDetails.currency = orderCurrency;
+  const fmtAmt = (val) => _ce ? _ce.formatAmount(val, orderCurrency) : `${Number(val||0).toLocaleString('ar-YE')} ريال`;
+  const walletBal = await getBalance(orderDetails.u.uid, orderCurrency);
+  const canSwap = _ce && _ce.isExchangeVisible() && _ce.isExchangeEnabled() && walletBal < orderDetails.total;
   
   State.pendingOrder = orderDetails;
   const defaultMethod = methods.find(m => m.type === State.selectedPaymentMethod) || methods[0];
@@ -586,27 +656,27 @@ window.showDynamicPaymentModal = async function(orderDetails) {
 
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">💳 خيارات الدفع</h2>
+      <h2 class="modal-title">${t('pay_options_title')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     
     <div style="background:rgba(124,58,237,0.1);border:1px solid rgba(124,58,237,0.2);border-radius:var(--radius-sm);padding:16px;margin-bottom:20px">
       <div style="text-align:center;margin-bottom:12px">
-        <div style="color:var(--text-secondary);margin-bottom:4px">إجمالي المبلغ المطلوب</div>
-        <div style="font-size:32px;font-weight:800;color:var(--primary)">${orderDetails.total} ريال</div>
+        <div style="color:var(--text-secondary);margin-bottom:4px">${t('pay_total_due')}</div>
+        <div style="font-size:32px;font-weight:800;color:var(--primary)">${escHtml(fmtAmt(orderDetails.total))}</div>
       </div>
       ${orderDetails.deliveryRoute ? `
       <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:10px;font-size:13px">
         <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-          <span style="color:var(--text-muted)">سعر الخدمة</span>
-          <strong>${(orderDetails.total - orderDetails.deliveryFee).toLocaleString('ar')} ريال</strong>
+          <span style="color:var(--text-muted)">${t('pay_service_price')}</span>
+          <strong>${typeof fmtNum === 'function' ? fmtNum(orderDetails.total - orderDetails.deliveryFee) : (orderDetails.total - orderDetails.deliveryFee).toLocaleString('ar')} ${t('sar')}</strong>
         </div>
         <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-          <span style="color:var(--text-muted)">🚚 التوصيل (${escHtml(orderDetails.deliveryRoute.from)} ← ${escHtml(orderDetails.deliveryRoute.to)})</span>
-          <strong style="color:${orderDetails.deliveryFee === 0 ? '#10b981' : 'inherit'}">${orderDetails.deliveryFee === 0 ? 'مجاني 🎉' : orderDetails.deliveryFee.toLocaleString('ar') + ' ريال'}</strong>
+          <span style="color:var(--text-muted)">${t('pay_delivery_label')} (${escHtml(orderDetails.deliveryRoute.from)} ← ${escHtml(orderDetails.deliveryRoute.to)})</span>
+          <strong style="color:${orderDetails.deliveryFee === 0 ? '#10b981' : 'inherit'}">${orderDetails.deliveryFee === 0 ? t('pay_free_badge') : (typeof fmtNum === 'function' ? fmtNum(orderDetails.deliveryFee) : orderDetails.deliveryFee.toLocaleString('ar')) + ' ' + t('sar')}</strong>
         </div>
       </div>` : orderDetails.deliveryFee > 0 ? `
-      <div style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:4px">رسوم التوصيل: ${orderDetails.deliveryFee} ريال</div>` : ''}
+      <div style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:4px">${t('pay_delivery_fee')} ${orderDetails.deliveryFee} ${t('sar')}</div>` : ''}
     </div>
     ${typeof fs_getShippingHintHTML === 'function' ? fs_getShippingHintHTML(orderDetails.total - (orderDetails.deliveryFee||0), orderDetails.s?.section || orderDetails.s?.sectionId || orderDetails.s?.category || 'professions') : ''}
     
@@ -614,38 +684,46 @@ window.showDynamicPaymentModal = async function(orderDetails) {
       <div class="payment-methods" style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px">
         ${methods.map(m => {
           const isActive = m.id === State.selectedPaymentMethod;
+          const mLabel = (typeof getLang === 'function' && getLang() === 'en')
+            ? (m.type === 'wallet' ? t('pay_method_wallet') : m.type === 'cod' ? t('pay_method_cod') : m.type === 'bank_transfer' ? t('pay_method_bank') : m.name)
+            : m.name;
           return `
-          <button class="payment-method ${isActive?'active':''}" style="display:flex;align-items:center;padding:16px;border:1px solid ${isActive?'var(--primary)':'var(--border)'};border-radius:var(--radius-sm);background:var(--bg-card);text-align:right;width:100%;transition:all 0.2s" onclick="selectDynPaymentMethod(this, '${m.id}', '${m.type}')">
-            <div style="font-size:28px;margin-left:16px">${m.icon}</div>
+          <button class="payment-method ${isActive?'active':''}" style="display:flex;align-items:center;padding:16px;border:1px solid ${isActive?'var(--primary)':'var(--border)'};border-radius:var(--radius-sm);background:var(--bg-card);text-align:${typeof isRTL === 'function' && !isRTL() ? 'left' : 'right'};width:100%;transition:all 0.2s" onclick="selectDynPaymentMethod(this, '${m.id}', '${m.type}')">
+            <div style="font-size:28px;margin-inline-end:16px">${m.icon}</div>
             <div style="flex:1">
-              <div style="font-weight:700;font-size:16px">${m.name}</div>
-              ${m.type === 'wallet' ? `<div style="font-size:13px;color:${walletBal>=orderDetails.total?'#10b981':'#f43f5e'}">الرصيد المتاح: ${walletBal} ريال</div>` : ''}
+              <div style="font-weight:700;font-size:16px">${escHtml(mLabel)}</div>
+              ${m.type === 'wallet' ? `
+                <div style="font-size:13px;color:${walletBal>=orderDetails.total?'#10b981':'#f43f5e'}">
+                  ${t('pay_available_bal')} (${_ce ? escHtml(_ce.getCurrency(orderCurrency).name) : t('currency_yer')}): ${escHtml(fmtAmt(walletBal))}
+                </div>
+                ${canSwap ? `<div style="margin-top:4px"><span class="currency-exchange-btn" style="font-size:11.5px;color:#06b6d4;font-weight:700;text-decoration:underline;cursor:pointer" onclick="event.stopPropagation();closeModal();CurrencyEngine.openExchangeModal('SAR','${escAttr(orderCurrency)}')">${t('pay_swap_hint')}</span></div>` : ''}
+              ` : ''}
               ${m.note ? `<div style="font-size:12px;color:var(--text-muted);margin-top:4px">${m.note}</div>` : ''}
             </div>
             <div class="check-icon" style="font-size:20px;display:${isActive?'block':'none'}">✅</div>
           </button>`;
         }).join('')}
       </div>
-    ` : '<p style="color:#f43f5e">لا توجد طرق دفع متاحة حالياً</p>'}
+    ` : `<p style="color:#f43f5e">${t('pay_no_methods')}</p>`}
     
     <!-- حقول التحويل البنكي الموحدة مع فحص التزوير -->
     <div id="bank-transfer-fields" style="display:${State.selectedPaymentType==='bank_transfer'?'block':'none'};margin-bottom:20px;">
       ${typeof BankDepositEngine !== 'undefined'
-        ? BankDepositEngine.renderInlineBankBox('dyn', { title: 'بيانات التحويل البنكي ورفع الإيصال', amount: orderDetails.total })
-        : `${renderBankSelection()}<div class="form-group" style="margin-top:12px"><label class="form-label">ملاحظات التحويل</label><textarea class="form-control" id="dyn-pm-note" rows="2"></textarea></div><div class="form-group"><label class="form-label">إرفاق إيصال التحويل <span class="req">*</span></label><input class="form-control" id="dyn-pm-receipt" type="file" accept="image/*" onchange="previewDynReceipt(this)"></div><div id="dyn-receipt-preview"></div>`}
+        ? BankDepositEngine.renderInlineBankBox('dyn', { title: t('pay_bank_box_title'), amount: orderDetails.total })
+        : `${renderBankSelection()}<div class="form-group" style="margin-top:12px"><label class="form-label">${t('pay_transfer_notes')}</label><textarea class="form-control" id="dyn-pm-note" rows="2"></textarea></div><div class="form-group"><label class="form-label">${t('pay_attach_receipt')} <span class="req">*</span></label><input class="form-control" id="dyn-pm-receipt" type="file" accept="image/*" onchange="previewDynReceipt(this)"></div><div id="dyn-receipt-preview"></div>`}
     </div>
     
     <button class="btn btn-primary btn-block btn-lg" onclick="processDynamicPayment()" ${methods.length===0?'disabled':''}>
-      تأكيد الدفع وإرسال الطلب
+      ${t('pay_confirm_submit')}
     </button>
   `);
 }
 
 window.renderBankSelection = function() {
   const banks = AppData.bankAccounts?.filter(b => b.active !== false) || [];
-  if (!banks.length) return '<div class="empty-state" style="padding:10px">لا توجد حسابات بنكية مضافة من الإدارة</div>';
+  if (!banks.length) return `<div class="empty-state" style="padding:10px">${t('pay_no_banks_admin')}</div>`;
   return `
-    <label class="form-label">اختر الحساب المحول إليه <span class="req">*</span></label>
+    <label class="form-label">${t('pay_choose_bank')} <span class="req">*</span></label>
     <select class="form-control" id="dyn-pm-bank">
       ${banks.map(b => `<option value="${b.bankName} - ${b.accountNumber}">${b.bankName} (${b.accountNumber})</option>`).join('')}
     </select>
@@ -694,11 +772,18 @@ window.processDynamicPayment = async function() {
   let bankName = null;
   let customerNote = null;
   
-  // Wallet validation
+  // Wallet validation (strict matching currency for accounting safety!)
+  const _ce = window.CurrencyEngine;
+  const orderCur = _ce ? _ce.normalizeCurrencyCode(details.currency || details.s?.currency || _ce.BASE_CODE) : 'YER_NEW';
+  const fmtAmt = (val) => _ce ? _ce.formatAmount(val, orderCur) : `${Number(val||0)} ريال`;
   if (type === 'wallet') {
-    const bal = await getBalance(details.u.uid);
+    const bal = await getBalance(details.u.uid, orderCur);
     if (bal < details.total) {
-      toast(`رصيدك (${bal} ريال) غير كافٍ. المطلوب: ${details.total} ريال.`, 'error');
+      toast(t('pay_insufficient_bal', {
+        cur: _ce ? _ce.getCurrency(orderCur).name : orderCur,
+        bal: fmtAmt(bal),
+        req: fmtAmt(details.total)
+      }), 'error');
       return;
     }
   }
@@ -715,9 +800,9 @@ window.processDynamicPayment = async function() {
       receiptBase64 = bankPrep.receiptBase64;
     } else {
       const file = document.getElementById('dyn-pm-receipt')?.files[0];
-      if (!file) { toast('يرجى إرفاق إيصال التحويل', 'error'); return; }
+      if (!file) { toast(t('pay_attach_receipt_err'), 'error'); return; }
       bankName = document.getElementById('dyn-pm-bank')?.value;
-      if (!bankName) { toast('يرجى اختيار الحساب البنكي', 'error'); return; }
+      if (!bankName) { toast(t('pay_choose_bank_err'), 'error'); return; }
       customerNote = document.getElementById('dyn-pm-note')?.value.trim();
       receiptBase64 = await new Promise(res => {
         const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(file);
@@ -725,7 +810,7 @@ window.processDynamicPayment = async function() {
     }
   }
   
-  showLoader('جاري معالجة الطلب...');
+  showLoader(t('pay_processing_order'));
   let walletDeducted = false;
   let generatedOrderId = details.isExistingOrder ? details.orderId : null;
 
@@ -741,7 +826,7 @@ window.processDynamicPayment = async function() {
       orderStatus = isUpdate ? 'approved' : 'pending';
       paymentStatus = 'paid';
       if ((details.total || 0) > 0) {
-        await deductWallet(details.u.uid, details.total, `حجز خدمة: ${details.s.name}`, orderId);
+        await deductWallet(details.u.uid, details.total, `حجز خدمة: ${details.s.name}`, orderId, orderCur);
         walletDeducted = true;
       }
     } else if (type === 'bank_transfer') {

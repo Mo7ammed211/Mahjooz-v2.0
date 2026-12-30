@@ -5,6 +5,59 @@
    - تسجيل المخاطر، التوثيق المزدوج المتزامن، والحماية من الاعتماد المتكرر والاحتيال
    ═══════════════════════════════════════════════════════════════════════ */
 (function () {
+  if (typeof registerI18N === 'function') {
+    registerI18N({
+      ar: {
+        bde_default_title: 'بيانات التحويل البنكي ورفع الإيصال',
+        bde_default_note: 'اسم المحول أو ملاحظات إضافية (اختياري)',
+        bde_required_badge: 'المطلوب:',
+        bde_warn_title: 'تنبيه هام قبل إتمام الطلب:',
+        bde_warn_body: 'بعد التحويل لحساب المنصة أدناه، يرجى أخذ لقطة شاشة واضحة للإيصال البنكي (تُظهر رقم الحوالة والمبلغ والتاريخ) وإرفاقها مباشرة في حقل رفع الإيصال أدناه.',
+        bde_warn_shield: '🛡️ يتم فحص الإيصالات وأرقام المراجع آلياً لمنع التكرار أو التلاعب.',
+        bde_step1_bank: '1️⃣ اختر الحساب البنكي المحوّل إليه *',
+        bde_beneficiary: 'المستفيد:',
+        bde_copy_num: '📋 نسخ الرقم',
+        bde_no_banks_cur: '⚠️ لا توجد حسابات بنكية مفعّلة بعملة {cur} حالياً — يمكنك إضافة حساب مخصص لهذه العملة من لوحة الإدارة أو التواصل مع الدعم.',
+        bde_step2_ref: '2️⃣ رقم الحوالة / المرجع البنكي *',
+        bde_mandatory: '(إلزامي)',
+        bde_ref_ph: 'مثال: 98451230',
+        bde_step3_note: '3️⃣ اسم المحوّل / ملاحظة التحويل',
+        bde_step4_receipt: '4️⃣ رفع صورة الإيصال البنكي (لقطة شاشة) *',
+        bde_preview_alt: 'معاينة الإيصال',
+        bde_reup_title: '📤 رفع / إعادة رفع إيصال التحويل البنكي',
+        bde_reup_reason: 'سبب رفض الإيصال السابق:',
+        bde_reup_default_purpose: 'رفع الإيصال البنكي للطلب',
+        bde_reup_btn: '✅ إرسال الإيصال للمراجعة الفورية',
+        bde_reup_ok: '✅ تم رفع الإيصال بنجاح وإرساله للإدارة للمراجعة',
+        bde_reup_err: 'حدث خطأ أثناء رفع الإيصال',
+      },
+      en: {
+        bde_default_title: 'Bank Transfer Details & Receipt Upload',
+        bde_default_note: 'Sender name or additional notes (optional)',
+        bde_required_badge: 'Amount Due:',
+        bde_warn_title: 'Important notice before completing your order:',
+        bde_warn_body: 'After transferring to the platform account below, please take a clear screenshot of the bank receipt (showing reference number, amount, and date) and attach it below.',
+        bde_warn_shield: '🛡️ Receipts and reference numbers are automatically verified to prevent duplicates or tampering.',
+        bde_step1_bank: '1️⃣ Select destination bank account *',
+        bde_beneficiary: 'Beneficiary:',
+        bde_copy_num: '📋 Copy Number',
+        bde_no_banks_cur: '⚠️ No active bank accounts in {cur} right now — please contact support or add one from the admin panel.',
+        bde_step2_ref: '2️⃣ Transfer / Reference Number *',
+        bde_mandatory: '(Required)',
+        bde_ref_ph: 'e.g. 98451230',
+        bde_step3_note: '3️⃣ Sender Name / Transfer Note',
+        bde_step4_receipt: '4️⃣ Upload Bank Receipt Image (Screenshot) *',
+        bde_preview_alt: 'Receipt preview',
+        bde_reup_title: '📤 Upload / Re-upload Bank Transfer Receipt',
+        bde_reup_reason: 'Previous rejection reason:',
+        bde_reup_default_purpose: 'Upload bank receipt for order',
+        bde_reup_btn: '✅ Submit Receipt for Instant Review',
+        bde_reup_ok: '✅ Receipt uploaded and sent for admin review',
+        bde_reup_err: 'An error occurred while uploading the receipt',
+      },
+    });
+  }
+  const _bt = (k, vars) => (typeof t === 'function' ? t(k, vars) : k);
   'use strict';
 
   const _pendingUploads = Object.create(null);
@@ -511,81 +564,94 @@
     } catch (_) { /* non-blocking */ }
   }
 
-  /** توليد واجهة التحويل البنكي الموحدة مع حقل رفع الإيصال وتنبيه أخذ لقطة الشاشة */
+  /** توليد واجهة التحويل البنكي الموحدة مع حقل رفع الإيصال وتصفية الحسابات حسب العملة */
   function renderInlineBankBox(prefix, opts = {}) {
-    const banks = (window.AppData?.bankAccounts || []).filter(b => b.active !== false);
-    const title = opts.title || 'بيانات التحويل البنكي ورفع الإيصال';
+    const _ce = window.CurrencyEngine;
+    const normCur = _ce ? _ce.normalizeCurrencyCode(opts.currency || _ce.BASE_CODE) : 'YER_NEW';
+    const allActiveBanks = (window.AppData?.bankAccounts || []).filter(b => b.active !== false);
+    const banks = opts.currency
+      ? allActiveBanks.filter(b => {
+          const bCur = _ce ? _ce.normalizeCurrencyCode(b.currency || _ce.BASE_CODE) : (b.currency || 'YER_NEW');
+          return bCur === normCur;
+        })
+      : allActiveBanks;
+    const fmtAmt = (val) => _ce ? _ce.formatAmount(val, normCur) : `${Number(val || 0).toLocaleString('ar-YE')} ر.ي`;
+    const _isLtr = (typeof isRTL === 'function') ? !isRTL() : false;
+    const title = opts.title || _bt('bde_default_title');
     const amount = Number(opts.amount || 0);
-    const defaultNote = opts.notePlaceholder || 'اسم المحول أو ملاحظات إضافية (اختياري)';
+    const defaultNote = opts.notePlaceholder || _bt('bde_default_note');
     const firstBank = banks[0] || null;
-    const initialBankValue = firstBank ? `${firstBank.bankName} — ${firstBank.accountNumber}` : 'التحويل لحساب المنصة';
+    const initialBankValue = firstBank ? `${firstBank.bankName} — ${firstBank.accountNumber}` : 'Platform Bank Account';
 
     return `
-      <div class="bde-box" id="${_escAttr(prefix)}-bde-container" style="background:var(--surface2,rgba(255,255,255,0.03));border:1.5px solid rgba(59,130,246,0.32);border-radius:14px;padding:14px;margin-top:10px;text-align:right">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+      <div class="bde-box" id="${_escAttr(prefix)}-bde-container" data-currency="${_escAttr(normCur)}" style="background:var(--surface2,rgba(255,255,255,0.03));border:1.5px solid rgba(59,130,246,0.32);border-radius:14px;padding:14px;margin-top:10px;text-align:${_isLtr?'left':'right'}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
           <div style="font-weight:800;font-size:14px;color:var(--text)">🏦 ${_esc(title)}</div>
-          ${amount > 0 ? `<span style="background:rgba(16,185,129,0.14);color:#10b981;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800">المطلوب: ${amount.toLocaleString('ar-YE')} ر.ي</span>` : ''}
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            ${_ce ? _ce.badgeHtml(normCur) : ''}
+            ${amount > 0 ? `<span style="background:rgba(16,185,129,0.14);color:#10b981;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800">${_esc(_bt('bde_required_badge'))} ${_esc(fmtAmt(amount))}</span>` : ''}
+          </div>
         </div>
 
         <!-- رسالة تنبيهية بارزة للعميل بأخذ لقطة شاشة ورفع الإيصال -->
         <div style="background:linear-gradient(135deg,rgba(245,158,11,0.16),rgba(234,88,12,0.08));border:1.5px solid rgba(245,158,11,0.45);border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:flex-start">
           <span style="font-size:20px;line-height:1.2">📸</span>
           <div style="font-size:12.5px;line-height:1.65;color:var(--text)">
-            <strong style="color:#d97706;display:block;margin-bottom:2px">تنبيه هام قبل إتمام الطلب:</strong>
-            بعد التحويل لحساب المنصة أدناه، <strong>يرجى أخذ لقطة شاشة واضحة للإيصال البنكي</strong> (تُظهر رقم الحوالة والمبلغ والتاريخ) وإرفاقها مباشرة في حقل رفع الإيصال أدناه.
-            <span style="display:block;font-size:11.5px;color:var(--text-muted);margin-top:2px">🛡️ يتم فحص الإيصالات وأرقام المراجع آلياً لمنع التكرار أو التلاعب.</span>
+            <strong style="color:#d97706;display:block;margin-bottom:2px">${_esc(_bt('bde_warn_title'))}</strong>
+            ${_esc(_bt('bde_warn_body'))}
+            <span style="display:block;font-size:11.5px;color:var(--text-muted);margin-top:2px">${_esc(_bt('bde_warn_shield'))}</span>
           </div>
         </div>
 
         ${banks.length > 0 ? `
           <div class="form-group" style="margin-bottom:10px">
-            <label class="form-label" style="font-size:12.5px">1️⃣ اختر الحساب البنكي المحوّل إليه *</label>
+            <label class="form-label" style="font-size:12.5px">${_esc(_bt('bde_step1_bank'))}</label>
             <select class="form-control" id="${_escAttr(prefix)}-bank-select" onchange="BankDepositEngine.onBankSelect('${_escAttr(prefix)}')">
               ${banks.map((b, i) => `
                 <option value="${_escAttr(b.bankName + ' — ' + b.accountNumber)}"
                   data-bank="${_escAttr(b.bankName)}"
                   data-acc="${_escAttr(b.accountNumber)}"
-                  data-owner="${_escAttr(b.ownerName || 'إدارة محجوز')}"
+                  data-owner="${_escAttr(b.ownerName || 'MAHJOOZ')}"
                   ${i === 0 ? 'selected' : ''}>
-                  🏦 ${_esc(b.bankName)} (${_esc(b.accountNumber)}) — ${_esc(b.ownerName || 'محجوز')}
+                  🏦 ${_esc(b.bankName)} (${_esc(b.accountNumber)}) — ${_esc(b.ownerName || 'MAHJOOZ')}
                 </option>
               `).join('')}
             </select>
             <div id="${_escAttr(prefix)}-bank-card" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.28);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
               <div>
-                <div style="font-size:12px;color:var(--text-muted)">المستفيد: <strong id="${_escAttr(prefix)}-card-owner">${_esc(firstBank.ownerName || 'إدارة محجوز')}</strong></div>
-                <div style="font-family:monospace;font-size:15px;font-weight:800;letter-spacing:0.6px;color:var(--text);direction:ltr;text-align:right" id="${_escAttr(prefix)}-card-acc">${_esc(firstBank.accountNumber)}</div>
+                <div style="font-size:12px;color:var(--text-muted)">${_esc(_bt('bde_beneficiary'))} <strong id="${_escAttr(prefix)}-card-owner">${_esc(firstBank.ownerName || 'MAHJOOZ')}</strong></div>
+                <div style="font-family:monospace;font-size:15px;font-weight:800;letter-spacing:0.6px;color:var(--text);direction:ltr;text-align:${_isLtr?'left':'right'}" id="${_escAttr(prefix)}-card-acc">${_esc(firstBank.accountNumber)}</div>
               </div>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="BankDepositEngine.copyAccount('${_escAttr(prefix)}')">📋 نسخ الرقم</button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="BankDepositEngine.copyAccount('${_escAttr(prefix)}')">${_esc(_bt('bde_copy_num'))}</button>
             </div>
           </div>
         ` : `
           <input type="hidden" id="${_escAttr(prefix)}-bank-select" value="${_escAttr(initialBankValue)}">
-          <div style="padding:10px;border-radius:8px;background:rgba(245,158,11,0.1);font-size:12px;color:#b45309;margin-bottom:10px">
-            ⚠️ لم يتم تسجيل حسابات بنكية بعد — سيتم ربط الحوالة بالمنصة تلقائياً.
+          <div style="padding:10px;border-radius:8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#d97706;margin-bottom:10px">
+            ${_esc(_bt('bde_no_banks_cur', { cur: _ce ? _ce.getCurrency(normCur).name : normCur }))}
           </div>
         `}
 
         <div class="form-group" style="margin-bottom:10px">
-          <label class="form-label" style="font-size:12.5px">2️⃣ رقم الحوالة / المرجع البنكي * <span style="color:var(--rose);font-size:11px">(إلزامي)</span></label>
+          <label class="form-label" style="font-size:12.5px">${_esc(_bt('bde_step2_ref'))} <span style="color:var(--rose);font-size:11px">${_esc(_bt('bde_mandatory'))}</span></label>
           <input class="form-control" id="${_escAttr(prefix)}-bank-ref" type="text" dir="ltr"
-            placeholder="مثال: 98451230" autocomplete="off"
+            placeholder="${_escAttr(_bt('bde_ref_ph'))}" autocomplete="off"
             style="text-align:left;font-family:monospace;font-weight:700">
         </div>
 
         <div class="form-group" style="margin-bottom:10px">
-          <label class="form-label" style="font-size:12.5px">3️⃣ اسم المحوّل / ملاحظة التحويل</label>
+          <label class="form-label" style="font-size:12.5px">${_esc(_bt('bde_step3_note'))}</label>
           <input class="form-control" id="${_escAttr(prefix)}-bank-note" type="text" placeholder="${_escAttr(defaultNote)}">
         </div>
 
         <div class="form-group" style="margin-bottom:4px">
-          <label class="form-label" style="font-size:12.5px">4️⃣ رفع صورة الإيصال البنكي (لقطة شاشة) * <span style="color:var(--rose);font-size:11px">(إلزامي)</span></label>
+          <label class="form-label" style="font-size:12.5px">${_esc(_bt('bde_step4_receipt'))} <span style="color:var(--rose);font-size:11px">${_esc(_bt('bde_mandatory'))}</span></label>
           <input type="file" id="${_escAttr(prefix)}-bank-receipt" accept="image/*"
             onchange="BankDepositEngine.onReceiptSelected('${_escAttr(prefix)}', this)"
             class="form-control" style="padding:8px">
           <div id="${_escAttr(prefix)}-receipt-status" style="display:none;margin-top:6px;padding:7px 10px;border-radius:8px;font-size:12px"></div>
           <div id="${_escAttr(prefix)}-receipt-preview-wrap" style="display:none;margin-top:8px;text-align:center">
-            <img id="${_escAttr(prefix)}-receipt-preview" alt="معاينة الإيصال"
+            <img id="${_escAttr(prefix)}-receipt-preview" alt="${_escAttr(_bt('bde_preview_alt'))}"
               style="max-height:170px;max-width:100%;border-radius:10px;border:1.5px solid var(--border);object-fit:contain">
           </div>
         </div>
@@ -716,6 +782,8 @@
     const customerName = params.customerName || u.name || u.displayName || 'عميل';
     const customerPhone = params.customerPhone || u.phone || '';
     const amount = Number(params.amount || 0);
+    const _ce = window.CurrencyEngine;
+    const currency = _ce ? _ce.normalizeCurrencyCode(params.currency || _ce.BASE_CODE) : (params.currency || 'YER_NEW');
     const depositType = params.depositType || 'order_payment';
     const orderId = String(params.orderId || params.referenceId || '').trim();
     const dbOrderId = String(params.dbOrderId || orderId).trim();
@@ -723,6 +791,7 @@
     const dateStr = nowDate.toISOString().split('T')[0];
 
     const sharedForensics = {
+      currency,
       refNo: params.refNo || '',
       refNoNormalized: params.refNoNormalized || normalizeRefNo(params.refNo || ''),
       rawHash: params.rawHash || '',
@@ -953,12 +1022,18 @@
     const adminName = window.State?.currentUser?.name || window.State?.currentUser?.displayName || 'الإدارة';
     const depositType = depDoc?.depositType || bankDep?.depositType || (rechReq ? 'wallet_recharge' : 'order_payment');
     const amount = Number(depDoc?.amount || bankDep?.amount || rechReq?.amount || 0);
+    const _ce = window.CurrencyEngine;
+    const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
+    const currency = _ce
+      ? _ce.normalizeCurrencyCode(depDoc?.currency || bankDep?.currency || rechReq?.currency || baseCode)
+      : 'YER_NEW';
+    const fmtAmt = (val) => _ce ? _ce.formatAmount(val, currency) : `${Number(val || 0).toLocaleString('ar-YE')} ر.ي`;
     const userId = depDoc?.userId || bankDep?.customerId || rechReq?.userId || '';
     const orderTargetId = (depositType !== 'wallet_recharge') ? (bankDep?.dbOrderId || depDoc?.referenceId || refOrderId) : '';
 
     if (typeof window.showLoader === 'function') window.showLoader();
     try {
-      // 1. حالة شحن المحفظة: قفل ذري عبر Transaction على wallets + transactions لمنع الإيداع المزدوج
+      // 1. حالة شحن المحفظة: قفل ذري عبر Transaction على wallets.balances[currency] + transactions لمنع الإيداع المزدوج
       if (depositType === 'wallet_recharge') {
         const lockCol = depDoc ? 'depositDocs' : (rechReq ? 'recharge_requests' : 'bank_deposits');
         const lockId = depDoc?.id || rechReq?.id || bankDep?.id;
@@ -976,19 +1051,27 @@
             const userRef = window.db.collection('users').doc(userId);
             const userSnap = await tx.get(userRef);
 
-            const curBalRaw = walletSnap.exists
-              ? Number(walletSnap.data().balance || 0)
-              : (userSnap.exists ? Number(userSnap.data().walletBalance || 0) : 0);
+            const wData = walletSnap.exists ? walletSnap.data() : {};
+            const balances = { ...(wData.balances || {}) };
+            if (balances[baseCode] === undefined) {
+              const legacyRaw = walletSnap.exists
+                ? Number(wData.balance || 0)
+                : (userSnap.exists ? Number(userSnap.data().walletBalance || 0) : 0);
+              balances[baseCode] = Number.isFinite(legacyRaw) ? Math.round(legacyRaw * 100) / 100 : 0;
+            }
+            const curBalRaw = Number(balances[currency] ?? 0);
             const curBal = Number.isFinite(curBalRaw) ? curBalRaw : 0;
             const newBal = Math.round((curBal + amount) * 100) / 100;
+            balances[currency] = newBal;
             creditedNewBal = newBal;
 
             tx.set(walletRef, {
-              balance: newBal,
+              balance: Number(balances[baseCode] || 0),
+              balances,
               uid: userId,
               updatedAt: new Date().toISOString()
             }, { merge: true });
-            if (userSnap.exists) {
+            if (userSnap.exists && currency === baseCode) {
               tx.update(userRef, { walletBalance: newBal });
             }
             tx.update(lockRef, {
@@ -1001,21 +1084,24 @@
               uid: userId,
               userId,
               type: 'credit',
+              currency,
               amount,
               balanceBefore: curBal,
               balanceAfter: newBal,
-              note: `شحن محفظة — اعتماد إيداع بنكي (${bankDep?.refNo || depDoc?.refNo || lockId})`,
+              note: `شحن محفظة (${fmtAmt(amount)}) — اعتماد إيداع بنكي (${bankDep?.refNo || depDoc?.refNo || lockId})`,
               orderId: lockId,
               createdAt: new Date().toISOString()
             });
           });
-          if (creditedNewBal !== null && window.AppData?.wallets) {
+          if (creditedNewBal !== null && _ce) {
+            _ce.syncLocalWallet(userId, currency, creditedNewBal);
+          } else if (creditedNewBal !== null && window.AppData?.wallets) {
             if (!window.AppData.wallets[userId]) window.AppData.wallets[userId] = { uid: userId };
             window.AppData.wallets[userId].balance = creditedNewBal;
           }
           window._forceDataReload = true;
         } else if (userId && amount > 0 && typeof window.creditWallet === 'function') {
-          await window.creditWallet(userId, amount, 'شحن محفظة — اعتماد إيداع بنكي', lockId || null);
+          await window.creditWallet(userId, amount, 'شحن محفظة — اعتماد إيداع بنكي', lockId || null, currency);
         }
       }
 
@@ -1365,7 +1451,7 @@
         <!-- جدول البيانات المالية والجنائية -->
         <div style="background:var(--surface2);border-radius:12px;padding:12px;font-size:13px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
           <div><span style="color:var(--text-muted)">العميل:</span><br><strong>${_esc(customerName)}</strong> (${_esc(customerPhone)})</div>
-          <div><span style="color:var(--text-muted)">المبلغ المصرح به:</span><br><strong style="color:#10b981;font-size:15px">${amount.toLocaleString('ar-YE')} ر.ي</strong></div>
+          <div><span style="color:var(--text-muted)">المبلغ المصرح به:</span><br><strong style="color:#10b981;font-size:15px">${_esc(window.CurrencyEngine ? window.CurrencyEngine.formatAmount(amount, depDoc?.currency || bankDep?.currency || rechReq?.currency || 'YER_NEW') : `${amount.toLocaleString('ar-YE')} ر.ي`)}</strong> ${window.CurrencyEngine ? window.CurrencyEngine.badgeHtml(depDoc?.currency || bankDep?.currency || rechReq?.currency || 'YER_NEW') : ''}</div>
           <div><span style="color:var(--text-muted)">رقم الحوالة / المرجع:</span><br><strong style="font-family:monospace;direction:ltr;display:inline-block">${_esc(refNo)}</strong></div>
           <div><span style="color:var(--text-muted)">البنك / الحساب:</span><br><strong>${_esc(depDoc?.bankName || bankDep?.bankName || '—')}</strong></div>
           <div><span style="color:var(--text-muted)">الصيغة / الأبعاد:</span><br><strong>${_esc(forensics.format || '—')} (${forensics.width || 0}×${forensics.height || 0})</strong></div>
@@ -1440,19 +1526,19 @@
     const cleanAmt = Number(amount || 0);
     window.openModal(`
       <div class="modal-header">
-        <h2 class="modal-title">📤 رفع / إعادة رفع إيصال التحويل البنكي</h2>
+        <h2 class="modal-title">${_esc(_bt('bde_reup_title'))}</h2>
         <button class="modal-close" onclick="closeModal()">✕</button>
       </div>
       ${rejectReason ? `
         <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35);border-radius:10px;padding:10px;margin-bottom:10px;font-size:12.5px;color:#dc2626">
-          <strong>سبب رفض الإيصال السابق:</strong> ${_esc(rejectReason)}
+          <strong>${_esc(_bt('bde_reup_reason'))}</strong> ${_esc(rejectReason)}
         </div>
       ` : ''}
-      ${renderInlineBankBox('reup', { title: purpose || 'رفع الإيصال البنكي للطلب', amount: cleanAmt })}
+      ${renderInlineBankBox('reup', { title: purpose || _bt('bde_reup_default_purpose'), amount: cleanAmt })}
       <button class="btn btn-primary btn-block" style="margin-top:12px"
         data-target="${_escAttr(JSON.stringify({ orderId: orderId || '', orderNum: orderNum || '', bankDepositId: bankDepositId || '', depositDocId: depositDocId || '', amount: cleanAmt, purpose: purpose || '' }))}"
         onclick="BankDepositEngine.submitReuploadReceipt(JSON.parse(this.dataset.target))">
-        ✅ إرسال الإيصال للمراجعة الفورية
+        ${_esc(_bt('bde_reup_btn'))}
       </button>
     `);
   }
@@ -1487,13 +1573,13 @@
         } catch (_) {}
       }
 
-      _toast('✅ تم رفع الإيصال بنجاح وإرساله للإدارة للمراجعة', 'success');
+      _toast(_bt('bde_reup_ok'), 'success');
       if (typeof window.closeModal === 'function') window.closeModal();
       if (typeof window.loadAllData === 'function') await window.loadAllData();
       if (typeof window.render === 'function') await window.render();
     } catch (e) {
       console.error('[BankDepositEngine.submitReuploadReceipt]', e);
-      _toast('حدث خطأ أثناء رفع الإيصال', 'error');
+      _toast(_bt('bde_reup_err'), 'error');
     } finally {
       if (typeof window.hideLoader === 'function') window.hideLoader();
     }

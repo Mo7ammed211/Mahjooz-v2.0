@@ -8,6 +8,7 @@
 @import "./components/ads-lightbox.css";
 @import "./components/variants-engine.css";
 @import "./components/mobile-compact-ui.css";
+@import "./components/ltr-support.css";
 
 /* --- base.css --- */
 :root {
@@ -21,11 +22,11 @@
   --card-bg: #1a1631;
   --glass-bg: rgba(26, 22, 49, 0.78);
   --input-bg: rgba(15, 12, 32, 0.65);
-  --text-main: #ffffff;
-  --text-primary: #ffffff;
-  --text: #ffffff;
-  --text-secondary: #a7a5b8;
-  --text-muted: #a7a5b8;
+  --text-main: #f4f3fa;
+  --text-primary: #f4f3fa;
+  --text: #f4f3fa;
+  --text-secondary: #b5b2c8;
+  --text-muted: #9692ad;
   --border: #322b54;
   --glass-border: #322b54;
   --primary: #8b5cf6;
@@ -60,29 +61,34 @@
 }
 
 body.light-theme {
-  /* Crisp Pearl & Purple (Light Theme) */
-  --bg-main: #fbfbfe;
+  /* Eye-Comfort Soft Pearl & Deep Purple (Light Theme) */
+  --bg-main: #f5f4fa;
   --bg-card: #ffffff;
-  --bg-secondary: #f3effc;
-  --bg-hover: #f1eefa;
-  --hover-bg: #f1eefa;
-  --bg: #f7f5fc;
+  --bg-secondary: #ece9f5;
+  --bg-hover: #e5e0f2;
+  --hover-bg: #e5e0f2;
+  --bg: #f1eff8;
   --card-bg: #ffffff;
   --glass-bg: rgba(255, 255, 255, 0.94);
-  --input-bg: #f8f6fd;
+  --input-bg: #f7f6fb;
   --text-main: #181528;
   --text-primary: #181528;
   --text: #181528;
-  --text-secondary: #6b687f;
-  --text-muted: #6b687f;
-  --border: #e9e5f2;
-  --glass-border: #e9e5f2;
-  --secondary: #f1eefa;
+  --text-secondary: #4e4964;
+  --text-muted: #66617d;
+  --border: #dfdbed;
+  --glass-border: #dfdbed;
+  --primary: #6d28d9;
+  --primary-hover: #5b21b6;
+  --primary-dark: #4c1d95;
+  --primary-rgb: 109, 40, 217;
+  --accent-purple: #6d28d9;
+  --secondary: #ece9f5;
   --surface: #ffffff;
-  --surface2: #f3effc;
-  --bg-input: #f8f6fd;
-  --shadow-md: 0 4px 12px rgba(139,92,246,0.06);
-  --shadow-lg: 0 12px 24px rgba(139,92,246,0.10);
+  --surface2: #f1eff8;
+  --bg-input: #f7f6fb;
+  --shadow-md: 0 4px 14px rgba(24,21,40,0.07);
+  --shadow-lg: 0 12px 30px rgba(109,40,217,0.10);
 }
 
 html[lang="en"] {

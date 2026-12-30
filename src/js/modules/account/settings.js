@@ -40,12 +40,26 @@
   add('theme_light',        '☀️ وضع نهاري',                  '☀️ Light mode');
   add('security_section',   'الأمان',                       'Security');
   add('twofa_label',        'المصادقة الثنائية (2FA)',      'Two-factor authentication');
-  add('twofa_on',           '✅ مفعّلة — تستلم رمز عند كل دخول جديد', '✅ Enabled — code on each new login'),
+  add('twofa_on',           '✅ مفعّلة — تستلم رمز عند كل دخول جديد', '✅ Enabled — code on each new login');
   add('twofa_off',          '❌ معطّلة — يُستحسن تفعيلها لحماية أفضل', '❌ Disabled — turn it on for better protection');
   add('logout_section',     'الجلسة',                       'Session');
   add('logout_btn',         '🚪 تسجيل الخروج',                '🚪 Sign out');
   add('photo_too_big',      'الصورة كبيرة جداً (الحد 10 ميجا)', 'Image too big (max 10MB)');
   add('email_readonly',     'لتغيير البريد، تواصل مع الدعم', 'Contact support to change email');
+  add('must_login_msg',     'يجب تسجيل الدخول',             'Please sign in first');
+  add('account_review_t',   'حسابك قيد المراجعة',           'Your account is under review');
+  add('account_review_d',   'تم إرسال طلب تفعيل حسابك للإدارة. ستصلك رسالة إشعار بمجرد تفعيله.', 'Your activation request has been sent to the admin team. You will be notified once approved.');
+  add('verif_title',        '✅ حالة التوثيق',              '✅ Verification Status');
+  add('verif_phone',        'توثيق رقم الجوال:',            'Phone Verification:');
+  add('verif_email',        'توثيق البريد الإلكتروني:',     'Email Verification:');
+  add('verif_done',         '✅ موثّق',                     '✅ Verified');
+  add('verif_not',          '❌ غير موثّق',                 '❌ Not Verified');
+  add('verif_now',          'توثيق الآن',                   'Verify Now');
+  add('verif_phone_warn',   '⚠️ توثيق رقم الجوال إجباري للتمكن من الشراء وحجز الخدمات. البريد الإلكتروني اختياري ولكنه ينصح به لزيادة الأمان.', '⚠️ Phone verification is required to place orders and book services. Email verification is optional but recommended.');
+  add('theme_dark_hint',    'حفاظاً على راحة عينيك في الإضاءة المنخفضة', 'Easier on your eyes in low-light environments');
+  add('theme_light_hint',   'مظهر فاتح وواضح في الأماكن المضيئة',       'Crisp, clear appearance in bright spaces');
+  add('assistant_title',    '🤖 مساعد محجوز الذكي العائم',              '🤖 Floating MAHJOOZ Smart Assistant');
+  add('assistant_hint',     'إظهار أو إخفاء زر المساعدة العائم (يمكنك أيضاً سحبه لطرف الشاشة)', 'Show or hide the floating assistant button (you can also drag it to the screen edge)');
 })();
 
 // ════════════════════════════════════════════════════════════
@@ -83,17 +97,17 @@ window.ph9_avatarHTML = function (user, sizeClass = '') {
 // ════════════════════════════════════════════════════════════
 window.renderSettingsPage = function () {
   const u = State.currentUser;
-  if (!u) return `<div id="app-content"><div class="empty-state">يجب تسجيل الدخول</div></div>`;
+  if (!u) return `<div id="app-content"><div class="empty-state">${t('must_login_msg')}</div></div>`;
   const region = (AppData.regions || []).find(r => r.id === u.regionId);
   const is2FA = !!u.twoFAEnabled;
   const lang = (typeof getLang === 'function') ? getLang() : 'ar';
   const dark = (typeof isDarkMode !== 'undefined') ? isDarkMode : true;
-  const roleLabels = { admin:'مدير', staff:'موظف', vendor:'صاحب خدمة', driver:'مندوب', customer:'عميل', cs:'خدمة عملاء' };
+  const roleLabels = { admin: t('role_admin'), staff: t('role_staff'), vendor: t('role_vendor'), provider: t('role_provider'), driver: t('role_driver'), customer: t('role_customer'), cs: t('role_cs') };
   const homeRoute = (u.role === 'customer' || u.role === 'guest') ? 'home' : (u.role || 'home');
 
   return `<div id="app-content">
     <div class="page-header">
-      <button class="back-btn" onclick="navigate('${homeRoute}')">→ ${t('back')||'رجوع'}</button>
+      <button class="back-btn" onclick="navigate('${homeRoute}')">${typeof isRTL === 'function' && !isRTL() ? '←' : '→'} ${t('back')||'رجوع'}</button>
       <h1>${t('settings_title')}</h1>
     </div>
 
@@ -105,9 +119,9 @@ window.renderSettingsPage = function () {
         <div style="display:flex; align-items:center; gap:14px; padding:4px 0;">
           <span style="font-size:36px">⏳</span>
           <div>
-            <div style="font-weight:800; font-size:16px; color:var(--rose)">حسابك قيد المراجعة</div>
+            <div style="font-weight:800; font-size:16px; color:var(--rose)">${t('account_review_t')}</div>
             <div style="color:var(--text-secondary); font-size:14px; margin-top:4px">
-              تم إرسال طلب تفعيل حسابك للإدارة. ستصلك رسالة إشعار بمجرد تفعيله.
+              ${t('account_review_d')}
             </div>
           </div>
         </div>
@@ -270,32 +284,32 @@ window.renderSettingsPage = function () {
 
       <!-- Verification Status -->
       <div class="ph9-card" id="verification-card">
-        <div class="ph9-card-head"><h3>✅ حالة التوثيق</h3></div>
+        <div class="ph9-card-head"><h3>${t('verif_title')}</h3></div>
         
         <div class="ph9-info-row" style="align-items:center;">
           <div>
-            <span style="font-size:18px;margin-left:8px">📱</span> 
-            <span>توثيق رقم الجوال:</span>
+            <span style="font-size:18px;margin-inline-end:8px">📱</span> 
+            <span>${t('verif_phone')}</span>
           </div>
           <div>
             ${u.phoneVerified 
-              ? '<span class="badge badge-success" style="font-size:14px;background:#10b981">✅ موثّق</span>' 
-              : '<button class="btn btn-sm" style="background:var(--gold);color:#000" onclick="startVerification(\'phone\')">توثيق الآن</button> <span class="badge badge-rose" style="font-size:14px;margin-right:8px">❌ غير موثّق</span>'}
+              ? `<span class="badge badge-success" style="font-size:14px;background:#10b981">${t('verif_done')}</span>` 
+              : `<button class="btn btn-sm" style="background:var(--gold);color:#000" onclick="startVerification('phone')">${t('verif_now')}</button> <span class="badge badge-rose" style="font-size:14px;margin-inline-start:8px">${t('verif_not')}</span>`}
           </div>
         </div>
 
         <div class="ph9-info-row" style="align-items:center; margin-top:12px">
           <div>
-            <span style="font-size:18px;margin-left:8px">📧</span> 
-            <span>توثيق البريد الإلكتروني:</span>
+            <span style="font-size:18px;margin-inline-end:8px">📧</span> 
+            <span>${t('verif_email')}</span>
           </div>
           <div>
             ${u.emailVerified 
-              ? '<span class="badge badge-success" style="font-size:14px;background:#10b981">✅ موثّق</span>' 
-              : '<button class="btn btn-sm" style="background:var(--gold);color:#000" onclick="startVerification(\'email\')">توثيق الآن</button> <span class="badge badge-rose" style="font-size:14px;margin-right:8px">❌ غير موثّق</span>'}
+              ? `<span class="badge badge-success" style="font-size:14px;background:#10b981">${t('verif_done')}</span>` 
+              : `<button class="btn btn-sm" style="background:var(--gold);color:#000" onclick="startVerification('email')">${t('verif_now')}</button> <span class="badge badge-rose" style="font-size:14px;margin-inline-start:8px">${t('verif_not')}</span>`}
           </div>
         </div>
-        ${(!u.phoneVerified) ? '<div class="ph9-hint" style="margin-top:12px; color:var(--rose)">⚠️ توثيق رقم الجوال إجباري للتمكن من الشراء وحجز الخدمات. البريد الإلكتروني اختياري ولكنه ينصح به لزيادة الأمان.</div>' : ''}
+        ${(!u.phoneVerified) ? `<div class="ph9-hint" style="margin-top:12px; color:var(--rose)">${t('verif_phone_warn')}</div>` : ''}
       </div>
 
       <!-- Password -->
@@ -305,7 +319,8 @@ window.renderSettingsPage = function () {
       </div>
 
       <!-- Language -->
-      <div class="ph9-card">
+      ${(typeof isEnglishEnabled !== 'function' || isEnglishEnabled()) ? `
+      <div class="ph9-card ph9-lang-card">
         <div class="ph9-card-head"><h3>🌐 ${t('language_section')}</h3></div>
         <div class="ph9-lang-row">
           <button class="ph9-lang-btn${lang==='ar'?' on':''}" onclick="ph9_setLang('ar')">
@@ -315,7 +330,7 @@ window.renderSettingsPage = function () {
             <span class="ph9-lang-ic">🇬🇧</span><span>English</span>
           </button>
         </div>
-      </div>
+      </div>` : ''}
 
       <!-- Theme -->
       <div class="ph9-card">
@@ -323,7 +338,7 @@ window.renderSettingsPage = function () {
         <div class="ph9-toggle-row">
           <div>
             <div class="ph9-toggle-title">${dark ? t('theme_dark') : t('theme_light')}</div>
-            <div class="ph9-hint">${dark ? 'حفاظاً على راحة عينيك في الإضاءة المنخفضة' : 'مظهر فاتح وواضح في الأماكن المضيئة'}</div>
+            <div class="ph9-hint">${dark ? t('theme_dark_hint') : t('theme_light_hint')}</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" ${dark?'checked':''} onchange="toggleTheme()">
@@ -333,8 +348,8 @@ window.renderSettingsPage = function () {
         ${typeof window._hcToggleAssistant === 'function' ? `
         <div class="ph9-toggle-row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
           <div>
-            <div class="ph9-toggle-title">🤖 مساعد محجوز الذكي العائم</div>
-            <div class="ph9-hint">إظهار أو إخفاء زر المساعدة العائم (يمكنك أيضاً سحبه لطرف الشاشة)</div>
+            <div class="ph9-toggle-title">${t('assistant_title')}</div>
+            <div class="ph9-hint">${t('assistant_hint')}</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" ${(window._hcIsAssistantVisible && window._hcIsAssistantVisible()) ? 'checked' : ''} onchange="_hcToggleAssistant(this.checked)">
@@ -660,8 +675,8 @@ window.ph9_setLang = async function (lang) {
     const u = State?.currentUser;
     if (!u || u.uid === last) return;
     last = u.uid;
-    if (u.prefLang && typeof setLang === 'function' && getLang() !== u.prefLang) {
-      setLang(u.prefLang);
+    if (u.prefLang && !window.__langUserPicked && typeof setLang === 'function' && getLang() !== u.prefLang) {
+      setLang(u.prefLang, { silent: true, fromPrefSync: true });
     }
   }, 1500);
 })();

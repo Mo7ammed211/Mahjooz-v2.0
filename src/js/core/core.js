@@ -121,14 +121,49 @@ async function generateOrderId() {
   return `MJZ-${new Date().getFullYear()}-${String(n).padStart(6,'0')}`;
 }
 
-// ─── Wallet ───────────────────────────────────────
+// ─── Wallet (Multi-Currency Sub-Wallets — Base: YER_NEW) ──
+function _ceBase() {
+  return (window.CurrencyEngine && window.CurrencyEngine.BASE_CODE) || 'YER_NEW';
+}
+function _ceNorm(code) {
+  if (window.CurrencyEngine && typeof window.CurrencyEngine.normalizeCurrencyCode === 'function') {
+    return window.CurrencyEngine.normalizeCurrencyCode(code);
+  }
+  const r = String(code || '').trim().toUpperCase();
+  return (!r || r === 'YER') ? 'YER_NEW' : r;
+}
 async function ensureWallet(uid) {
   const w = await fsGet('wallets', uid);
-  if (!w) await db.collection('wallets').doc(uid).set({ balance: 0, uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  const base = _ceBase();
+  if (!w) {
+    await db.collection('wallets').doc(uid).set({
+      balance: 0,
+      balances: { [base]: 0 },
+      heldBalance: 0,
+      heldBalances: { [base]: 0 },
+      codOwed: 0,
+      codOwedByCurrency: { [base]: 0 },
+      migratedToMultiCurrency: true,
+      uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  } else if (!w.balances || typeof w.balances !== 'object' || w.balances[base] === undefined) {
+    if (window.CurrencyEngine && typeof window.CurrencyEngine.migrateWalletIfNeeded === 'function') {
+      try { await window.CurrencyEngine.migrateWalletIfNeeded(uid); } catch (_) {}
+    }
+  }
 }
-async function getBalance(uid) {
+async function getBalance(uid, currency = null) {
+  const cur = _ceNorm(currency || _ceBase());
   const w = await fsGet('wallets', uid);
-  return w?.balance || 0;
+  if (!w) return 0;
+  if (window.CurrencyEngine && typeof window.CurrencyEngine.getWalletBalance === 'function') {
+    return window.CurrencyEngine.getWalletBalance(w, cur);
+  }
+  if (w.balances && typeof w.balances === 'object' && w.balances[cur] !== undefined) {
+    return Number(w.balances[cur] || 0);
+  }
+  return cur === _ceBase() ? Number(w.balance || 0) : 0;
 }
 function _validateWalletOp(uid, amount) {
   if (!uid || typeof uid !== 'string') throw new Error('معرّف المحفظة غير صالح');
@@ -136,67 +171,92 @@ function _validateWalletOp(uid, amount) {
   if (!Number.isFinite(num) || num <= 0) throw new Error('المبلغ يجب أن يكون رقماً موجباً أكبر من الصفر');
   return Math.round(num * 100) / 100;
 }
-function _syncLocalWalletCache(uid, nextBalance) {
-  if (typeof AppData !== 'undefined' && AppData.wallets) {
-    if (!AppData.wallets[uid]) AppData.wallets[uid] = { uid };
-    AppData.wallets[uid].balance = nextBalance;
+function _syncLocalWalletCache(uid, nextBalance, currency = null) {
+  const cur = _ceNorm(currency || _ceBase());
+  if (window.CurrencyEngine && typeof window.CurrencyEngine.syncLocalWallet === 'function') {
+    window.CurrencyEngine.syncLocalWallet(uid, cur, nextBalance);
+    return;
   }
-  if (typeof State !== 'undefined' && State.currentUser && State.currentUser.uid === uid) {
+  if (typeof AppData !== 'undefined' && AppData.wallets) {
+    if (!AppData.wallets[uid]) AppData.wallets[uid] = { uid, balances: {} };
+    if (!AppData.wallets[uid].balances) AppData.wallets[uid].balances = {};
+    AppData.wallets[uid].balances[cur] = nextBalance;
+    if (cur === _ceBase()) AppData.wallets[uid].balance = nextBalance;
+  }
+  if (typeof State !== 'undefined' && State.currentUser && State.currentUser.uid === uid && cur === _ceBase()) {
     State.walletBalance = nextBalance;
   }
 }
-async function creditWallet(uid, amount, note, orderId = null) {
+async function creditWallet(uid, amount, note, orderId = null, currency = null) {
   const cleanAmount = _validateWalletOp(uid, amount);
+  const cur = _ceNorm(currency || _ceBase());
+  const base = _ceBase();
   let nextBalance = 0;
   await db.runTransaction(async t => {
     const ref = db.collection('wallets').doc(uid);
     const doc = await t.get(ref);
-    const curRaw = doc.exists ? Number(doc.data().balance || 0) : 0;
-    const cur = Number.isFinite(curRaw) ? curRaw : 0;
-    nextBalance = Math.round((cur + cleanAmount) * 100) / 100;
+    const data = doc.exists ? doc.data() : { balance: 0, balances: { [base]: 0 } };
+    const balances = { ...(data.balances || {}) };
+    if (balances[base] === undefined) balances[base] = Math.round((Number(data.balance || 0)) * 100) / 100;
+    const curRaw = Number(balances[cur] ?? 0);
+    const curVal = Number.isFinite(curRaw) ? curRaw : 0;
+    nextBalance = Math.round((curVal + cleanAmount) * 100) / 100;
+    balances[cur] = nextBalance;
     t.set(ref, {
-      balance: nextBalance,
+      balance: Number(balances[base] || 0),
+      balances,
       uid,
+      lastOp: { type: 'credit', currency: cur, amount: cleanAmount },
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
     const txRef = db.collection('transactions').doc();
     t.set(txRef, {
       uid,
       type: 'credit',
+      currency: cur,
       amount: cleanAmount,
-      balanceBefore: cur,
+      balanceBefore: curVal,
       balanceAfter: nextBalance,
       note: note || '',
       orderId,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
   });
-  _syncLocalWalletCache(uid, nextBalance);
+  _syncLocalWalletCache(uid, nextBalance, cur);
   window._forceDataReload = true;
   return nextBalance;
 }
-async function deductWallet(uid, amount, note, orderId = null) {
+async function deductWallet(uid, amount, note, orderId = null, currency = null) {
   const cleanAmount = _validateWalletOp(uid, amount);
+  const cur = _ceNorm(currency || _ceBase());
+  const base = _ceBase();
   let ok = false;
   let nextBalance = 0;
   await db.runTransaction(async t => {
     const ref = db.collection('wallets').doc(uid);
     const doc = await t.get(ref);
-    const curRaw = doc.exists ? Number(doc.data().balance || 0) : 0;
-    const cur = Number.isFinite(curRaw) ? curRaw : 0;
-    if (cur < cleanAmount) throw new Error('رصيد غير كافٍ');
-    nextBalance = Math.round((cur - cleanAmount) * 100) / 100;
+    const data = doc.exists ? doc.data() : { balance: 0, balances: { [base]: 0 } };
+    const balances = { ...(data.balances || {}) };
+    if (balances[base] === undefined) balances[base] = Math.round((Number(data.balance || 0)) * 100) / 100;
+    const curRaw = Number(balances[cur] ?? 0);
+    const curVal = Number.isFinite(curRaw) ? curRaw : 0;
+    if (curVal < cleanAmount) throw new Error('رصيد غير كافٍ');
+    nextBalance = Math.round((curVal - cleanAmount) * 100) / 100;
+    balances[cur] = nextBalance;
     t.set(ref, {
-      balance: nextBalance,
+      balance: Number(balances[base] || 0),
+      balances,
       uid,
+      lastOp: { type: 'debit', currency: cur, amount: cleanAmount },
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
     const txRef = db.collection('transactions').doc();
     t.set(txRef, {
       uid,
       type: 'debit',
+      currency: cur,
       amount: cleanAmount,
-      balanceBefore: cur,
+      balanceBefore: curVal,
       balanceAfter: nextBalance,
       note: note || '',
       orderId,
@@ -205,7 +265,7 @@ async function deductWallet(uid, amount, note, orderId = null) {
     ok = true;
   });
   if (ok) {
-    _syncLocalWalletCache(uid, nextBalance);
+    _syncLocalWalletCache(uid, nextBalance, cur);
     window._forceDataReload = true;
   }
   return ok;
@@ -320,71 +380,173 @@ window.closeModal = closeModal;
 function fmtDate(ts) {
   if (!ts) return '—';
   const d = ts.toDate ? ts.toDate() : new Date(ts);
-  return d.toLocaleDateString('ar-YE');
+  if (isNaN(d.getTime())) return String(ts);
+  const loc = (typeof getLang === 'function' && getLang() === 'en') ? 'en-US' : 'ar-SA-u-nu-latn';
+  return d.toLocaleDateString(loc);
 }
 function fmtDateTime(ts) {
   if (!ts) return '—';
   const d = ts.toDate ? ts.toDate() : new Date(ts);
-  return d.toLocaleString('ar-YE');
+  if (isNaN(d.getTime())) return String(ts);
+  const loc = (typeof getLang === 'function' && getLang() === 'en') ? 'en-US' : 'ar-SA-u-nu-latn';
+  return d.toLocaleString(loc);
 }
 function stars(n) {
   return '⭐'.repeat(n) + '☆'.repeat(5 - n);
 }
 
-// ─── Theme ────────────────────────────────────────
-let isDarkMode = localStorage.getItem('mahjooz_theme') !== 'light';
-if (!isDarkMode) document.body.classList.add('light-theme');
-
-// Update theme toggle state everywhere
-function _updateThemeBtn() {
-  const cb   = document.getElementById('theme-menu-cb');
-  const icon = document.getElementById('theme-menu-icon');
-  const lbl  = document.getElementById('theme-menu-label');
-  if (cb)   cb.checked       = isDarkMode;
-  if (icon) icon.textContent = isDarkMode ? '☀️' : '🌙';
-  if (lbl)  lbl.textContent  = isDarkMode ? 'وضع الإضاءة' : 'الوضع الداكن';
+// ─── Theme System (Light / Dark / System Auto) ────
+const _themeMedia = (typeof window !== 'undefined' && window.matchMedia)
+  ? window.matchMedia('(prefers-color-scheme: dark)')
+  : null;
+let themeMode = (() => {
+  const saved = localStorage.getItem('mahjooz_theme');
+  return (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'system';
+})();
+function _resolveIsDark(mode) {
+  if (mode === 'dark') return true;
+  if (mode === 'light') return false;
+  return _themeMedia ? _themeMedia.matches : true;
 }
-_updateThemeBtn();
+let isDarkMode = _resolveIsDark(themeMode);
 
-function toggleTheme(event) {
+function _applyResolvedTheme() {
+  isDarkMode = _resolveIsDark(themeMode);
+  document.body.classList.toggle('light-theme', !isDarkMode);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', isDarkMode ? '#0f0c20' : '#f5f4fa');
+  _updateThemeBtn();
+}
+
+function _getThemeIconSvg(mode) {
+  if (mode === 'light') {
+    return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>`;
+  }
+  if (mode === 'dark') {
+    return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>`;
+}
+
+function _getThemeStatusText() {
+  if (themeMode === 'system') return isDarkMode ? 'تلقائي - داكن' : 'تلقائي - فاتح';
+  return isDarkMode ? 'داكن' : 'فاتح';
+}
+
+// Update theme button icon, status text & 3-mode segmented switch everywhere
+function _updateThemeBtn() {
+  const cb      = document.getElementById('theme-menu-cb');
+  const lbl     = document.getElementById('theme-menu-label');
+  const iconBox = document.getElementById('nav-theme-btn-icon');
+  const navBtn  = document.getElementById('nav-theme-btn');
+  const statusTxt = _getThemeStatusText();
+  if (cb)      cb.checked = isDarkMode;
+  if (lbl)     lbl.textContent = statusTxt;
+  if (iconBox) iconBox.innerHTML = _getThemeIconSvg(themeMode);
+  if (navBtn)  navBtn.setAttribute('title', `المظهر: ${statusTxt}`);
+  document.querySelectorAll('.theme-seg-btn').forEach(btn => {
+    const active = btn.getAttribute('data-theme-mode') === themeMode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+function renderThemeSwitcherHtml() {
+  const statusTxt = _getThemeStatusText();
+  return `
+    <div class="nav-theme-wrap" id="nav-theme-wrap">
+      <button type="button" id="nav-theme-btn" class="nav-theme-btn" onclick="toggleThemeMenu(event)" title="المظهر: ${statusTxt}" aria-label="تغيير المظهر" aria-haspopup="true" aria-expanded="false">
+        <span id="nav-theme-btn-icon" class="nav-theme-btn-icon">${_getThemeIconSvg(themeMode)}</span>
+      </button>
+      <div class="nav-theme-popover" id="nav-theme-menu" role="dialog" aria-label="إعدادات المظهر" onclick="event.stopPropagation()">
+        <div class="theme-pop-head">
+          <span class="theme-pop-title">المظهر</span>
+          <span class="theme-pop-status" id="theme-menu-label">${statusTxt}</span>
+        </div>
+        <div class="theme-seg-group" role="group" aria-label="اختيار المظهر">
+          <button type="button" class="theme-seg-btn${themeMode === 'light' ? ' active' : ''}" data-theme-mode="light" aria-pressed="${themeMode === 'light'}" onclick="setTheme('light', event)">فاتح</button>
+          <button type="button" class="theme-seg-btn${themeMode === 'dark' ? ' active' : ''}" data-theme-mode="dark" aria-pressed="${themeMode === 'dark'}" onclick="setTheme('dark', event)">داكن</button>
+          <button type="button" class="theme-seg-btn${themeMode === 'system' ? ' active' : ''}" data-theme-mode="system" aria-pressed="${themeMode === 'system'}" onclick="setTheme('system', event)">تلقائي</button>
+        </div>
+      </div>
+    </div>`;
+}
+window.renderThemeSwitcherHtml = renderThemeSwitcherHtml;
+
+function toggleThemeMenu(e) {
+  e?.stopPropagation();
+  const menu = document.getElementById('nav-theme-menu');
+  const btn  = document.getElementById('nav-theme-btn');
+  if (!menu) return;
+  const open = !menu.classList.contains('open');
+  if (open) {
+    closeProfileMenu();
+    if (typeof closeDrawer === 'function') closeDrawer();
+  }
+  menu.classList.toggle('open', open);
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    setTimeout(() => document.addEventListener('click', closeThemeMenu, { once: true }), 0);
+  }
+}
+window.toggleThemeMenu = toggleThemeMenu;
+
+function closeThemeMenu() {
+  const menu = document.getElementById('nav-theme-menu');
+  const btn  = document.getElementById('nav-theme-btn');
+  if (menu) menu.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+window.closeThemeMenu = closeThemeMenu;
+
+function setTheme(nextMode, event) {
+  if (nextMode !== 'light' && nextMode !== 'dark' && nextMode !== 'system') return;
+  const willBeDark = _resolveIsDark(nextMode);
+  const changedVisual = willBeDark !== isDarkMode;
+  themeMode = nextMode;
+  localStorage.setItem('mahjooz_theme', themeMode);
+
   const ripple = document.getElementById('theme-ripple');
-  if (ripple) {
-    const goingLight = isDarkMode;
-    ripple.style.setProperty('--ripple-color', goingLight ? '#fbfbfe' : '#0f0c20');
-
-    // Use event target position, or default to top corner
+  if (ripple && changedVisual) {
+    ripple.style.setProperty('--ripple-color', willBeDark ? '#0f0c20' : '#f5f4fa');
     let rx = '90%', ry = '10%';
     if (event && event.target) {
       try {
         const r = (event.target.closest('label,button') || event.target).getBoundingClientRect();
-        rx = Math.round(r.left + r.width  / 2) + 'px';
-        ry = Math.round(r.top  + r.height / 2) + 'px';
-      } catch(e) {}
+        rx = Math.round(r.left + r.width / 2) + 'px';
+        ry = Math.round(r.top + r.height / 2) + 'px';
+      } catch (e) {}
     }
     ripple.style.setProperty('--rx', rx);
     ripple.style.setProperty('--ry', ry);
     ripple.classList.add('expanding');
-
     setTimeout(() => {
-      isDarkMode = !isDarkMode;
-      localStorage.setItem('mahjooz_theme', isDarkMode ? 'dark' : 'light');
-      document.body.classList.toggle('light-theme', !isDarkMode);
-      _updateThemeBtn();
+      _applyResolvedTheme();
       setTimeout(() => {
         ripple.classList.remove('expanding');
         ripple.addEventListener('transitionend', () => {
           ripple.style.setProperty('--ripple-color', '');
         }, { once: true });
       }, 50);
-    }, 310);
-
+    }, 260);
   } else {
-    isDarkMode = !isDarkMode;
-    localStorage.setItem('mahjooz_theme', isDarkMode ? 'dark' : 'light');
-    document.body.classList.toggle('light-theme', !isDarkMode);
-    _updateThemeBtn();
+    _applyResolvedTheme();
   }
 }
+window.setTheme = setTheme;
+
+function toggleTheme(event) {
+  setTheme(isDarkMode ? 'light' : 'dark', event);
+}
+window.toggleTheme = toggleTheme;
+
+// Auto-update immediately when OS theme changes while in 'system' mode
+if (_themeMedia && typeof _themeMedia.addEventListener === 'function') {
+  _themeMedia.addEventListener('change', () => {
+    if (themeMode === 'system') _applyResolvedTheme();
+  });
+}
+_applyResolvedTheme();
 
 // ─── Demo Accounts ────────────────────────────────
 const DEMO = [
@@ -442,9 +604,17 @@ async function ensureDemoAccounts() {
 async function refreshWalletBalanceUI() {
   if (State.currentUser && State.currentUser.role === 'customer') {
     try {
-      State.walletBalance = await getBalance(State.currentUser.uid);
+      const w = await fsGet('wallets', State.currentUser.uid);
+      if (w && AppData.wallets) AppData.wallets[State.currentUser.uid] = w;
+      const baseBal = window.CurrencyEngine
+        ? window.CurrencyEngine.getWalletBalance(w, 'YER_NEW')
+        : Number(w?.balance || 0);
+      State.walletBalance = baseBal;
+      const totalEst = window.CurrencyEngine ? window.CurrencyEngine.getTotalInBase(w) : baseBal;
+      const displayVal = totalEst > baseBal ? `≈ ${Math.round(totalEst).toLocaleString('en-US')}` : baseBal.toLocaleString('en-US');
+      const hasMulti = totalEst > baseBal;
       document.querySelectorAll('.nav-wallet-balance-disp').forEach(el => {
-        el.innerHTML = `${(State.walletBalance||0).toLocaleString('ar-YE')} <span style="font-size:12px; font-weight:600; color: rgba(255,255,255,0.9);">ريال</span>`;
+        el.innerHTML = `${displayVal} <span style="font-size:11px; font-weight:600; color: rgba(255,255,255,0.9);">${hasMulti ? 'ر.ي جديد*' : 'ر.ي جديد'}</span>`;
       });
     } catch(e) {}
   }
@@ -586,7 +756,7 @@ function _navItemsForRole(u) {
     const items = [{ page: 'home', icon: '🏠', label: 'الرئيسية' }];
     if (u.role === 'customer') {
       items.push({ page: 'myorders', icon: '📋', label: 'طلباتي' });
-      const balStr = State.walletBalance !== undefined ? `${(State.walletBalance||0).toLocaleString('ar-YE')} <span style="font-size:12px; font-weight:600; color: rgba(255,255,255,0.9);">ريال</span>` : '...';
+      const balStr = State.walletBalance !== undefined ? `${Math.round(State.walletBalance||0).toLocaleString('en-US')} <span style="font-size:11px; font-weight:600; color: rgba(255,255,255,0.9);">ر.ي جديد</span>` : '...';
       const balPill = `<span class="nav-wallet-balance-disp" style="display:inline-flex; align-items:baseline; gap:4px; margin-inline-start:8px; font-weight:800; color:#ffffff; background:linear-gradient(135deg, #10b981, #059669); padding:4px 12px; border-radius:24px; font-size:15px; box-shadow:0 4px 12px rgba(16,185,129,0.3); border:1px solid rgba(255,255,255,0.2); transition:var(--transition); letter-spacing:0.5px;">${balStr}</span>`;
       items.push({ page: 'wallet',   icon: '💰', label: `محفظتي ${balPill}` });
       items.push({ page: 'support-chat', icon: '💬', label: 'الدعم' });
@@ -739,25 +909,25 @@ function renderNavbar() {
     <div class="bottom-nav-inner">
       <button class="bn-item ${isActive(homePage[u.role]) ? 'active' : ''}" onclick="navigate('${homePage[u.role]}')">
         <span class="bn-icon">🏠</span>
-        <span class="bn-label">الرئيسية</span>
+        <span class="bn-label">${typeof t==='function'?t('nav_home'):'الرئيسية'}</span>
       </button>
       ${(u.role === 'customer' || u.role === 'guest') ? `
-        <button class="bn-item" onclick="typeof ph8_openSearch === 'function' ? ph8_openSearch() : navigate('home')">
+        <button class="bn-item" onclick="typeof ph18_openSearch === 'function' ? ph18_openSearch() : navigate('home')">
           <span class="bn-icon">🔍</span>
-          <span class="bn-label">البحث</span>
+          <span class="bn-label">${typeof t==='function'?t('search'):'البحث'}</span>
         </button>
         <button class="bn-item ${isActive('offers') ? 'active' : ''}" onclick="navigate('offers')" style="${isActive('offers') ? '' : ''}">
           <span class="bn-icon">🏷️</span>
-          <span class="bn-label" style="${isActive('offers') ? 'color:#ef4444' : ''}">العروض</span>
+          <span class="bn-label" style="${isActive('offers') ? 'color:#ef4444' : ''}">${typeof t==='function'?t('nav_offers'):'العروض'}</span>
         </button>
       ` : ''}
       <button class="bn-item ${isActive('myorders') || isActive('orders') || isActive('driver') || isActive('vendor') || isActive('provider') || isActive('admin') || isActive('staff') ? 'active' : ''}" onclick="navigate('${_ordersNavTarget}')">
         <span class="bn-icon">📋</span>
-        <span class="bn-label">${(isAdminRole || u.role === 'staff' || u.role === 'vendor' || u.role === 'provider') ? 'لوحتي' : 'طلباتي'}</span>
+        <span class="bn-label">${(isAdminRole || u.role === 'staff' || u.role === 'vendor' || u.role === 'provider') ? (typeof t==='function'?t('nav_my_panel'):'لوحتي') : (typeof t==='function'?t('nav_myorders'):'طلباتي')}</span>
       </button>
       <button class="bn-item ${isActive('settings') ? 'active' : ''}" onclick="navigate('settings')">
         <span class="bn-icon">👤</span>
-        <span class="bn-label">حسابي</span>
+        <span class="bn-label">${typeof t==='function'?t('nav_account'):'حسابي'}</span>
       </button>
     </div>
   </div>`;
@@ -785,7 +955,7 @@ function renderNavbar() {
         </div>
       </div>`;
       })() : ''}
-      <div class="nav-brand" onclick="navigate('${homePage[u.role]}')">
+      <div class="nav-brand" role="button" tabindex="0" title="العودة إلى الرئيسية" onclick="navigateBrandHome()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();navigateBrandHome();}">
         <span class="brand-mark"><img src="${window.MAHJOOZ_ICON_URL}" alt="محجوز"></span>
         <span class="brand-text">${typeof t==='function'?t('app_name'):'محجوز'}</span>
       </div>
@@ -796,9 +966,10 @@ function renderNavbar() {
     <div class="nav-user">
       <div id="nav-live-alerts-target"></div>
       <div id="nav-notif-target"></div>
-      <button id="pwa-nav-btn" onclick="pwaTriggerInstall && pwaTriggerInstall()" title="ثبّت التطبيق على جهازك">
+      ${renderThemeSwitcherHtml()}
+      <button id="pwa-nav-btn" onclick="pwaTriggerInstall && pwaTriggerInstall()" title="${typeof t==='function'?t('pwa_nav_title'):'ثبّت التطبيق على جهازك'}">
         <span class="pwa-nav-icon">⬇️</span>
-        <span class="pwa-nav-label">ثبّت</span>
+        <span class="pwa-nav-label">${typeof t==='function'?t('pwa_nav_label'):'ثبّت'}</span>
       </button>
       <!-- Theme toggle removed as per request -->
       ${u.role === 'customer' ? `<button class="ph43-cart-nav-btn" onclick="typeof ph43_showCart==='function'&&ph43_showCart()" title="سلة التسوق"><span id="ph43-cart-badge"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span class="nav-desktop-only">السلة</span></button>` : ''}
@@ -820,23 +991,17 @@ function renderNavbar() {
             </div>
           </div>
           ${typeof languageToggleHTML==='function'?`<div style="padding:8px 12px">${languageToggleHTML()}</div>`:''}
-          <button class="profile-menu-item" onclick="closeProfileMenu();navigate('settings')"><span>⚙️</span><span>الإعدادات</span></button>
+          <button class="profile-menu-item" onclick="closeProfileMenu();navigate('settings')"><span>⚙️</span><span>${typeof t==='function'?t('nav_settings'):'الإعدادات'}</span></button>
+          ${(u.role === 'admin' || u.role === 'staff' || u.role === 'vendor' || u.role === 'driver' || u.role === 'provider') ? `
+          <button class="profile-menu-item" onclick="closeProfileMenu();navigate('home')"><span>🌐</span><span>${typeof t==='function'?t('nav_view_site'):'عرض الموقع (الرئيسية)'}</span></button>
+          ` : ''}
           ${u.role === 'customer' ? `
           <div style="height:1px;background:var(--glass-border);margin:4px 0"></div>
-          <button class="profile-menu-item" onclick="closeProfileMenu();typeof ph9_showRegionPicker==='function'&&ph9_showRegionPicker()"><span>🗺️</span><span>تغيير المنطقة</span></button>
-          <button class="profile-menu-item" onclick="closeProfileMenu();typeof ph41_showAddressBook==='function'&&ph41_showAddressBook()"><span>📍</span><span>العناوين المحفوظة</span></button>
+          <button class="profile-menu-item" onclick="closeProfileMenu();typeof ph9_showRegionPicker==='function'&&ph9_showRegionPicker()"><span>🗺️</span><span>${typeof t==='function'?t('nav_change_region'):'تغيير المنطقة'}</span></button>
+          <button class="profile-menu-item" onclick="closeProfileMenu();typeof ph41_showAddressBook==='function'&&ph41_showAddressBook()"><span>📍</span><span>${typeof t==='function'?t('nav_saved_addresses'):'العناوين المحفوظة'}</span></button>
           <div style="height:1px;background:var(--glass-border);margin:4px 0"></div>
           ` : ''}
-          <button class="profile-menu-item profile-menu-danger" onclick="closeProfileMenu();logoutConfirm()"><span>🚪</span><span>تسجيل الخروج</span></button>
-          <div style="height:1px;background:var(--glass-border);margin:4px 0"></div>
-          <div class="profile-menu-item profile-menu-theme-row" onclick="toggleTheme(event)">
-            <span id="theme-menu-icon">${isDarkMode ? '☀️' : '🌙'}</span>
-            <span id="theme-menu-label">${isDarkMode ? 'وضع الإضاءة' : 'الوضع الداكن'}</span>
-            <label class="theme-menu-switch" onclick="event.stopPropagation()">
-              <input type="checkbox" id="theme-menu-cb" ${isDarkMode ? 'checked' : ''} onchange="toggleTheme(event)">
-              <span class="theme-menu-track"></span>
-            </label>
-          </div>
+          <button class="profile-menu-item profile-menu-danger" onclick="closeProfileMenu();logoutConfirm()"><span>🚪</span><span>${typeof t==='function'?t('nav_logout'):'تسجيل الخروج'}</span></button>
         </div>
       </div>
     </div>
@@ -863,23 +1028,15 @@ function renderNavbar() {
     </div>
 
     <div class="drawer-section">
-      <div class="drawer-section-title">التنقل</div>
+      <div class="drawer-section-title">${typeof t==='function'?t('nav_navigation'):'التنقل'}</div>
       <nav class="drawer-nav" style="padding:0">${drawerNavLinks}</nav>
     </div>
     <div class="drawer-divider"></div>
 
     <div class="drawer-section">
-      <div class="drawer-section-title">الخيارات</div>
-      <button class="drawer-tool" onclick="navigate('settings');closeDrawer()"><span>الإعدادات</span></button>
-      <button class="drawer-tool drawer-tool-danger" onclick="closeDrawer();logoutConfirm()"><span>تسجيل الخروج</span></button>
-      <div class="drawer-tool profile-menu-theme-row" style="cursor:pointer" onclick="toggleTheme(event)">
-        <span>${isDarkMode ? '☀️' : '🌙'}</span>
-        <span>${isDarkMode ? 'وضع الإضاءة' : 'الوضع الداكن'}</span>
-        <label class="theme-menu-switch" onclick="event.stopPropagation()">
-          <input type="checkbox" ${isDarkMode ? 'checked' : ''} onchange="toggleTheme(event)">
-          <span class="theme-menu-track"></span>
-        </label>
-      </div>
+      <div class="drawer-section-title">${typeof t==='function'?t('nav_options'):'الخيارات'}</div>
+      <button class="drawer-tool" onclick="navigate('settings');closeDrawer()"><span>${typeof t==='function'?t('nav_settings'):'الإعدادات'}</span></button>
+      <button class="drawer-tool drawer-tool-danger" onclick="closeDrawer();logoutConfirm()"><span>${typeof t==='function'?t('nav_logout'):'تسجيل الخروج'}</span></button>
     </div>
   </aside>` : ''}` + bottomNavHTML;
 }
@@ -1002,6 +1159,7 @@ function toggleProfileMenu(e) {
   const m = document.getElementById('nav-profile-menu');
   if (!m) return;
   const open = !m.classList.contains('open');
+  if (open) closeThemeMenu();
   
   if (open) {
     if (window.innerWidth <= 640) {
@@ -1058,7 +1216,7 @@ function closeProfileMenu() {
   }
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDrawer(); closeProfileMenu(); }
+  if (e.key === 'Escape') { closeDrawer(); closeProfileMenu(); closeThemeMenu(); }
 });
 function renderFooter() {
   return `
@@ -1303,7 +1461,41 @@ window.goBack = function(fallback) {
   }
 };
 
+// ── Navigation scroll memory & smart brand home ─────────
+const _navScrollMemory = {};
+function _navRouteKey(page, params) {
+  try { return `${page || ''}|${JSON.stringify(params || {})}`; } catch (_) { return String(page || ''); }
+}
+function navigateBrandHome() {
+  const role = State?.currentUser?.role || 'guest';
+  if (role === 'admin' || role === 'super_admin') {
+    State.adminTab = 'hub_stats';
+    State.adminStoreView = null;
+    State.adminStoreCat = null;
+    window.__dp_selectedVehicleType = null;
+    window.__dp_selectedGov = null;
+    window.__dp_selectedZone = null;
+    window.__dp_selectedSubzone = null;
+    navigate('admin', { tab: 'hub_stats' });
+  } else if (role === 'staff') {
+    navigate('staff');
+  } else if (role === 'vendor' || role === 'provider') {
+    navigate('vendor');
+  } else if (role === 'driver') {
+    navigate('driver');
+  } else {
+    navigate('home');
+  }
+}
+window.navigateBrandHome = navigateBrandHome;
+
 async function navigate(page, params = {}, replace = false) {
+  // Save scroll position for current route before leaving
+  if (State.currentPage) {
+    _navScrollMemory[_navRouteKey(State.currentPage, State.params)] = window.scrollY || 0;
+  }
+  const restoreY = isNavigatingFromHistory ? (_navScrollMemory[_navRouteKey(page, params)] || 0) : 0;
+
   State.currentPage = page; State.params = params; 
   if (page !== 'admin') {
     delete State._adminSidebarAutoOpened;
@@ -1338,6 +1530,11 @@ async function navigate(page, params = {}, replace = false) {
   }
   
   await render();
+  if (restoreY > 0) {
+    setTimeout(() => {
+      try { window.scrollTo({ top: restoreY, behavior: 'instant' }); } catch (_) {}
+    }, 120);
+  }
 }
 async function render() {
   const activeElId = document.activeElement ? document.activeElement.id : null;

@@ -197,6 +197,10 @@ window.renderAdvancedAnalytics = function () {
         }
       });
     }
+    // Trigger Search Intelligence & Product Requests panel (Phase 2)
+    if (window.UnifiedSearchEngine && typeof window.UnifiedSearchEngine.renderAdminPanel === 'function') {
+      window.UnifiedSearchEngine.renderAdminPanel('use-admin-panel-mount');
+    }
   }, 150);
 
   return `
@@ -291,6 +295,9 @@ window.renderAdvancedAnalytics = function () {
         }).join('')}
       </div>
     </div>` : ''}
+
+    <!-- Search Intelligence & Customer Product Requests (Phase 2) -->
+    <div id="use-admin-panel-mount" style="margin-top:24px"></div>
   `;
 };
 

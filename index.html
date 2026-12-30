@@ -52,6 +52,7 @@
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   
   <link rel="stylesheet" href="src/styles/index.css?v=2026g">
+  <link rel="stylesheet" href="src/styles/components/theme-system.css?v=1.0.0">
   <link rel="icon" type="image/svg+xml" href="/icons/icon-192.svg">
   <link rel="shortcut icon" type="image/svg+xml" href="/icons/icon-192.svg">
   <link rel="apple-touch-icon" href="/icons/icon-512.svg">
@@ -112,7 +113,7 @@
   </script>
 </head>
 <body>
-  <script>try{if(localStorage.getItem('mahjooz_theme')==='light')document.body.classList.add('light-theme');}catch(e){}</script>
+  <script>try{var _t=localStorage.getItem('mahjooz_theme')||'system';var _isDark=_t==='dark'||(_t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(!_isDark)document.body.classList.add('light-theme');var _m=document.querySelector('meta[name="theme-color"]');if(_m)_m.setAttribute('content',_isDark?'#0f0c20':'#f5f4fa');}catch(e){}</script>
 
   <!-- Premium Unified Loader / Splash Screen -->
   <div id="global-loader">
@@ -187,6 +188,7 @@
   <script src="src/js/core/i18n.js"></script>             <!-- الترجمة عربي/إنجليزي -->
   <script src="src/js/features/notifications.js?v=2.8.3"></script><!-- نظام الإشعارات -->
   <script src="src/js/core/core.js?v=2.8.7"></script>             <!-- المنطق الأساسي + Router + State -->
+  <script src="src/js/modules/payments/currency-engine.js?v=1.0.0"></script><!-- المحرك الموحد للعملات والمحافظ متعددة العملات والمصارفة -->
   <script src="src/js/modules/ui/help-system.js?v=2.0.0"></script>        <!-- نظام المساعدة والتعلم التفاعلي -->
   <script src="src/js/modules/ui/onboarding-tour.js?v=1.0.0"></script>  <!-- جولة ترحيبية تفاعلية للمستخدمين الجدد -->
   <script src="src/js/modules/ui/help-chatbot.js?v=2.8.3"></script>     <!-- بوت مساعدة ذكي عائم -->
@@ -311,6 +313,7 @@
   <script src="src/js/modules/admin/alert-notes.js"></script>
   <script src="src/js/modules/ui/lightbox.js"></script>            <!-- معرض الصور + البحث الفوري + الفاتورة -->
   <script src="src/js/modules/ui/favorites-routing.js?v=2.8.5"></script>   <!-- المفضلة + دفتر العناوين + خريطة التوصيل + onboarding -->
+  <script src="src/js/modules/ui/search-engine.js?v=1.0.0"></script>       <!-- محرك البحث العربي الذكي الموحد -->
   <script src="src/js/modules/ui/language.js"></script>            <!-- مبدّل اللغة (عربي/إنجليزي) -->
   <script src="src/js/modules/ui/media-upload.js?v=1.0.2"></script>        <!-- نظام رفع الوسائط الذكي — ضغط الصور + دعم الفيديو -->
 
@@ -322,6 +325,7 @@
   <script src="src/js/modules/account/address-book.js"></script>       <!-- دفتر عناوين العميل -->
   <script src="src/js/modules/admin/advanced-analytics.js"></script>   <!-- تحليلات متقدمة + صلاحيات الموظفين -->
   <script src="src/js/modules/admin/vendor-locations.js?v=1.0.0"></script> <!-- مواقع وصور مزودي الخدمات حسب المنتج -->
+  <script src="src/js/modules/stores/region-scope-engine.js?v=1.0.0"></script><!-- نظام نطاق المنطقة الذكي والشفافية وتوفر المزودين (#72) -->
   <script src="src/js/modules/stores/store-system.js?v=2.8.8"></script>        <!-- نظام المتاجر والصيدليات + سلة التسوق -->
   <script src="src/js/modules/digital/digital-store-system.js"></script> <!-- نظام المنتجات الرقمية المستقل -->
   <script src="src/js/modules/rental/rental-system.js?v=2.6.5"></script>         <!-- نظام التأجير (جديد) -->

@@ -1190,7 +1190,7 @@ function ph46_styles() {
     .ph46-media-overlay {
       position: absolute;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0,0,0,0.6);
+      background: var(--overlay-scrim, rgba(0,0,0,0.6));
       opacity: 0;
       display: flex;
       align-items: center;
@@ -1228,7 +1228,7 @@ function ph46_styles() {
       position: absolute;
       top: 4px;
       right: 4px;
-      background: rgba(0,0,0,0.6);
+      background: var(--overlay-scrim, rgba(0,0,0,0.6));
       border-radius: 4px;
       padding: 1px 4px;
       font-size: 10px;
@@ -3429,7 +3429,7 @@ window.openPh46MapPicker = function() {
     <div style="padding:20px">
       <div style="position:relative;margin-bottom:12px;">
         <input id="ph46-map-search" type="text" class="form-control" placeholder="🔍 ابحث عن موقع، مدينة، حي..." style="font-size:14px;">
-        <div id="ph46-search-results" style="position:absolute;top:100%;right:0;left:0;background:#1e1e2e;border:1px solid var(--border);border-radius:8px;z-index:9999;display:none;max-height:200px;overflow-y:auto;"></div>
+        <div id="ph46-search-results" style="position:absolute;top:100%;right:0;left:0;background:var(--bg-card);border:1px solid var(--border);box-shadow:var(--shadow-lg);border-radius:10px;z-index:9999;display:none;max-height:200px;overflow-y:auto;"></div>
       </div>
       <div id="ph46-map-canvas" style="height:360px;border-radius:12px;margin-bottom:16px;border:1px solid var(--border);overflow:hidden;"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">

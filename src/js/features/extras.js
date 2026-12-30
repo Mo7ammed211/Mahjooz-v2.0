@@ -7,6 +7,233 @@
 // ═══════════════════════════════════════════════════════
 'use strict';
 
+if (typeof registerI18N === 'function') {
+  registerI18N({
+    ar: {
+      auth_welcome_title: 'مرحباً بك في',
+      auth_welcome_desc: 'المنصة الشاملة التي تجمع كل ما تحتاجه في مكان واحد. احجز، تسوّق، واطلب الخدمات بطريقة عصرية وسهلة.',
+      auth_feat_booking_t: 'حجوزات سلسة',
+      auth_feat_booking_d: 'فنادق، مواعيد وفعاليات بضغطة زر',
+      auth_feat_stores_t: 'متاجر متكاملة',
+      auth_feat_stores_d: 'آلاف المنتجات توصل لبابك',
+      auth_feat_services_t: 'خدمات مهنية',
+      auth_feat_services_d: 'أفضل المهنيين الموثوقين',
+      auth_feat_delivery_t: 'توصيل سريع',
+      auth_feat_delivery_d: 'توصيل آمن في أي وقت',
+      auth_secure_login: 'تسجيل الدخول الآمن',
+      auth_welcome_back: 'أهلاً بك مجدداً',
+      auth_enter_creds_sub: 'أدخل بياناتك للمتابعة أو استخدم الدخول بـ Google',
+      auth_email_or_phone: 'البريد الإلكتروني أو رقم الجوال',
+      auth_email_or_phone_ph: 'البريد الإلكتروني أو الجوال...',
+      auth_forgot_pw: 'نسيت كلمة المرور؟',
+      auth_lockout_msg: 'تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات متكررة.',
+      auth_secure_enter_btn: 'دخول آمن للمنصة',
+      auth_google_continue: 'المتابعة باستخدام Google',
+      auth_no_account: 'ليس لديك حساب؟',
+      auth_or: 'أو',
+      auth_guest_browse: 'الدخول كضيف لتصفح المنصة',
+      auth_dev_tools: 'أدوات المطورين: الدخول السريع',
+      auth_recovery_badge: 'استعادة الحساب',
+      auth_forgot_hero_1: 'نسيت كلمة',
+      auth_forgot_hero_2: 'المرور؟',
+      auth_forgot_hero_desc: 'لا تقلق! أدخل بريدك الإلكتروني أو رقم جوالك وسنرسل لك رابطاً لاستعادة كلمة المرور فوراً.',
+      auth_via_email_t: 'عبر البريد الإلكتروني',
+      auth_via_email_d: 'رابط استعادة يصل لصندوق الوارد خلال ثوانٍ',
+      auth_via_phone_t: 'عبر رقم الجوال',
+      auth_via_phone_d: 'نبحث عن حسابك ونرسل الرابط لبريدك المسجل',
+      auth_safe_fast_t: 'آمن وسريع',
+      auth_safe_fast_d: 'الرابط صالح لمرة واحدة فقط لحماية حسابك',
+      auth_reset_title: 'إعادة تعيين كلمة المرور',
+      auth_reset_subtitle: 'أدخل بريدك الإلكتروني أو رقم جوالك المسجل في المنصة',
+      auth_reset_sent_title: 'تم الإرسال بنجاح!',
+      auth_reset_sent_msg: 'تم إرسال رابط استعادة كلمة المرور.',
+      auth_back_to_login: 'العودة لتسجيل الدخول',
+      auth_send_reset_link: 'إرسال رابط الاستعادة',
+      auth_enter_email_or_phone_ph: 'أدخل بريدك الإلكتروني أو رقم جوالك...',
+      auth_sending_reset: 'جاري إرسال رابط الاستعادة...',
+      auth_enter_id_err: 'يرجى إدخال البريد الإلكتروني أو رقم الجوال',
+      auth_phone_not_found: 'لم يتم العثور على حساب مرتبط برقم الجوال هذا.',
+      auth_no_valid_email: 'هذا الحساب لا يحتوي على بريد إلكتروني صالح لإعادة التعيين.',
+      auth_reset_toast_ok: 'تم إرسال رابط الاستعادة بنجاح! تحقق من بريدك الإلكتروني 📧',
+      auth_connecting_google: 'جاري الاتصال بجوجل...',
+      auth_google_fail: 'فشل تسجيل الدخول عبر جوجل.',
+      auth_login_ok: 'تم تسجيل الدخول بنجاح! ✅',
+      auth_complete_profile: 'مرحباً بك! يرجى استكمال بيانات حسابك 👤',
+      auth_logging_in: 'جاري تسجيل الدخول...',
+      auth_enter_creds_err: 'يرجى إدخال البريد الإلكتروني/رقم الجوال وكلمة المرور',
+      auth_locked_toast: '🔒 الحساب مقفل مؤقتاً بسبب محاولات متكررة. حاول لاحقاً.',
+      auth_user_missing: 'بيانات الحساب غير موجودة في النظام.',
+      su_join_title: 'انضم إلى',
+      su_join_desc: 'منصتك الشاملة للحجوزات والخدمات — اختر دورك وابدأ رحلتك معنا في دقيقتين.',
+      su_step_1_of_2: 'الخطوة 1 من 2',
+      su_step_2_of_2: 'الخطوة 2 من 2 — بيانات الحساب',
+      su_feat_secure_t: 'حساب آمن ومحمي',
+      su_feat_secure_d: 'بيانات مشفرة وخصوصية تامة',
+      su_feat_fast_t: 'تسجيل خلال دقيقتين',
+      su_feat_fast_d: 'نموذج بسيط وسريع دون تعقيد',
+      su_feat_custom_t: 'تجربة مخصصة لك',
+      su_feat_custom_d: 'واجهة تتكيف مع دورك في المنصة',
+      su_pick_role_title: 'ما هي صفتك في المنصة؟',
+      su_pick_role_sub: 'اختر دورك لنخصّص تجربتك ونوجهك بشكل صحيح',
+      su_role_customer_t: 'عميل',
+      su_role_customer_d: 'أبحث عن خدمات وأطلبها',
+      su_role_driver_t: 'مندوب توصيل',
+      su_role_driver_d: 'أوصّل الطلبات للعملاء وأكسب',
+      su_role_vendor_t: 'مزود خدمة أو متجر',
+      su_role_vendor_d: 'أقدّم خدمات أو أبيع منتجات',
+      su_chip_orders: '🛒 طلبات',
+      su_chip_delivery: '📦 توصيل',
+      su_chip_rating: '⭐ تقييم',
+      su_chip_tracking: '📍 تتبع',
+      su_chip_earnings: '💰 أرباح',
+      su_chip_routes: '🗺️ مسارات',
+      su_chip_dashboard: '📊 لوحة تحكم',
+      su_chip_products: '🏷️ منتجات',
+      su_chip_stats: '📈 إحصائيات',
+      su_have_account: 'لديك حساب بالفعل؟',
+      su_change_role: '← تغيير الدور',
+      su_locked_warn: 'الاسم الرباعي والعمر والجنس لا يمكن تغييرها بعد الإنشاء. تأكد من صحتها.',
+      su_notice_label: 'تنبيه:',
+      su_terms_title: '📄 سياسة الشروط والأحكام',
+      su_terms_updating: 'جاري تحديث سياسة الشروط والأحكام. يرجى مراجعة الإدارة.',
+      su_terms_close: 'إغلاق والمتابعة',
+      su_terms_q_pre: 'هل قرأت',
+      su_terms_link: 'سياسة الشروط والأحكام',
+      su_terms_q_post: 'ووافقت عليها؟',
+      su_terms_required: 'يجب قراءة سياسة الشروط والأحكام والموافقة عليها للمتابعة',
+      su_no_zones: '⚠️ لا توجد مناطق — يرجى تسجيل الدخول أولاً كمدير وإضافة منطقة',
+      su_create_btn: '🚀 إنشاء الحساب',
+      su_geo_unsupported: '❌ المتصفح لا يدعم تحديد الموقع',
+      su_geo_loading: '⏳ جاري تحديد موقعك...',
+      su_geo_view_map: 'عرض على الخريطة',
+      su_geo_failed: '❌ تعذّر تحديد الموقع:',
+      su_geo_denied: 'مرفوض',
+      su_phone_missing: 'تعذّر العثور على حقل الهاتف',
+      su_phone_invalid: 'أدخل رقم هاتف صالح',
+      su_phone_checking: 'جاري التحقق من رقم الهاتف...',
+      su_phone_exists: 'رقم الجوال هذا مسجل بالفعل في حساب آخر. لا يمكن إنشاء أكثر من حساب بنفس الرقم.',
+      su_otp_sending: 'جاري إرسال رمز التحقق...',
+      su_otp_sent_fb: '📱 تم إرسال رمز التحقق لجوالك عبر Firebase Auth',
+      su_otp_invalid: 'أدخل رمز تحقق صالح (6 أرقام)',
+      su_otp_phone_changed: '⚠️ تم تغيير رقم الهاتف، أعد إرسال الرمز',
+      su_otp_verifying: 'جاري التحقق من الرمز...',
+      su_otp_verified_ok: '✅ تم التحقق من رقم الجوال بنجاح!',
+      su_otp_wrong: '❌ رمز التحقق غير صحيح أو منتهي الصلاحية',
+    },
+    en: {
+      auth_welcome_title: 'Welcome to',
+      auth_welcome_desc: 'The all-in-one platform bringing everything you need into one place. Book, shop, and request services effortlessly.',
+      auth_feat_booking_t: 'Seamless Bookings',
+      auth_feat_booking_d: 'Hotels, appointments & events in one tap',
+      auth_feat_stores_t: 'Complete Stores',
+      auth_feat_stores_d: 'Thousands of products delivered to your door',
+      auth_feat_services_t: 'Professional Services',
+      auth_feat_services_d: 'Top verified and trusted specialists',
+      auth_feat_delivery_t: 'Fast Delivery',
+      auth_feat_delivery_d: 'Safe delivery anytime you need it',
+      auth_secure_login: 'Secure Sign In',
+      auth_welcome_back: 'Welcome back',
+      auth_enter_creds_sub: 'Enter your details to continue or sign in with Google',
+      auth_email_or_phone: 'Email or Phone Number',
+      auth_email_or_phone_ph: 'Email or phone number...',
+      auth_forgot_pw: 'Forgot password?',
+      auth_lockout_msg: 'Sign-in is temporarily locked due to too many attempts.',
+      auth_secure_enter_btn: 'Sign In Securely',
+      auth_google_continue: 'Continue with Google',
+      auth_no_account: "Don't have an account?",
+      auth_or: 'or',
+      auth_guest_browse: 'Continue as guest to browse',
+      auth_dev_tools: 'Developer Tools: Quick Demo Login',
+      auth_recovery_badge: 'Account Recovery',
+      auth_forgot_hero_1: 'Forgot your',
+      auth_forgot_hero_2: 'password?',
+      auth_forgot_hero_desc: "Don't worry! Enter your email or phone number and we'll send you a reset link right away.",
+      auth_via_email_t: 'Via Email',
+      auth_via_email_d: 'A reset link arrives in your inbox within seconds',
+      auth_via_phone_t: 'Via Phone Number',
+      auth_via_phone_d: "We locate your account and send the link to your registered email",
+      auth_safe_fast_t: 'Safe & Fast',
+      auth_safe_fast_d: 'The link is valid once only to keep your account protected',
+      auth_reset_title: 'Reset Password',
+      auth_reset_subtitle: 'Enter your registered email address or phone number',
+      auth_reset_sent_title: 'Sent Successfully!',
+      auth_reset_sent_msg: 'A password reset link has been sent.',
+      auth_back_to_login: 'Back to Sign In',
+      auth_send_reset_link: 'Send Reset Link',
+      auth_enter_email_or_phone_ph: 'Enter your email or phone number...',
+      auth_sending_reset: 'Sending reset link...',
+      auth_enter_id_err: 'Please enter your email or phone number',
+      auth_phone_not_found: 'No account found linked to this phone number.',
+      auth_no_valid_email: 'This account does not have a valid email for password reset.',
+      auth_reset_toast_ok: 'Reset link sent! Please check your email 📧',
+      auth_connecting_google: 'Connecting to Google...',
+      auth_google_fail: 'Google sign-in failed.',
+      auth_login_ok: 'Signed in successfully! ✅',
+      auth_complete_profile: 'Welcome! Please complete your account details 👤',
+      auth_logging_in: 'Signing in...',
+      auth_enter_creds_err: 'Please enter your email/phone and password',
+      auth_locked_toast: '🔒 Account temporarily locked due to repeated attempts. Try again later.',
+      auth_user_missing: 'Account data was not found in the system.',
+      su_join_title: 'Join',
+      su_join_desc: 'Your all-in-one bookings & services platform — pick your role and get started in 2 minutes.',
+      su_step_1_of_2: 'Step 1 of 2',
+      su_step_2_of_2: 'Step 2 of 2 — Account Details',
+      su_feat_secure_t: 'Safe & Protected Account',
+      su_feat_secure_d: 'Encrypted data and complete privacy',
+      su_feat_fast_t: 'Sign Up in 2 Minutes',
+      su_feat_fast_d: 'Simple, fast form with zero hassle',
+      su_feat_custom_t: 'Tailored Experience',
+      su_feat_custom_d: 'An interface adapted to your role',
+      su_pick_role_title: 'What is your role on the platform?',
+      su_pick_role_sub: 'Choose your role so we can tailor your experience',
+      su_role_customer_t: 'Customer',
+      su_role_customer_d: 'I want to discover and book services',
+      su_role_driver_t: 'Delivery Courier',
+      su_role_driver_d: 'I deliver orders to customers and earn',
+      su_role_vendor_t: 'Service Provider or Store',
+      su_role_vendor_d: 'I offer services or sell products',
+      su_chip_orders: '🛒 Orders',
+      su_chip_delivery: '📦 Delivery',
+      su_chip_rating: '⭐ Reviews',
+      su_chip_tracking: '📍 Tracking',
+      su_chip_earnings: '💰 Earnings',
+      su_chip_routes: '🗺️ Routes',
+      su_chip_dashboard: '📊 Dashboard',
+      su_chip_products: '🏷️ Products',
+      su_chip_stats: '📈 Analytics',
+      su_have_account: 'Already have an account?',
+      su_change_role: '← Change Role',
+      su_locked_warn: 'Full name, age, and gender cannot be changed after registration. Please double-check them.',
+      su_notice_label: 'Notice:',
+      su_terms_title: '📄 Terms & Conditions',
+      su_terms_updating: 'Terms & Conditions are currently being updated. Please check with support.',
+      su_terms_close: 'Close & Continue',
+      su_terms_q_pre: 'Have you read and agreed to the',
+      su_terms_link: 'Terms & Conditions',
+      su_terms_q_post: '?',
+      su_terms_required: 'You must read and accept the Terms & Conditions to continue',
+      su_no_zones: '⚠️ No regions available — an admin must add a region first',
+      su_create_btn: '🚀 Create Account',
+      su_geo_unsupported: '❌ Your browser does not support geolocation',
+      su_geo_loading: '⏳ Detecting your location...',
+      su_geo_view_map: 'View on map',
+      su_geo_failed: '❌ Could not detect location:',
+      su_geo_denied: 'Denied',
+      su_phone_missing: 'Could not find the phone field',
+      su_phone_invalid: 'Please enter a valid phone number',
+      su_phone_checking: 'Checking phone number...',
+      su_phone_exists: 'This phone number is already registered to another account.',
+      su_otp_sending: 'Sending verification code...',
+      su_otp_sent_fb: '📱 Verification code sent via Firebase Auth',
+      su_otp_invalid: 'Please enter a valid 6-digit code',
+      su_otp_phone_changed: '⚠️ Phone number changed — please resend the code',
+      su_otp_verifying: 'Verifying code...',
+      su_otp_verified_ok: '✅ Phone number verified successfully!',
+      su_otp_wrong: '❌ Invalid or expired verification code',
+    },
+  });
+}
+
 // ───────────────────────────────────────────────────────
 //  STATE — Signup wizard temporary data
 // ───────────────────────────────────────────────────────
@@ -41,36 +268,36 @@ function renderLoginPage() {
       <div class="login-info-side">
         <div class="login-info-content">
           <div class="login-brand-badge">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(24, 7):''} <span>${t('app_name')}</span></div>
-          <h1 class="info-title">مرحباً بك في <span>${t('app_name')}</span></h1>
-          <p class="info-desc">المنصة الشاملة التي تجمع كل ما تحتاجه في مكان واحد. احجز، تسوّق، واطلب الخدمات بطريقة عصرية وسهلة.</p>
+          <h1 class="info-title">${t('auth_welcome_title')} <span>${t('app_name')}</span></h1>
+          <p class="info-desc">${t('auth_welcome_desc')}</p>
 
           <div class="info-features">
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">📅</div>
               <div>
-                <h4>حجوزات سلسة</h4>
-                <p>فنادق، مواعيد وفعاليات بضغطة زر</p>
+                <h4>${t('auth_feat_booking_t')}</h4>
+                <p>${t('auth_feat_booking_d')}</p>
               </div>
             </div>
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">🏪</div>
               <div>
-                <h4>متاجر متكاملة</h4>
-                <p>آلاف المنتجات توصل لبابك</p>
+                <h4>${t('auth_feat_stores_t')}</h4>
+                <p>${t('auth_feat_stores_d')}</p>
               </div>
             </div>
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">🔧</div>
               <div>
-                <h4>خدمات مهنية</h4>
-                <p>أفضل المهنيين الموثوقين</p>
+                <h4>${t('auth_feat_services_t')}</h4>
+                <p>${t('auth_feat_services_d')}</p>
               </div>
             </div>
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">🚗</div>
               <div>
-                <h4>توصيل سريع</h4>
-                <p>توصيل آمن في أي وقت</p>
+                <h4>${t('auth_feat_delivery_t')}</h4>
+                <p>${t('auth_feat_delivery_d')}</p>
               </div>
             </div>
           </div>
@@ -81,25 +308,25 @@ function renderLoginPage() {
       <div class="login-form-side">
         <div class="login-form-container">
           <div class="form-header-area">
-            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'🔐'} <span>${t('app_name')} · تسجيل الدخول الآمن</span></div>
-            <h2 class="form-title">أهلاً بك مجدداً</h2>
-            <p class="form-subtitle">أدخل بياناتك للمتابعة أو استخدم الدخول بـ Google</p>
+            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'🔐'} <span>${t('app_name')} · ${t('auth_secure_login')}</span></div>
+            <h2 class="form-title">${t('auth_welcome_back')}</h2>
+            <p class="form-subtitle">${t('auth_enter_creds_sub')}</p>
           </div>
 
           ${typeof renderBanners === 'function' ? renderBanners('login') : ''}
 
           <div class="form-group" style="margin-top:20px">
-            <label class="form-label">البريد الإلكتروني أو رقم الجوال</label>
+            <label class="form-label">${t('auth_email_or_phone')}</label>
             <div class="input-with-icon">
               <span class="input-icon">👤</span>
-              <input class="form-control" id="u-login-id" type="text" placeholder="البريد الإلكتروني أو الجوال..." autocomplete="username">
+              <input class="form-control" id="u-login-id" type="text" placeholder="${t('auth_email_or_phone_ph')}" autocomplete="username">
             </div>
           </div>
 
           <div class="form-group">
             <div class="pw-label-row">
-              <label class="form-label" style="margin-bottom:0">كلمة المرور</label>
-              <a href="javascript:;" class="forgot-pw-inline-link" onclick="navigate('forgot-password')">نسيت كلمة المرور؟</a>
+              <label class="form-label" style="margin-bottom:0">${t('password')}</label>
+              <a href="javascript:;" class="forgot-pw-inline-link" onclick="navigate('forgot-password')">${t('auth_forgot_pw')}</a>
             </div>
             <div class="input-with-icon">
               <span class="input-icon">🔒</span>
@@ -109,12 +336,12 @@ function renderLoginPage() {
           </div>
 
           <div id="login-lockout-banner" style="display:none" class="login-lockout-banner">
-            🔒 تم تعليق تسجيل الدخول مؤقتاً بسبب محاولات متكررة.
+            🔒 ${t('auth_lockout_msg')}
             <span id="lockout-countdown"></span>
           </div>
 
           <button id="login-submit-btn" class="btn btn-primary btn-block btn-lg login-submit-btn" onclick="unifiedLogin()">
-            دخول آمن للمنصة <span style="margin-inline-start:6px">🚀</span>
+            ${t('auth_secure_enter_btn')} <span style="margin-inline-start:6px">🚀</span>
           </button>
 
           <button class="google-signin-btn" onclick="continueWithGoogle()">
@@ -124,14 +351,14 @@ function renderLoginPage() {
               <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/>
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
             </svg>
-            <span>المتابعة باستخدام Google</span>
+            <span>${t('auth_google_continue')}</span>
           </button>
 
           <div class="login-links">
-            <p>ليس لديك حساب؟ <a href="javascript:;" class="create-acc-link" onclick="navigate('signup')">إنشاء حساب جديد</a></p>
-            <div class="divider"><span>أو</span></div>
+            <p>${t('auth_no_account')} <a href="javascript:;" class="create-acc-link" onclick="navigate('signup')">${t('signup_new')}</a></p>
+            <div class="divider"><span>${t('auth_or')}</span></div>
             <a href="javascript:;" class="guest-link" onclick="enterGuest()">
-              <span>👁️</span> الدخول كضيف لتصفح المنصة
+              <span>👁️</span> ${t('auth_guest_browse')}
             </a>
           </div>
 
@@ -139,7 +366,7 @@ function renderLoginPage() {
           <div class="dev-console-drawer">
             <details>
               <summary class="dev-console-summary">
-                <span>🛠️ أدوات المطورين: الدخول السريع</span>
+                <span>🛠️ ${t('auth_dev_tools')}</span>
                 <span class="dev-console-summary-arrow">▶</span>
               </summary>
               <div class="dev-console-content">
@@ -179,21 +406,21 @@ function renderForgotPasswordPage() {
       <!-- Right Side: Info -->
       <div class="login-info-side">
         <div class="login-info-content">
-          <div class="login-brand-badge">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(24, 7):'🔑'} <span>${t('app_name')} · استعادة الحساب</span></div>
-          <h1 class="info-title">نسيت كلمة <span>المرور؟</span></h1>
-          <p class="info-desc">لا تقلق! أدخل بريدك الإلكتروني أو رقم جوالك وسنرسل لك رابطاً لاستعادة كلمة المرور فوراً.</p>
+          <div class="login-brand-badge">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(24, 7):'🔑'} <span>${t('app_name')} · ${t('auth_recovery_badge')}</span></div>
+          <h1 class="info-title">${t('auth_forgot_hero_1')} <span>${t('auth_forgot_hero_2')}</span></h1>
+          <p class="info-desc">${t('auth_forgot_hero_desc')}</p>
           <div class="info-features">
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">📧</div>
-              <div><h4>عبر البريد الإلكتروني</h4><p>رابط استعادة يصل لصندوق الوارد خلال ثوانٍ</p></div>
+              <div><h4>${t('auth_via_email_t')}</h4><p>${t('auth_via_email_d')}</p></div>
             </div>
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">📱</div>
-              <div><h4>عبر رقم الجوال</h4><p>نبحث عن حسابك ونرسل الرابط لبريدك المسجل</p></div>
+              <div><h4>${t('auth_via_phone_t')}</h4><p>${t('auth_via_phone_d')}</p></div>
             </div>
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">🔒</div>
-              <div><h4>آمن وسريع</h4><p>الرابط صالح لمرة واحدة فقط لحماية حسابك</p></div>
+              <div><h4>${t('auth_safe_fast_t')}</h4><p>${t('auth_safe_fast_d')}</p></div>
             </div>
           </div>
         </div>
@@ -203,38 +430,38 @@ function renderForgotPasswordPage() {
       <div class="login-form-side">
         <div class="login-form-container">
           <div class="form-header-area">
-            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'🔑'} <span>استعادة كلمة المرور</span></div>
-            <h2 class="form-title">إعادة تعيين كلمة المرور</h2>
-            <p class="form-subtitle">أدخل بريدك الإلكتروني أو رقم جوالك المسجل في المنصة</p>
+            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'🔑'} <span>${t('auth_recovery_badge')}</span></div>
+            <h2 class="form-title">${t('auth_reset_title')}</h2>
+            <p class="form-subtitle">${t('auth_reset_subtitle')}</p>
           </div>
 
           <div id="forgot-pw-success" style="display:none" class="forgot-pw-success-box">
             <div class="forgot-pw-success-icon">✅</div>
-            <h3>تم الإرسال بنجاح!</h3>
-            <p id="forgot-pw-success-msg">تم إرسال رابط استعادة كلمة المرور.</p>
+            <h3>${t('auth_reset_sent_title')}</h3>
+            <p id="forgot-pw-success-msg">${t('auth_reset_sent_msg')}</p>
             <button class="btn btn-primary btn-block" onclick="navigate('login')" style="margin-top:16px">
-              العودة لتسجيل الدخول
+              ${t('auth_back_to_login')}
             </button>
           </div>
 
           <div id="forgot-pw-form">
             <div class="form-group" style="margin-top:20px">
-              <label class="form-label">البريد الإلكتروني أو رقم الجوال</label>
+              <label class="form-label">${t('auth_email_or_phone')}</label>
               <div class="input-with-icon">
                 <span class="input-icon">👤</span>
                 <input class="form-control" id="forgot-pw-input" type="text"
-                  placeholder="أدخل بريدك الإلكتروني أو رقم جوالك..."
+                  placeholder="${t('auth_enter_email_or_phone_ph')}"
                   autocomplete="email"
                   onkeydown="if(event.key==='Enter') sendPasswordReset()">
               </div>
             </div>
 
             <button class="btn btn-primary btn-block btn-lg login-submit-btn" onclick="sendPasswordReset()">
-              إرسال رابط الاستعادة <span style="margin-inline-start:6px">📨</span>
+              ${t('auth_send_reset_link')} <span style="margin-inline-start:6px">📨</span>
             </button>
 
             <div class="login-links" style="margin-top:20px">
-              <p><a href="javascript:;" class="create-acc-link" onclick="navigate('login')">← العودة لتسجيل الدخول</a></p>
+              <p><a href="javascript:;" class="create-acc-link" onclick="navigate('login')">← ${t('auth_back_to_login')}</a></p>
             </div>
           </div>
 
@@ -442,7 +669,7 @@ async function unifiedLogin() {
   const pass    = document.getElementById('u-login-pass').value;
 
   if (!loginId || !pass) {
-    toast('يرجى إدخال البريد الإلكتروني/رقم الجوال وكلمة المرور', 'error');
+    toast(t('auth_enter_creds_err'), 'error');
     return;
   }
 
@@ -451,11 +678,11 @@ async function unifiedLogin() {
   const lockData = _getLockData(lockKey);
   if (lockData.until > Date.now()) {
     _startLockCountdown(lockData.until);
-    toast('🔒 الحساب مقفل مؤقتاً بسبب محاولات متكررة. حاول لاحقاً.', 'error');
+    toast(t('auth_locked_toast'), 'error');
     return;
   }
 
-  showLoader('جاري تسجيل الدخول...');
+  showLoader(t('auth_logging_in'));
 
   try {
     let emailToUse = loginId;
@@ -556,13 +783,13 @@ function renderSignupPage() {
       <div class="login-info-side">
         <div class="login-info-content">
           <div class="login-brand-badge">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(24, 7):'✨'} <span>${t('app_name')}</span></div>
-          <h1 class="info-title">انضم إلى <span>محجوز</span></h1>
-          <p class="info-desc">منصتك الشاملة للحجوزات والخدمات — اختر دورك وابدأ رحلتك معنا في دقيقتين.</p>
+          <h1 class="info-title">${t('su_join_title')} <span>${t('app_name')}</span></h1>
+          <p class="info-desc">${t('su_join_desc')}</p>
 
           <!-- Progress Bar -->
           <div class="signup-progress-wrap">
             <div class="signup-progress-label">
-              <span>الخطوة 1 من 2</span>
+              <span>${t('su_step_1_of_2')}</span>
               <span>50%</span>
             </div>
             <div class="signup-progress-track">
@@ -573,15 +800,15 @@ function renderSignupPage() {
           <div class="info-features" style="margin-top:28px">
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">🔐</div>
-              <div><h4>حساب آمن ومحمي</h4><p>بيانات مشفرة وخصوصية تامة</p></div>
+              <div><h4>${t('su_feat_secure_t')}</h4><p>${t('su_feat_secure_d')}</p></div>
             </div>
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">⚡</div>
-              <div><h4>تسجيل خلال دقيقتين</h4><p>نموذج بسيط وسريع دون تعقيد</p></div>
+              <div><h4>${t('su_feat_fast_t')}</h4><p>${t('su_feat_fast_d')}</p></div>
             </div>
             <div class="info-feature-item">
               <div class="feature-icon glass-icon">🎯</div>
-              <div><h4>تجربة مخصصة لك</h4><p>واجهة تتكيف مع دورك في المنصة</p></div>
+              <div><h4>${t('su_feat_custom_t')}</h4><p>${t('su_feat_custom_d')}</p></div>
             </div>
           </div>
         </div>
@@ -592,9 +819,9 @@ function renderSignupPage() {
         <div class="login-form-container" style="max-width:460px">
 
           <div class="form-header-area">
-            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'📋'} <span>الخطوة 1 من 2</span></div>
-            <h2 class="form-title">ما هي صفتك في المنصة؟</h2>
-            <p class="form-subtitle">اختر دورك لنخصّص تجربتك ونوجهك بشكل صحيح</p>
+            <div class="login-logo-mini">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(20, 6):'📋'} <span>${t('su_step_1_of_2')}</span></div>
+            <h2 class="form-title">${t('su_pick_role_title')}</h2>
+            <p class="form-subtitle">${t('su_pick_role_sub')}</p>
           </div>
 
           <div class="signup-role-cards-list">
@@ -603,15 +830,15 @@ function renderSignupPage() {
               <div class="src-v2-top-row">
                 <div class="src-v2-icon-wrap" style="background:linear-gradient(135deg,#0ea5e9,#0284c7)">👤</div>
                 <div class="src-v2-body">
-                  <div class="src-v2-name">عميل</div>
-                  <div class="src-v2-desc">أبحث عن خدمات وأطلبها</div>
+                  <div class="src-v2-name">${t('su_role_customer_t')}</div>
+                  <div class="src-v2-desc">${t('su_role_customer_d')}</div>
                 </div>
                 <div class="src-v2-arrow">←</div>
               </div>
               <div class="src-v2-features">
-                <span>🛒 طلبات</span>
-                <span>📦 توصيل</span>
-                <span>⭐ تقييم</span>
+                <span>${t('su_chip_orders')}</span>
+                <span>${t('su_chip_delivery')}</span>
+                <span>${t('su_chip_rating')}</span>
               </div>
             </button>
 
@@ -619,15 +846,15 @@ function renderSignupPage() {
               <div class="src-v2-top-row">
                 <div class="src-v2-icon-wrap" style="background:linear-gradient(135deg,#10b981,#059669)">🚗</div>
                 <div class="src-v2-body">
-                  <div class="src-v2-name">مندوب توصيل</div>
-                  <div class="src-v2-desc">أوصّل الطلبات للعملاء وأكسب</div>
+                  <div class="src-v2-name">${t('su_role_driver_t')}</div>
+                  <div class="src-v2-desc">${t('su_role_driver_d')}</div>
                 </div>
                 <div class="src-v2-arrow">←</div>
               </div>
               <div class="src-v2-features">
-                <span>📍 تتبع</span>
-                <span>💰 أرباح</span>
-                <span>🗺️ مسارات</span>
+                <span>${t('su_chip_tracking')}</span>
+                <span>${t('su_chip_earnings')}</span>
+                <span>${t('su_chip_routes')}</span>
               </div>
             </button>
 
@@ -635,22 +862,22 @@ function renderSignupPage() {
               <div class="src-v2-top-row">
                 <div class="src-v2-icon-wrap" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">🏪</div>
                 <div class="src-v2-body">
-                  <div class="src-v2-name">مزود خدمة أو متجر</div>
-                  <div class="src-v2-desc">أقدّم خدمات أو أبيع منتجات</div>
+                  <div class="src-v2-name">${t('su_role_vendor_t')}</div>
+                  <div class="src-v2-desc">${t('su_role_vendor_d')}</div>
                 </div>
                 <div class="src-v2-arrow">←</div>
               </div>
               <div class="src-v2-features">
-                <span>📊 لوحة تحكم</span>
-                <span>🏷️ منتجات</span>
-                <span>📈 إحصائيات</span>
+                <span>${t('su_chip_dashboard')}</span>
+                <span>${t('su_chip_products')}</span>
+                <span>${t('su_chip_stats')}</span>
               </div>
             </button>
 
           </div>
 
           <div class="login-links" style="margin-top:20px;text-align:center">
-            <p>لديك حساب بالفعل؟ <a href="javascript:;" onclick="navigate('login')" class="create-acc-link">تسجيل الدخول</a></p>
+            <p>${t('su_have_account')} <a href="javascript:;" onclick="navigate('login')" class="create-acc-link">${t('login_btn')}</a></p>
           </div>
 
         </div>
@@ -679,23 +906,23 @@ window.openTermsModal = function() {
   const termsPage = pages.find(p => p.id === 'terms');
   const content = termsPage && termsPage.active !== false 
     ? termsPage.content 
-    : '<p style="color:var(--text-muted);text-align:center;">جاري تحديث سياسة الشروط والأحكام. يرجى مراجعة الإدارة.</p>';
+    : `<p style="color:var(--text-muted);text-align:center;">${t('su_terms_updating')}</p>`;
     
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">📄 سياسة الشروط والأحكام</h2>
+      <h2 class="modal-title">${t('su_terms_title')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body" style="padding:16px; max-height:60vh; overflow-y:auto; line-height:1.8;">
       ${content}
     </div>
-    <button class="btn btn-primary btn-block" onclick="closeModal()" style="margin-top:16px;">إغلاق والمتابعة</button>
+    <button class="btn btn-primary btn-block" onclick="closeModal()" style="margin-top:16px;">${t('su_terms_close')}</button>
   `);
 };
 
 window.renderSignupFormPage = async function(role) {
   SignupState.role = role;
-  const labels = { customer: 'عميل 👤', driver: 'مندوب توصيل 🚗', vendor: 'مزود خدمة 🏪' };
+  const labels = { customer: `${t('role_customer')} 👤`, driver: `${t('role_driver')} 🚗`, vendor: `${t('role_vendor')} 🏪` };
   
   // 1️⃣ Try AppData (set when user is already authenticated / pre-fetched at startup)
   let regions = (AppData.deliveryZones || []).filter(r => r.active !== false);
@@ -731,7 +958,7 @@ window.renderSignupFormPage = async function(role) {
   
   const regionOpts = regions.length
     ? regions.map(r => `<option value="${escAttr(r.name)}">${escHtml(r.name)}</option>`).join('')
-    : `<option value="" disabled>⚠️ لا توجد مناطق — يرجى تسجيل الدخول أولاً كمدير وإضافة منطقة</option>`;
+    : `<option value="" disabled>${t('su_no_zones')}</option>`;
 
   document.getElementById('app').innerHTML = `
   <div id="unified-login-page">
@@ -740,15 +967,15 @@ window.renderSignupFormPage = async function(role) {
 
     <div class="signup-full-wrapper signup-form-wrapper">
       <div class="signup-full-header">
-        <button class="signup-back-btn" onclick="navigate('signup')">← تغيير الدور</button>
+        <button class="signup-back-btn" onclick="navigate('signup')">${t('su_change_role')}</button>
         <div class="signup-logo" style="display:inline-flex;align-items:center;gap:8px">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(26, 7):'✨'} <span>${t('app_name')} — ${labels[role]}</span></div>
       </div>
 
       <div class="signup-form-scroll">
-        <div class="signup-step-badge">الخطوة 2 من 2 — بيانات الحساب</div>
+        <div class="signup-step-badge">${t('su_step_2_of_2')}</div>
 
         <div class="su-locked-warning">
-          🔒 <strong>تنبيه:</strong> الاسم الرباعي والعمر والجنس لا يمكن تغييرها بعد الإنشاء. تأكد من صحتها.
+          🔒 <strong>${t('su_notice_label')}</strong> ${t('su_locked_warn')}
         </div>
 
         <div class="signup-form-grid">
@@ -758,15 +985,15 @@ window.renderSignupFormPage = async function(role) {
         <div class="form-group" style="margin-top:20px;">
           <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:14px; background:var(--card-bg); padding:12px; border-radius:12px; border:1px solid var(--border);">
             <input type="checkbox" id="su-terms-agree" style="width:20px; height:20px; accent-color:var(--primary)">
-            <span>هل قرأت <a href="javascript:;" onclick="openTermsModal(); event.preventDefault();" style="color:var(--primary); font-weight:700;">سياسة الشروط والأحكام</a> ووافقت عليها؟</span>
+            <span>${t('su_terms_q_pre')} <a href="javascript:;" onclick="openTermsModal(); event.preventDefault();" style="color:var(--primary); font-weight:700;">${t('su_terms_link')}</a> ${t('su_terms_q_post')}</span>
           </label>
         </div>
 
         <button class="btn btn-primary btn-block btn-lg" onclick="doSignup()" style="margin-top:24px;font-size:17px;padding:16px">
-          🚀 إنشاء الحساب
+          ${t('su_create_btn')}
         </button>
         <div class="signup-login-hint" style="margin-top:16px">
-          لديك حساب؟ <a href="javascript:;" onclick="navigate('login')" style="color:var(--primary);font-weight:700">تسجيل الدخول</a>
+          ${t('have_account')} <a href="javascript:;" onclick="navigate('login')" style="color:var(--primary);font-weight:700">${t('login_btn')}</a>
         </div>
       </div>
     </div>
@@ -820,19 +1047,19 @@ window.signupSelectRole = function(role) {
 async function signupPickLocation() {
   const status = document.getElementById('su-map-status');
   if (!navigator.geolocation) {
-    status.textContent = '❌ المتصفح لا يدعم تحديد الموقع';
+    status.textContent = t('su_geo_unsupported');
     return;
   }
-  status.textContent = '⏳ جاري تحديد موقعك...';
+  status.textContent = t('su_geo_loading');
   navigator.geolocation.getCurrentPosition(
     pos => {
       SignupState.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      status.innerHTML = `${t('map_picked')} — <a href="https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}" target="_blank" style="color:var(--primary)">عرض على الخريطة</a>`;
+      status.innerHTML = `${t('map_picked')} — <a href="https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}" target="_blank" style="color:var(--primary)">${t('su_geo_view_map')}</a>`;
       const btn = document.getElementById('su-map-btn');
       if (btn) { btn.classList.remove('btn-secondary'); btn.classList.add('btn-success'); btn.textContent = t('map_picked'); }
     },
     err => {
-      status.textContent = '❌ تعذّر تحديد الموقع: ' + (err.message || 'مرفوض');
+      status.textContent = `${t('su_geo_failed')} ` + (err.message || t('su_geo_denied'));
     },
     { enableHighAccuracy: true, timeout: 8000 }
   );
@@ -1029,7 +1256,7 @@ async function doSignup() {
 
   const termsAgree = document.getElementById('su-terms-agree')?.checked;
   if (!termsAgree) {
-    toast('يجب قراءة سياسة الشروط والأحكام والموافقة عليها للمتابعة', 'warning');
+    toast(t('su_terms_required'), 'warning');
     return;
   }
   
@@ -1037,12 +1264,12 @@ async function doSignup() {
   if (!SignupState.isGoogle) {
     const pass = data.pass;
     const pass2El = document.getElementById('su-pass2');
-    if (pass && pass.length < 6) { toast('كلمة المرور قصيرة جداً (6 أحرف على الأقل)', 'error'); return; }
-    if (pass && pass2El && pass !== pass2El.value) { toast('كلمتا المرور غير متطابقتين', 'error'); return; }
+    if (pass && pass.length < 6) { toast(t('pass_too_short'), 'error'); return; }
+    if (pass && pass2El && pass !== pass2El.value) { toast(t('pass_mismatch'), 'error'); return; }
   }
   
   if (!SignupState.phoneVerified) {
-    toast('يجب التحقق من رقم الجوال أولاً', 'error'); return;
+    toast(t('must_verify_phone'), 'error'); return;
   }
 
   // ── Fallback: read key fields directly from DOM in case signupConfig uses different ids ──
@@ -1392,7 +1619,7 @@ function renderAdminBanks() {
           <div class="bank-card">
             <div class="bank-card-head">
               <div>
-                <div class="bank-card-name">🏦 ${escHtml(b.bankName)}</div>
+                <div class="bank-card-name">🏦 ${escHtml(b.bankName)} ${window.CurrencyEngine ? window.CurrencyEngine.badgeHtml(b.currency || 'YER_NEW') : ''}</div>
                 <div class="bank-card-holder">${escHtml(b.holder||'')}</div>
               </div>
               <span class="badge ${b.active!==false?'badge-teal':'badge-rose'}">${b.active!==false?t('active'):t('inactive')}</span>
@@ -1427,6 +1654,15 @@ function bankFormFields(b={}) {
       <input class="form-control" id="bk-accountNumber" value="${escAttr(b.accountNumber||'')}">
     </div>
     <div class="form-group">
+      <label class="form-label">💱 عملة الحساب البنكي *</label>
+      <select class="form-control" id="bk-currency">
+        ${window.CurrencyEngine
+          ? window.CurrencyEngine.renderCurrencyOptions(b.currency || 'YER_NEW', { forAdmin: true })
+          : `<option value="YER_NEW" selected>🇾🇪 ريال يمني جديد (YER_NEW)</option><option value="YER_OLD">🇾🇪 ريال يمني قديم (YER_OLD)</option><option value="SAR">🇸🇦 ريال سعودي (SAR)</option><option value="USD">🇺🇸 دولار أمريكي (USD)</option>`}
+      </select>
+      <small style="color:var(--text-muted);font-size:11px">سيظهر هذا الحساب فقط عند اختيار العميل لهذه العملة أثناء الشحن أو التحويل.</small>
+    </div>
+    <div class="form-group">
       <label class="form-label">${t('iban')}</label>
       <input class="form-control" id="bk-iban" value="${escAttr(b.iban||'')}">
     </div>
@@ -1440,6 +1676,7 @@ function readBankForm() {
     bankName: document.getElementById('bk-bankName').value.trim(),
     holder: document.getElementById('bk-holder').value.trim(),
     accountNumber: document.getElementById('bk-accountNumber').value.trim(),
+    currency: document.getElementById('bk-currency')?.value || 'YER_NEW',
     iban: document.getElementById('bk-iban').value.trim(),
     notes: document.getElementById('bk-notes').value.trim(),
   };

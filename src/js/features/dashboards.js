@@ -1,6 +1,68 @@
 // ═══════════════════════════════════════════════════════
 //  محجوز v2.0 — Admin, Vendor, Driver, Staff Dashboards
 // ═══════════════════════════════════════════════════════
+if (typeof registerI18N === 'function') {
+  registerI18N({
+    ar: {
+      adm_pending_deposits: 'إيداعات معلقة',
+      adm_notif_center: 'مركز الإشعارات',
+      adm_dash_title: '📊 لوحة الإحصائيات',
+      adm_pdf_report: '📄 تقرير PDF',
+      adm_stat_users: 'المستخدمون',
+      adm_stat_vendors: 'مزودي الخدمات',
+      adm_stat_customers: 'العملاء',
+      adm_stat_orders: 'إجمالي الطلبات',
+      adm_stat_completed: 'الطلبات المكتملة',
+      adm_stat_revenue: 'إجمالي الإيرادات',
+      adm_financial_perf: '📈 الأداء المالي',
+      adm_monthly_rev_lbl: 'الإيرادات الشهرية (ريال)',
+      adm_quick_actions: 'إجراءات سريعة',
+      adm_qa_add_cat: 'إضافة تصنيف',
+      adm_qa_add_svc: 'إضافة خدمة',
+      adm_qa_orders: 'إدارة الطلبات',
+      adm_qa_wallets: 'إدارة المحافظ',
+      adm_sys_bookings: 'نظام الحجوزات',
+      adm_sys_professions: 'نظام المهن',
+      adm_sys_services: 'خدمات أخرى',
+      adm_sys_stores: 'نظام المتاجر',
+      vnd_role_title: 'صاحب الخدمة / المزود',
+      vnd_tab_orders: 'الطلبات',
+      vnd_tab_earnings: 'الأرباح',
+      vnd_tab_services: 'خدماتي',
+      vnd_tab_profile: 'الملف',
+      adm_back_home: '→ الرئيسية',
+    },
+    en: {
+      adm_pending_deposits: 'Pending Deposits',
+      adm_notif_center: 'Notifications Center',
+      adm_dash_title: '📊 Analytics Dashboard',
+      adm_pdf_report: '📄 PDF Report',
+      adm_stat_users: 'Users',
+      adm_stat_vendors: 'Service Providers',
+      adm_stat_customers: 'Customers',
+      adm_stat_orders: 'Total Orders',
+      adm_stat_completed: 'Completed Orders',
+      adm_stat_revenue: 'Total Revenue',
+      adm_financial_perf: '📈 Financial Performance',
+      adm_monthly_rev_lbl: 'Monthly Revenue',
+      adm_quick_actions: 'Quick Actions',
+      adm_qa_add_cat: 'Add Category',
+      adm_qa_add_svc: 'Add Service',
+      adm_qa_orders: 'Manage Orders',
+      adm_qa_wallets: 'Manage Wallets',
+      adm_sys_bookings: 'Bookings System',
+      adm_sys_professions: 'Trades & Crafts',
+      adm_sys_services: 'Other Services',
+      adm_sys_stores: 'Stores System',
+      vnd_role_title: 'Service Provider',
+      vnd_tab_orders: 'Orders',
+      vnd_tab_earnings: 'Earnings',
+      vnd_tab_services: 'My Services',
+      vnd_tab_profile: 'Profile',
+      adm_back_home: '← Home',
+    },
+  });
+}
 
 // ─── Helper: Render content for rental_stores_ tabs ─────
 function _renderRentalStoresTab(catId) {
@@ -331,9 +393,9 @@ window.renderAdmin = function () {
               <div class="sidebar-user-block">
                 <div class="sidebar-avatar-lg">${initial}</div>
                 <div class="sidebar-user-meta">
-                  <div class="sidebar-user-name">${u.name || 'المدير'}</div>
+                  <div class="sidebar-user-name">${u.name || t('role_admin')}</div>
                   <div class="sidebar-user-role">
-                    <span class="sidebar-role-dot"></span>${u.role === 'admin' ? 'مدير النظام' : 'موظف النظام'}
+                    <span class="sidebar-role-dot"></span>${u.role === 'admin' ? t('role_admin') : t('role_staff')}
                   </div>
                 </div>
               </div>
@@ -342,7 +404,7 @@ window.renderAdmin = function () {
             <div class="sidebar-deposit-wrap">
               <div class="sidebar-deposit-chip${pendingSvcs > 0 ? ' urgent' : ''}">
                 <span class="dep-val">${pendingSvcs || 0}</span>
-                <span class="dep-lbl">إيداعات معلقة</span>
+                <span class="dep-lbl">${t('adm_pending_deposits')}</span>
               </div>
             </div>
           </div>
@@ -354,9 +416,9 @@ window.renderAdmin = function () {
 
           <!-- ══ تذييل الدرج ══ -->
           <div class="sidebar-footer">
-            <button class="sidebar-footer-notif" onclick="closeAdminSidebar();navigate('notifications')">مركز الإشعارات</button>
-            <button class="sidebar-footer-btn" onclick="closeAdminSidebar();navigate('settings')">الإعدادات</button>
-            <button class="sidebar-footer-btn sidebar-footer-danger" onclick="closeAdminSidebar();logoutConfirm()">تسجيل الخروج</button>
+            <button class="sidebar-footer-notif" onclick="closeAdminSidebar();navigate('notifications')">${t('adm_notif_center')}</button>
+            <button class="sidebar-footer-btn" onclick="closeAdminSidebar();navigate('settings')">${t('nav_settings')}</button>
+            <button class="sidebar-footer-btn sidebar-footer-danger" onclick="closeAdminSidebar();logoutConfirm()">${t('nav_logout')}</button>
           </div>
 
         </aside>
@@ -641,9 +703,9 @@ function renderAdminDash() {
       new Chart(ctx, {
         type: 'line',
         data: {
-          labels: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
+          labels: (typeof getLang === 'function' && getLang() === 'en') ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'] : ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
           datasets: [{
-            label: 'الإيرادات الشهرية (ريال)',
+            label: t('adm_monthly_rev_lbl'),
             data: [0, 0, 0, 500, 1200, stats.totalRevenue],
             borderColor: '#8b5cf6',
             backgroundColor: 'rgba(139, 92, 246, 0.2)',
@@ -664,36 +726,36 @@ function renderAdminDash() {
 
   return `
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
-      <h2 style="margin:0; font-size:20px;">📊 لوحة الإحصائيات${window.ui_helpBtn('admin_dashboard')}</h2>
-      <button class="btn btn-primary btn-sm" onclick="ph6_generateStatement && ph6_generateStatement(State.currentUser.uid||State.currentUser.id, 30)">📄 تقرير PDF</button>
+      <h2 style="margin:0; font-size:20px;">${t('adm_dash_title')}${window.ui_helpBtn('admin_dashboard')}</h2>
+      <button class="btn btn-primary btn-sm" onclick="ph6_generateStatement && ph6_generateStatement(State.currentUser.uid||State.currentUser.id, 30)">${t('adm_pdf_report')}</button>
     </div>
     <div class="stats-grid">
-      <div class="stat-card glass-card"><div class="stat-num">${stats.users}</div><div class="stat-label">المستخدمون</div></div>
-      <div class="stat-card glass-card"><div class="stat-num">${stats.vendors}</div><div class="stat-label">مزودي الخدمات</div></div>
-      <div class="stat-card glass-card"><div class="stat-num">${stats.customers}</div><div class="stat-label">العملاء</div></div>
-      <div class="stat-card glass-card"><div class="stat-num">${stats.orders}</div><div class="stat-label">إجمالي الطلبات</div></div>
-      <div class="stat-card glass-card"><div class="stat-num">${stats.completedOrders}</div><div class="stat-label">الطلبات المكتملة</div></div>
-      <div class="stat-card glass-card"><div class="stat-num">${stats.totalRevenue}</div><div class="stat-label">إجمالي الإيرادات</div></div>
+      <div class="stat-card glass-card"><div class="stat-num">${stats.users}</div><div class="stat-label">${t('adm_stat_users')}</div></div>
+      <div class="stat-card glass-card"><div class="stat-num">${stats.vendors}</div><div class="stat-label">${t('adm_stat_vendors')}</div></div>
+      <div class="stat-card glass-card"><div class="stat-num">${stats.customers}</div><div class="stat-label">${t('adm_stat_customers')}</div></div>
+      <div class="stat-card glass-card"><div class="stat-num">${stats.orders}</div><div class="stat-label">${t('adm_stat_orders')}</div></div>
+      <div class="stat-card glass-card"><div class="stat-num">${stats.completedOrders}</div><div class="stat-label">${t('adm_stat_completed')}</div></div>
+      <div class="stat-card glass-card"><div class="stat-num">${stats.totalRevenue}</div><div class="stat-label">${t('adm_stat_revenue')}</div></div>
     </div>
     
     <div class="glass-card" style="margin-top:24px; padding:24px; border-radius: var(--radius); height: 350px;">
-      <h3 style="margin-bottom:16px;">📈 الأداء المالي</h3>
+      <h3 style="margin-bottom:16px;">${t('adm_financial_perf')}</h3>
       <div style="height: 250px; width: 100%;"><canvas id="revenueChart"></canvas></div>
     </div>
     
     <div class="glass-card" style="padding:24px;margin-top:24px; border-radius: var(--radius);">
-      <h3 style="margin-bottom:12px">إجراءات سريعة</h3>
+      <h3 style="margin-bottom:12px">${t('adm_quick_actions')}</h3>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
-        <button class="btn btn-primary btn-sm" onclick="setAdminTab('cats')">إضافة تصنيف</button>
-        <button class="btn btn-primary btn-sm" onclick="setAdminTab('services')">إضافة خدمة</button>
-        <button class="btn btn-secondary btn-sm" onclick="setAdminTab('orders')">إدارة الطلبات</button>
-        <button class="btn btn-secondary btn-sm" onclick="setAdminTab('wallet')">إدارة المحافظ</button>
+        <button class="btn btn-primary btn-sm" onclick="setAdminTab('cats')">${t('adm_qa_add_cat')}</button>
+        <button class="btn btn-primary btn-sm" onclick="setAdminTab('services')">${t('adm_qa_add_svc')}</button>
+        <button class="btn btn-secondary btn-sm" onclick="setAdminTab('orders')">${t('adm_qa_orders')}</button>
+        <button class="btn btn-secondary btn-sm" onclick="setAdminTab('wallet')">${t('adm_qa_wallets')}</button>
       </div>
     </div>`;
 }
 
 window.renderAdminSystem = function(section) {
-  const titles   = { bookings: 'نظام الحجوزات', professions: 'نظام المهن', services: 'خدمات أخرى', stores: 'نظام المتاجر' };
+  const titles   = { bookings: t('adm_sys_bookings'), professions: t('adm_sys_professions'), services: t('adm_sys_services'), stores: t('adm_sys_stores') };
   const secIcons = { bookings: '📅', professions: '🔧', services: '🛠️', stores: '🏪' };
 
   // ── مستوى التصفح الحالي ──
@@ -2427,8 +2489,8 @@ function renderVendor() {
   }
   const vendorTab = State.vendorTab || 'orders';
   const initial = (u.name || u.email || 'V')[0].toUpperCase();
-  const displayName = u.name || u.email || 'المزود';
-  const tabs = [['orders','📋','الطلبات'],['earnings','💰','الأرباح'],['services','🛎️','خدماتي'],['profile','👤','الملف']];
+  const displayName = u.name || u.email || t('role_vendor');
+  const tabs = [['orders','📋',t('vnd_tab_orders')],['earnings','💰',t('vnd_tab_earnings')],['services','🛎️',t('vnd_tab_services')],['profile','👤',t('vnd_tab_profile')]];
   let content = '';
   if (vendorTab==='orders')    content = renderVendorOrders();
   else if (vendorTab==='earnings') content = renderVendorEarnings();
@@ -2446,26 +2508,26 @@ function renderVendor() {
               <div class="sidebar-avatar-lg">${initial}</div>
               <div class="sidebar-user-meta">
                 <div class="sidebar-user-name">${displayName}</div>
-                <div class="sidebar-user-role">صاحب الخدمة / المزود</div>
+                <div class="sidebar-user-role">${t('vnd_role_title')}</div>
               </div>
             </div>
             <button class="admin-sidebar-close" onclick="closeAdminSidebar()">✕</button>
           </div>
         </div>
         <nav class="admin-nav" style="padding: 12px 10px;">
-          ${tabs.map(([t,ic,l])=>`
-            <button class="admin-nav-item${vendorTab===t?' active':''}" onclick="setVendorTab('${t}');closeAdminSidebar()">
+          ${tabs.map(([tb,ic,l])=>`
+            <button class="admin-nav-item${vendorTab===tb?' active':''}" onclick="setVendorTab('${tb}');closeAdminSidebar()">
               <span>${ic}</span><span>${l}</span>
             </button>`).join('')}
         </nav>
         ${typeof renderAvailabilityToggle === 'function' ? renderAvailabilityToggle('vendor') : ''}
         <div class="sidebar-footer">
-          <button class="sidebar-footer-notif" onclick="closeAdminSidebar();navigate('notifications')">مركز الإشعارات</button>
+          <button class="sidebar-footer-notif" onclick="closeAdminSidebar();navigate('notifications')">${t('adm_notif_center')}</button>
         </div>
       </aside>
       <main class="admin-main">
         <div style="margin-bottom:12px">
-          <button class="back-btn" onclick="navigate('home')">→ الرئيسية</button>
+          <button class="back-btn" onclick="navigate('home')">${t('adm_back_home')}</button>
         </div>
         ${content}
       </main>
@@ -2680,14 +2742,31 @@ function renderVendorEarnings() {
 }
 function showWithdrawModal(maxAvail) {
   const u = State.currentUser;
+  const _ce = window.CurrencyEngine;
+  const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
   const wData = AppData.wallets?.[u?.uid] || {};
-  const avail = maxAvail != null ? Number(maxAvail) : Math.max(0, Number(wData.balance || 0) - Number(wData.codOwed || 0));
+  const visibleCurs = _ce ? _ce.getUserVisibleCurrencies(wData) : [{ code: 'YER_NEW', name: 'ريال يمني جديد', symbol: 'ر.ي جديد', flag: '🇾🇪', minWithdraw: 50 }];
+  const initCur = visibleCurs[0]?.code || baseCode;
+  const calcAvail = (curCode) => {
+    if (_ce) return Math.max(0, Math.round((_ce.getWalletBalance(wData, curCode) - _ce.getWalletCodOwed(wData, curCode)) * 100) / 100);
+    return maxAvail != null ? Number(maxAvail) : Math.max(0, Number(wData.balance || 0) - Number(wData.codOwed || 0));
+  };
+  const avail = calcAvail(initCur);
+  const minWd = Number((_ce ? _ce.getCurrency(initCur).minWithdraw : 50) || 1);
+  const fmtAvail = _ce ? _ce.formatAmount(avail, initCur) : `${avail.toLocaleString('ar-YE')} ر.ي`;
+
   openModal(`
     <div class="modal-header"><h2 class="modal-title">💳 طلب سحب الأرباح</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
-    <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px">
-      الرصيد المتاح للسحب من محفظتك: <strong style="color:#10b981">${avail.toLocaleString('ar-YE')} ر.ي</strong>
+    <div class="form-group">
+      <label class="form-label">💱 اختر العملة</label>
+      <select class="form-control" id="wd-currency" onchange="onWithdrawCurrencyChange(this.value)">
+        ${visibleCurs.map(c => `<option value="${escAttr(c.code)}">${escHtml(c.flag||'')} ${escHtml(c.name)} (${escHtml(_ce ? _ce.formatAmount(calcAvail(c.code), c.code) : calcAvail(c.code))})</option>`).join('')}
+      </select>
     </div>
-    <div class="form-group"><label class="form-label">المبلغ (ريال)</label><input class="form-control" id="wd-amount" type="number" min="50" max="${avail}" placeholder="الحد الأدنى: 50 ريال"></div>
+    <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px">
+      الرصيد المتاح للسحب بهذه العملة: <strong id="wd-avail-disp" style="color:#10b981">${escHtml(fmtAvail)}</strong>
+    </div>
+    <div class="form-group"><label class="form-label">المبلغ</label><input class="form-control" id="wd-amount" type="number" min="${minWd}" max="${avail}" step="any" placeholder="الحد الأدنى: ${minWd}"></div>
     <div class="form-group"><label class="form-label">طريقة التحويل</label>
       <select class="form-control" id="wd-method">
         <option value="bank">🏦 تحويل بنكي</option>
@@ -2697,12 +2776,23 @@ function showWithdrawModal(maxAvail) {
     <div class="form-group"><label class="form-label">بيانات البنك (في حالة التحويل)</label><textarea class="form-control" id="wd-bank" placeholder="اسم البنك، رقم الحساب، اسم المستفيد..."></textarea></div>
     <button class="btn btn-primary btn-block" onclick="submitWithdrawRequest()">✅ إرسال طلب السحب وحجز المبلغ</button>`);
 }
+window.onWithdrawCurrencyChange = function(curCode) {
+  const _ce = window.CurrencyEngine;
+  const wData = AppData.wallets?.[State.currentUser?.uid] || {};
+  const avail = _ce ? Math.max(0, Math.round((_ce.getWalletBalance(wData, curCode) - _ce.getWalletCodOwed(wData, curCode)) * 100) / 100) : 0;
+  const minWd = Number((_ce ? _ce.getCurrency(curCode).minWithdraw : 50) || 1);
+  const el = document.getElementById('wd-avail-disp');
+  if (el) el.textContent = _ce ? _ce.formatAmount(avail, curCode) : avail;
+  const inp = document.getElementById('wd-amount');
+  if (inp) { inp.min = String(minWd); inp.max = String(avail); inp.placeholder = `الحد الأدنى: ${minWd}`; }
+};
 async function submitWithdrawRequest() {
+  const currency = document.getElementById('wd-currency')?.value || 'YER_NEW';
   const amount = parseFloat(document.getElementById('wd-amount').value);
   const method = document.getElementById('wd-method').value;
   const bank = document.getElementById('wd-bank').value.trim();
   if (typeof AccountingEngine !== 'undefined') {
-    await AccountingEngine.requestWithdrawal({ amount, method, bankDetails: bank });
+    await AccountingEngine.requestWithdrawal({ amount, method, bankDetails: bank, currency });
     return;
   }
   if (!amount || amount < 50) { toast('أدخل مبلغاً صحيحاً (50 ريال على الأقل)','error'); return; }
@@ -2722,6 +2812,10 @@ function renderVendorServices() {
       <h2>🛎️ خدماتي ومنتجاتي</h2>
       <button class="btn btn-primary" onclick="ph21_showProviderAddSvc()">➕ اقتراح إضافة للكتالوج</button>
     </div>
+    ${window.RegionScopeEngine && typeof window.RegionScopeEngine.renderVendorRestockPanel === 'function' ? (() => {
+      setTimeout(() => { try { window.RegionScopeEngine.notifyExpiredCooldownVendors(); } catch(_) {} }, 800);
+      return window.RegionScopeEngine.renderVendorRestockPanel();
+    })() : ''}
     ${svcs.length ? `<h3 style="margin-bottom:10px">الخدمات والحجوزات (${svcs.length})</h3><div class="table-wrap" style="margin-bottom:20px"><table class="admin-table">
       <thead><tr><th>الخدمة</th><th>السعر</th><th>التوفر</th><th>الحالة</th></tr></thead>
       <tbody>${svcs.map(s => `<tr>
@@ -3239,7 +3333,7 @@ function showDeliveryMap(orderId) {
       </div>
 
       <!-- حاوية الخريطة -->
-      <div id="dlv-map-container" style="width:100%;height:340px;border-radius:14px;overflow:hidden;border:2px solid rgba(13,148,136,0.25);position:relative;background:#1a2a3a">
+      <div id="dlv-map-container" style="width:100%;height:340px;border-radius:14px;overflow:hidden;border:2px solid rgba(13,148,136,0.25);position:relative;background:var(--bg-secondary)">
         <!-- شاشة التحميل -->
         <div id="dlv-map-loading" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:10;background:linear-gradient(135deg,#0d1b2a,#1a2a3a)">
           <div style="font-size:40px">🗺️</div>
@@ -3608,6 +3702,7 @@ function renderStaffPayments() {
       kind: 'doc',
       id: d.id,
       name: d.userName || 'عميل',
+      currency: d.currency || 'YER_NEW',
       amount: Number(d.amount || 0),
       refNo: d.refNo || d.referenceId || '—',
       purpose: d.depositType === 'wallet_recharge' ? 'شحن محفظة' : 'دفع طلب',
@@ -3620,6 +3715,7 @@ function renderStaffPayments() {
       kind: 'req',
       id: r.id,
       name: r.userName || 'عميل',
+      currency: r.currency || 'YER_NEW',
       amount: Number(r.amount || 0),
       refNo: r.refNo || '—',
       purpose: 'شحن محفظة',
@@ -3650,7 +3746,7 @@ function renderStaffPayments() {
             return `<tr>
               <td><div style="font-weight:600">${escHtml(item.name)}</div></td>
               <td>${escHtml(item.purpose)}</td>
-              <td><span class="price-tag">${item.amount.toLocaleString('ar-YE')} ر.ي</span></td>
+              <td><span class="price-tag">${escHtml(window.CurrencyEngine ? window.CurrencyEngine.formatAmount(item.amount, item.currency || 'YER_NEW') : `${item.amount.toLocaleString('ar-YE')} ر.ي`)}</span></td>
               <td style="font-size:12px">
                 <div style="font-family:monospace;font-weight:700">${escHtml(item.refNo)}</div>
                 <div style="color:var(--text-secondary)">${escHtml(item.note || '—')}</div>
@@ -4392,7 +4488,7 @@ window.openServiceMapPicker = function() {
     <div style="padding:20px">
       <div style="position:relative;margin-bottom:12px;">
         <input id="map-search-box" type="text" class="form-control" placeholder="🔍 ابحث عن موقع، مدينة، حي..." style="padding-left:12px;padding-right:12px;font-size:14px;">
-        <div id="map-search-results" style="position:absolute;top:100%;right:0;left:0;background:#1e1e2e;border:1px solid var(--border);border-radius:8px;z-index:9999;display:none;max-height:200px;overflow-y:auto;"></div>
+        <div id="map-search-results" style="position:absolute;top:100%;right:0;left:0;background:var(--bg-card);border:1px solid var(--border);box-shadow:var(--shadow-lg);border-radius:10px;z-index:9999;display:none;max-height:200px;overflow-y:auto;"></div>
       </div>
       <div id="map-picker-canvas" style="height:340px;border-radius:12px;margin-bottom:16px;border:1px solid var(--border);overflow:hidden;"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">

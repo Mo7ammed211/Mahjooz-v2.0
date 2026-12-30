@@ -59,17 +59,17 @@ window.ph30_validateCupon = function(code, orderValue = 0) {
   const list = _ph30_allCoupons();
   const cupon = list.find(c => c.code && c.code.toUpperCase() === String(code || '').trim().toUpperCase());
   
-  if (!cupon || cupon.active === false) return { valid: false, message: I18N.ar.cupon_invalid };
+  if (!cupon || cupon.active === false) return { valid: false, message: t('cupon_invalid') };
   
   // Check expiry
   if (cupon.expiresAt) {
     const expiry = cupon.expiresAt.toDate ? cupon.expiresAt.toDate() : new Date(cupon.expiresAt.seconds ? cupon.expiresAt.seconds * 1000 : cupon.expiresAt);
-    if (expiry < new Date()) return { valid: false, message: I18N.ar.cupon_expired };
+    if (expiry < new Date()) return { valid: false, message: t('cupon_expired') };
   }
   
   // Check usage limit
   if (cupon.maxUses && cupon.uses && cupon.uses >= cupon.maxUses) {
-    return { valid: false, message: I18N.ar.cupon_limit_reached };
+    return { valid: false, message: t('cupon_limit_reached') };
   }
   
   // Check minimum order value
@@ -92,7 +92,7 @@ window.ph30_validateCupon = function(code, orderValue = 0) {
     valid: true,
     cupon: cupon,
     discount: discount,
-    message: `${discount} ريال ${I18N.ar.discount}`
+    message: `${discount} ${t('sar')} ${t('discount')}`
   };
 };
 
@@ -114,14 +114,14 @@ window.ph30_applyCupon = async function(code, orderValue = 0) {
     kind: (result.cupon.kind === 'percent' || result.cupon.type === 'percentage' || result.cupon.type === 'percent') ? 'percent' : 'fixed',
     value: Number(result.cupon.value ?? result.cupon.discountValue ?? 0)
   };
-  toast(I18N.ar.cupon_applied + ` (${result.discount} ريال)`, 'success');
+  toast(t('cupon_applied') + ` (${result.discount} ${t('sar')})`, 'success');
   
   return result;
 };
 
 window.ph30_removeCupon = function() {
   window.ph30_activeCupon = null;
-  toast(I18N.ar.remove_cupon, 'info');
+  toast(t('remove_cupon'), 'info');
 };
 
 window.ph30_getDiscountAmount = function() {
@@ -136,51 +136,51 @@ window.ph30_getDiscountAmount = function() {
 window.ph30_showCreateCuponModal = function() {
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">🎟️ ${I18N.ar.new_cupon}</h2>
+      <h2 class="modal-title">🎟️ ${t('new_cupon')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div class="ph30-form">
       <div class="form-group">
-        <label class="form-label">${I18N.ar.cupon_code} *</label>
+        <label class="form-label">${t('cupon_code')} *</label>
         <input class="form-control" id="ph30-code" placeholder="مثال: SUMMER50" style="text-transform:uppercase">
         <small style="color:var(--text-muted)">ستحتاج لكتابة الأحرف الكبيرة</small>
       </div>
       
       <div class="form-group">
-        <label class="form-label">${I18N.ar.cupon_type}</label>
+        <label class="form-label">${t('cupon_type')}</label>
         <select class="form-control" id="ph30-type" onchange="ph30_toggleType()">
-          <option value="percentage">${I18N.ar.percentage_discount}</option>
-          <option value="fixed">${I18N.ar.fixed_discount}</option>
+          <option value="percentage">${t('percentage_discount')}</option>
+          <option value="fixed">${t('fixed_discount')}</option>
         </select>
       </div>
       
       <div class="form-group">
-        <label class="form-label">${I18N.ar.discount} (%)</label>
+        <label class="form-label">${t('discount')} (%)</label>
         <input class="form-control" id="ph30-discount" type="number" placeholder="50" min="1" max="100">
       </div>
       
       <div class="form-group">
-        <label class="form-label">${I18N.ar.min_order_value} (ريال)</label>
+        <label class="form-label">${t('min_order_value')} (${t('sar')})</label>
         <input class="form-control" id="ph30-min" type="number" placeholder="100" min="0">
       </div>
       
       <div class="form-grid-2">
         <div class="form-group">
-          <label class="form-label">${I18N.ar.valid_until}</label>
+          <label class="form-label">${t('valid_until')}</label>
           <input class="form-control" id="ph30-expiry" type="date">
         </div>
         <div class="form-group">
-          <label class="form-label">${I18N.ar.max_uses}</label>
+          <label class="form-label">${t('max_uses')}</label>
           <input class="form-control" id="ph30-max" type="number" placeholder="100">
         </div>
       </div>
       
       <div class="form-group">
-        <label class="form-label">${I18N.ar.description}</label>
+        <label class="form-label">${t('description')}</label>
         <textarea class="form-control" id="ph30-desc" rows="2" placeholder="وصف الكوبون..."></textarea>
       </div>
       
-      <button class="btn btn-primary btn-block" onclick="ph30_saveCupon()">💾 ${I18N.ar.create_cupon}</button>
+      <button class="btn btn-primary btn-block" onclick="ph30_saveCupon()">💾 ${t('create_cupon')}</button>
     </div>
   `);
 };
@@ -189,9 +189,9 @@ window.ph30_toggleType = function() {
   const type = document.getElementById('ph30-type').value;
   const label = document.querySelector('#ph30-discount').previousElementSibling;
   if (type === 'percentage') {
-    label.textContent = I18N.ar.discount + ' (%)';
+    label.textContent = t('discount') + ' (%)';
   } else {
-    label.textContent = I18N.ar.discount + ' (ريال)';
+    label.textContent = t('discount') + ` (${t('sar')})`;
   }
 };
 
@@ -240,7 +240,7 @@ window.ph30_saveCupon = async function() {
   if (typeof window.__ph14_coupons !== 'undefined') window.__ph14_coupons.push(cuponData);
   
   closeModal();
-  toast(I18N.ar.cupon_saved, 'success');
+  toast(t('cupon_saved'), 'success');
   
   if (typeof render === 'function') render();
 };
@@ -282,7 +282,7 @@ window.ph30_renderCuponsAdmin = function() {
               <div class="ph30-info">
                 ${minNorm ? `<div>الحد الأدنى: ${minNorm} ريال</div>` : ''}
                 <div>الاستخدام: ${c.uses || 0} ${c.maxUses ? '/ ' + c.maxUses : ''}</div>
-                ${expMs ? `<div>ينتهي: ${new Date(expMs).toLocaleDateString('ar-YE')}</div>` : ''}
+                ${expMs ? `<div>${typeof getLang === 'function' && getLang() === 'en' ? 'Expires' : 'ينتهي'}: ${typeof fmtDate === 'function' ? fmtDate(expMs) : new Date(expMs).toLocaleDateString('ar-YE')}</div>` : ''}
               </div>
             </div>
             <div class="ph30-card-actions">
@@ -305,7 +305,7 @@ window.ph30_deleteCupon = async function(cuponId) {
   if (typeof window.__ph14_coupons !== 'undefined') {
     window.__ph14_coupons = window.__ph14_coupons.filter(c => c.id !== cuponId);
   }
-  toast(I18N.ar.cupon_deleted, 'success');
+  toast(t('cupon_deleted'), 'success');
   if (typeof render === 'function') render();
 };
 
@@ -317,10 +317,10 @@ window.ph30_renderCuponInput = function() {
   return `
     <div class="ph30-cupon-input">
       <div class="form-group">
-        <label class="form-label">🎟️ ${I18N.ar.enter_cupon_code}</label>
+        <label class="form-label">🎟️ ${t('enter_cupon_code')}</label>
         <div style="display:flex;gap:8px">
-          <input class="form-control" id="ph30-booking-code" placeholder="${I18N.ar.cupon_code}">
-          <button class="btn btn-secondary" onclick="ph30_applyBookingCupon()">تطبيق</button>
+          <input class="form-control" id="ph30-booking-code" placeholder="${t('cupon_code')}">
+          <button class="btn btn-secondary" onclick="ph30_applyBookingCupon()">${t('apply')}</button>
         </div>
       </div>
       ${window.ph30_activeCupon ? `

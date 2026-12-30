@@ -53,7 +53,7 @@
 
   function fmtAmount(val) {
     if (!val && val !== 0) return '';
-    return `${Number(val).toLocaleString('ar')} ﷼`;
+    return window.CurrencyEngine ? window.CurrencyEngine.formatAmount(Number(val), 'YER_NEW') : `${Number(val).toLocaleString('ar')} ر.ي جديد`;
   }
 
   /* ── صوت التنبيه (AudioContext) ─────────────────── */
@@ -192,7 +192,7 @@
       /* ── تأكيد الرفض ── */
       #va-reject-confirm {
         position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-        z-index: 99999; background: rgba(0,0,0,0.6);
+        z-index: 99999; background: var(--overlay-scrim, rgba(0,0,0,0.6));
         display: flex; align-items: center; justify-content: center;
         font-family: 'Cairo', sans-serif; direction: rtl;
         animation: va-fade-in 0.2s ease;

@@ -219,7 +219,7 @@
 
     const title = '🆕 طلب جديد';
     const sub = `${d.customerName || 'عميل'} • ${d.svcName || 'خدمة'}` +
-      (d.total ? ` • ${d.total} ﷼` : '');
+      (d.total ? ` • ${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(d.total, d.currency) : (d.total + ' ر.ي جديد')}` : '');
     announce(title, sub, { kind: 'important', icon: '🆕' });
     pushFeed({
       icon: '🆕', title, sub, time: fmtTime(d.createdAt),
@@ -237,7 +237,7 @@
     if (PH19.currentUser && d.userId === PH19.currentUser.uid) return;
 
     const title = '💰 طلب شحن جديد';
-    const sub = `${d.userName || 'مستخدم'} • ${d.amount || 0} ﷼`;
+    const sub = `${d.userName || 'مستخدم'} • ${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(d.amount || 0, d.currency) : ((d.amount || 0) + ' ر.ي جديد')}`;
     announce(title, sub, { kind: 'important', icon: '💰' });
     pushFeed({
       icon: '💰', title, sub, time: fmtTime(d.createdAt),

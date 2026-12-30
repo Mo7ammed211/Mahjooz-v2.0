@@ -70,8 +70,50 @@
       ? Math.max(0, rawServiceBase - couponDiscount)
       : rawServiceBase;
 
-    const vendorCommission = isRealized && vendorId ? _round2(vendorCommissionBase * vRate) : 0;
-    const vendorNetPayable = isRealized && vendorId ? Math.max(0, _round2(vendorCommissionBase - vendorCommission)) : 0;
+    // دعم توزيع مستحقات المزودين عند تنفيذ الطلب من أكثر من مزود (items[i].fulfilledBy)
+    // مع أولوية «سعر التوريد السري» (vendorCostPrices[vid]) لحساب صافي المزود وهامش المنصة الحقيقي!
+    const vendorSharesMap = {};
+    if (Array.isArray(order?.items) && order.items.some(i => i.status === 'accepted' && i.fulfilledBy)) {
+      order.items.forEach(it => {
+        if (it.status === 'accepted' && it.fulfilledBy) {
+          const qty = Math.max(1, Number(it.qty || 1));
+          const lineAmt = _round2((Number(it.price || 0)) * qty);
+          const prodId = it.baseProductId || it.productId;
+          const prodObj = (window.AppData?.storeProducts || []).find(p => p.id === prodId);
+          const privCost = window.AppData?.productVendorCosts?.[prodId]?.[it.fulfilledBy];
+          const unitCost = Number(it.vendorCostPrice ?? privCost ?? prodObj?.vendorCostPrices?.[it.fulfilledBy] ?? 0);
+          if (!vendorSharesMap[it.fulfilledBy]) vendorSharesMap[it.fulfilledBy] = { base: 0, costTotal: 0, hasCostCount: 0, itemCount: 0 };
+          vendorSharesMap[it.fulfilledBy].base = _round2(vendorSharesMap[it.fulfilledBy].base + lineAmt);
+          vendorSharesMap[it.fulfilledBy].itemCount += 1;
+          if (Number.isFinite(unitCost) && unitCost > 0) {
+            vendorSharesMap[it.fulfilledBy].costTotal = _round2(vendorSharesMap[it.fulfilledBy].costTotal + unitCost * qty);
+            vendorSharesMap[it.fulfilledBy].hasCostCount += 1;
+          }
+        }
+      });
+    }
+    const vendorShareEntries = Object.entries(vendorSharesMap);
+    const hasMultiVendorSplit = vendorShareEntries.length > 0;
+    const vendorPayouts = isRealized
+      ? (hasMultiVendorSplit
+          ? vendorShareEntries.map(([vId, info]) => {
+              const adjBase = (couponAttribution === 'vendor' && rawServiceBase > 0)
+                ? Math.max(0, _round2(info.base - (couponDiscount * (info.base / rawServiceBase))))
+                : info.base;
+              // إذا كانت أسعار التوريد السرية معرفة لكل منتجات هذا المزود → صافي المزود = سعر التوريد وربح المنصة = الفرق!
+              if (info.hasCostCount === info.itemCount && info.costTotal > 0) {
+                const netPayable = _round2(Math.min(adjBase, info.costTotal));
+                const comm = _round2(adjBase - netPayable);
+                return { vendorId: vId, base: adjBase, commission: comm, netPayable, mode: 'cost_price' };
+              }
+              const comm = _round2(adjBase * vRate);
+              return { vendorId: vId, base: adjBase, commission: comm, netPayable: Math.max(0, _round2(adjBase - comm)), mode: 'commission_pct' };
+            })
+          : (vendorId ? [{ vendorId, base: vendorCommissionBase, commission: _round2(vendorCommissionBase * vRate), netPayable: Math.max(0, _round2(vendorCommissionBase - _round2(vendorCommissionBase * vRate))), mode: 'commission_pct' }] : []))
+      : [];
+
+    const vendorCommission = _round2(vendorPayouts.reduce((s, vp) => s + vp.commission, 0));
+    const vendorNetPayable = _round2(vendorPayouts.reduce((s, vp) => s + vp.netPayable, 0));
 
     const driverEligible = (isRealized || (isReturned && deliveryFee > 0)) && !!driverId;
     const driverCommission = driverEligible ? _round2(deliveryFee * dRate) : 0;
@@ -79,8 +121,12 @@
 
     const pm = String(order?.paymentMethod || order?.paymentType || '').toLowerCase();
     const isCod = pm === 'cod' || pm === 'cod_handover';
-    const cashCollectedByDriver = (isCod && isRealized && driverId) ? _round2(gross) : 0;
-    const codLiabilityDelta = (isCod && isRealized && driverId)
+    const remainingCodDelta = Number(order?.remainingCodDelta || 0) || 0;
+    // إذا كان الطلب مدفوعاً بنكياً مع فرق توصيل كاش فقط (COD للفرق) → نُقيّد فقط فرق الكاش في عهدة المندوب!
+    const cashCollectedByDriver = (isRealized && driverId)
+      ? (isCod ? _round2(gross) : _round2(remainingCodDelta))
+      : 0;
+    const codLiabilityDelta = (isRealized && driverId && (isCod || remainingCodDelta > 0))
       ? _round2(cashCollectedByDriver - driverNetPayable)
       : 0;
 
@@ -94,7 +140,9 @@
       isReturned,
       isSettleable,
       isCod,
+      remainingCodDelta,
       vendorId,
+      vendorPayouts,
       driverId,
       gross,
       servicePrice: rawServiceBase,
@@ -159,12 +207,16 @@
 
     const nowIso = new Date().toISOString();
     const orderLabel = order.orderId || order.id;
+    const _ce = window.CurrencyEngine;
+    const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
+    const orderCur = _ce ? _ce.normalizeCurrencyCode(order.currency || baseCode) : 'YER_NEW';
+    const fmtCur = (v) => _ce ? _ce.formatAmount(v, orderCur) : `${v} ر`;
 
     // مسار الشريك غير الإداري: تسجيل طلب تسوية مبدئي آمن في ledger_entries لتنفيذه ذرياً عند الإدارة
     if (!_canMutateArbitraryWallets()) {
       const pendingPatch = {
         settlementStatus: 'awaiting_settlement',
-        settlementBreakdown: bd,
+        settlementBreakdown: { ...bd, currency: orderCur },
         settlementQueuedAt: nowIso
       };
       await _upsertOrderSettlementFlag(order.id, pendingPatch);
@@ -172,6 +224,7 @@
       try {
         await window.fsSet?.('ledger_entries', ledgerId, {
           ...bd,
+          currency: orderCur,
           entryType: 'order_settlement',
           orderStatus: bd.status,
           status: 'awaiting_settlement',
@@ -200,63 +253,94 @@
         }
 
         // قراءة المحافظ المطلوبة أولاً (شرط Firestore Transactions: كل Reads قبل Writes)
-        const wRefs = {};
-        const wSnaps = {};
-        if (bd.vendorId && bd.vendorNetPayable > 0) {
-          wRefs.vendor = window.db.collection('wallets').doc(bd.vendorId);
-          wSnaps.vendor = await tx.get(wRefs.vendor);
+        const vPayoutList = (Array.isArray(bd.vendorPayouts) && bd.vendorPayouts.length)
+          ? bd.vendorPayouts.filter(vp => vp.vendorId && vp.netPayable > 0)
+          : (bd.vendorId && bd.vendorNetPayable > 0 ? [{ vendorId: bd.vendorId, commission: bd.vendorCommission, netPayable: bd.vendorNetPayable }] : []);
+        const vendorRefs = {};
+        const vendorSnaps = {};
+        for (const vp of vPayoutList) {
+          vendorRefs[vp.vendorId] = window.db.collection('wallets').doc(vp.vendorId);
+          vendorSnaps[vp.vendorId] = await tx.get(vendorRefs[vp.vendorId]);
         }
-        if (bd.driverId && (bd.driverNetPayable > 0 || bd.codLiabilityDelta !== 0)) {
-          wRefs.driver = window.db.collection('wallets').doc(bd.driverId);
-          wSnaps.driver = await tx.get(wRefs.driver);
-        }
+        const driverRef = (bd.driverId && (bd.driverNetPayable > 0 || bd.codLiabilityDelta !== 0))
+          ? window.db.collection('wallets').doc(bd.driverId)
+          : null;
+        const driverSnap = driverRef ? await tx.get(driverRef) : null;
 
-        // 1. ترحيل صافي المزود لمحفظته (عند الاكتمال)
-        if (bd.vendorId && bd.vendorNetPayable > 0 && wRefs.vendor) {
-          const vCur = wSnaps.vendor.exists ? Number(wSnaps.vendor.data().balance || 0) : 0;
-          const vNext = _round2(vCur + bd.vendorNetPayable);
-          tx.set(wRefs.vendor, { balance: vNext, uid: bd.vendorId, updatedAt: nowIso }, { merge: true });
+        // 1. ترحيل صافي كل مزود لمحفظته (يدعم طلباً واحداً أو طلباً مجزأً على عدة مزودين!)
+        for (const vp of vPayoutList) {
+          const vRef = vendorRefs[vp.vendorId];
+          const vSnap = vendorSnaps[vp.vendorId];
+          const vData = vSnap.exists ? vSnap.data() : {};
+          const vBals = { ...(vData.balances || {}) };
+          if (vBals[baseCode] === undefined) vBals[baseCode] = _round2(Number(vData.balance || 0));
+          const vCur = Number(vBals[orderCur] ?? 0);
+          const vNext = _round2(vCur + vp.netPayable);
+          vBals[orderCur] = vNext;
+          tx.set(vRef, {
+            balance: Number(vBals[baseCode] || 0),
+            balances: vBals,
+            uid: vp.vendorId,
+            updatedAt: nowIso
+          }, { merge: true });
           const vTxRef = window.db.collection('transactions').doc();
           tx.set(vTxRef, {
-            uid: bd.vendorId,
+            uid: vp.vendorId,
             type: 'credit',
-            amount: bd.vendorNetPayable,
+            currency: orderCur,
+            amount: vp.netPayable,
             balanceBefore: vCur,
             balanceAfter: vNext,
-            note: `صافي مستحق طلب #${orderLabel} (بعد عمولة ${bd.vendorCommission} ر)`,
+            note: `صافي مستحق طلب #${orderLabel}${vPayoutList.length > 1 ? ' (حصة منتجاتك)' : ''} (بعد عمولة ${fmtCur(vp.commission)})`,
             orderId: orderLabel,
             createdAt: nowIso
           });
         }
 
-        // 2. ترحيل حصة المندوب + عهدة COD
-        if (bd.driverId && wRefs.driver) {
-          const dData = wSnaps.driver.exists ? wSnaps.driver.data() : {};
-          const dCurBal = Number(dData.balance || 0);
-          const dCurCod = Number(dData.codOwed || 0);
+        // 2. ترحيل حصة المندوب + عهدة COD (أو فرق التوصيل الكاش remainingCodDelta)
+        if (bd.driverId && driverRef && driverSnap) {
+          const dData = driverSnap.exists ? driverSnap.data() : {};
+          const dBals = { ...(dData.balances || {}) };
+          const dCods = { ...(dData.codOwedByCurrency || {}) };
+          if (dBals[baseCode] === undefined) dBals[baseCode] = _round2(Number(dData.balance || 0));
+          if (dCods[baseCode] === undefined && Number(dData.codOwed || 0) > 0) dCods[baseCode] = _round2(Number(dData.codOwed || 0));
 
-          if (!bd.isCod && bd.driverNetPayable > 0) {
+          const dCurBal = Number(dBals[orderCur] ?? 0);
+          const dCurCod = Number(dCods[orderCur] ?? 0);
+          const hasCodCash = bd.isCod || Number(bd.remainingCodDelta || 0) > 0;
+
+          if (!hasCodCash && bd.driverNetPayable > 0) {
             const dNextBal = _round2(dCurBal + bd.driverNetPayable);
-            tx.set(wRefs.driver, { balance: dNextBal, uid: bd.driverId, updatedAt: nowIso }, { merge: true });
+            dBals[orderCur] = dNextBal;
+            tx.set(driverRef, {
+              balance: Number(dBals[baseCode] || 0),
+              balances: dBals,
+              uid: bd.driverId,
+              updatedAt: nowIso
+            }, { merge: true });
             const dTxRef = window.db.collection('transactions').doc();
             tx.set(dTxRef, {
               uid: bd.driverId,
               type: 'credit',
+              currency: orderCur,
               amount: bd.driverNetPayable,
               balanceBefore: dCurBal,
               balanceAfter: dNextBal,
-              note: `أجر توصيل طلب #${orderLabel} (بعد عمولة ${bd.driverCommission} ر)`,
+              note: `أجر توصيل طلب #${orderLabel} (بعد عمولة ${fmtCur(bd.driverCommission)})`,
               orderId: orderLabel,
               createdAt: nowIso
             });
-          } else if (bd.isCod && (bd.codLiabilityDelta !== 0 || bd.driverNetPayable > 0)) {
-            // في الدفع عند الاستلام: المندوب يقبض الإجمالي كاش وتُطرح أجرته الصافية تلقائياً لتبقى صافي العهدة الواجب توريدها للمنصة
+          } else if (hasCodCash && (bd.codLiabilityDelta !== 0 || bd.driverNetPayable > 0)) {
             const nextCod = Math.max(0, _round2(dCurCod + bd.codLiabilityDelta));
             const bonusCredit = bd.codLiabilityDelta < 0 ? Math.abs(bd.codLiabilityDelta) : 0;
             const dNextBal = _round2(dCurBal + bonusCredit);
-            tx.set(wRefs.driver, {
-              balance: dNextBal,
-              codOwed: nextCod,
+            dBals[orderCur] = dNextBal;
+            dCods[orderCur] = nextCod;
+            tx.set(driverRef, {
+              balance: Number(dBals[baseCode] || 0),
+              balances: dBals,
+              codOwed: Number(dCods[baseCode] || 0),
+              codOwedByCurrency: dCods,
               uid: bd.driverId,
               updatedAt: nowIso
             }, { merge: true });
@@ -266,6 +350,7 @@
         // 3. تسجيل القيد المحاسبي الدائم في ledger_entries
         tx.set(ledgerRef, {
           ...bd,
+          currency: orderCur,
           entryType: 'order_settlement',
           orderStatus: bd.status,
           status: 'settled',
@@ -318,13 +403,20 @@
     return count;
   }
 
-  /** تقديم طلب سحب آمن مع فحص الرصيد المتاح وحجز المبلغ في heldBalance */
-  async function requestWithdrawal({ amount, method = 'bank', bankDetails = '' }) {
+  /** تقديم طلب سحب آمن متعدد العملات مع فحص الرصيد المتاح وحجز المبلغ في heldBalances[currency] */
+  async function requestWithdrawal({ amount, method = 'bank', bankDetails = '', currency = null }) {
     const u = window.State?.currentUser;
     if (!u || !u.uid) { _toast('يرجى تسجيل الدخول أولاً', 'error'); return false; }
+    const _ce = window.CurrencyEngine;
+    const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
+    const cur = _ce ? _ce.normalizeCurrencyCode(currency || baseCode) : 'YER_NEW';
+    const curMeta = _ce ? _ce.getCurrency(cur) : { minWithdraw: 50, name: 'ريال يمني جديد', symbol: 'ر.ي جديد' };
+    const minWd = Number(curMeta.minWithdraw ?? 50) || 1;
+    const fmt = (val) => _ce ? _ce.formatAmount(val, cur) : `${Number(val || 0).toLocaleString('ar-YE')} ر.ي`;
+
     const amt = _round2(Number(amount || 0));
-    if (!Number.isFinite(amt) || amt < 50) {
-      _toast('الحد الأدنى لطلب السحب هو 50 ريال', 'error');
+    if (!Number.isFinite(amt) || amt < minWd) {
+      _toast(`الحد الأدنى لطلب السحب بعملة ${curMeta.name} هو ${fmt(minWd)}`, 'error');
       return false;
     }
     const cleanBank = String(bankDetails || '').trim();
@@ -335,6 +427,7 @@
 
     const nowIso = new Date().toISOString();
     let newBalance = 0;
+    let nextHeld = 0;
 
     try {
       if (window.db && typeof window.db.runTransaction === 'function') {
@@ -342,9 +435,16 @@
           const wRef = window.db.collection('wallets').doc(u.uid);
           const wSnap = await tx.get(wRef);
           const wData = wSnap.exists ? wSnap.data() : { balance: 0, heldBalance: 0, codOwed: 0 };
-          const curBal = Number(wData.balance || 0);
-          const curHeld = Number(wData.heldBalance || 0);
-          const codOwed = Number(wData.codOwed || 0);
+          const balances = { ...(wData.balances || {}) };
+          const heldBalances = { ...(wData.heldBalances || {}) };
+          const codByCur = { ...(wData.codOwedByCurrency || {}) };
+          if (balances[baseCode] === undefined) balances[baseCode] = _round2(Number(wData.balance || 0));
+          if (heldBalances[baseCode] === undefined && Number(wData.heldBalance || 0) > 0) heldBalances[baseCode] = _round2(Number(wData.heldBalance || 0));
+          if (codByCur[baseCode] === undefined && Number(wData.codOwed || 0) > 0) codByCur[baseCode] = _round2(Number(wData.codOwed || 0));
+
+          const curBal = Number(balances[cur] || 0);
+          const curHeld = Number(heldBalances[cur] || 0);
+          const codOwed = Number(codByCur[cur] || 0);
           const withdrawable = _round2(Math.max(0, curBal - codOwed));
 
           if (amt > withdrawable) {
@@ -352,12 +452,17 @@
           }
 
           newBalance = _round2(curBal - amt);
-          const nextHeld = _round2(curHeld + amt);
+          nextHeld = _round2(curHeld + amt);
+          balances[cur] = newBalance;
+          heldBalances[cur] = nextHeld;
 
           tx.set(wRef, {
-            balance: newBalance,
-            heldBalance: nextHeld,
+            balance: Number(balances[baseCode] || 0),
+            balances,
+            heldBalance: Number(heldBalances[baseCode] || 0),
+            heldBalances,
             uid: u.uid,
+            lastOp: { type: 'hold_withdraw', currency: cur, amount: amt },
             updatedAt: nowIso
           }, { merge: true });
 
@@ -365,10 +470,11 @@
           tx.set(txRef, {
             uid: u.uid,
             type: 'debit',
+            currency: cur,
             amount: amt,
             balanceBefore: curBal,
             balanceAfter: newBalance,
-            note: `حجز مبلغ لطلب سحب أرباح (${method === 'bank' ? 'تحويل بنكي' : 'كاش'})`,
+            note: `حجز مبلغ لطلب سحب أرباح (${fmt(amt)} — ${method === 'bank' ? 'تحويل بنكي' : 'كاش'})`,
             createdAt: nowIso
           });
 
@@ -377,6 +483,7 @@
             userId: u.uid,
             userName: u.name || u.displayName || 'شريك',
             userRole: u.role || 'vendor',
+            currency: cur,
             amount: amt,
             method,
             bankDetails: cleanBank,
@@ -387,7 +494,8 @@
         });
       }
 
-      if (window.AppData?.wallets) {
+      if (_ce) _ce.syncLocalWallet(u.uid, cur, newBalance, { heldBalance: nextHeld });
+      else if (window.AppData?.wallets) {
         if (!window.AppData.wallets[u.uid]) window.AppData.wallets[u.uid] = { uid: u.uid };
         window.AppData.wallets[u.uid].balance = newBalance;
       }
@@ -396,13 +504,13 @@
         await window.saveNotificationToFirestore('ADMIN_BROADCAST', {
           targetRole: 'admin',
           title: '💸 طلب سحب أرباح جديد',
-          body: `طلب ${u.name || 'شريك'} سحب مبلغ ${amt.toLocaleString('ar-YE')} ر.ي (${method === 'bank' ? 'تحويل بنكي' : 'كاش'}).`,
+          body: `طلب ${u.name || 'شريك'} سحب مبلغ ${fmt(amt)} (${method === 'bank' ? 'تحويل بنكي' : 'كاش'}).`,
           type: 'withdrawal_request',
           icon: '💸'
         }).catch(() => {});
       }
 
-      _toast(`✅ تم إرسال طلب السحب (${amt.toLocaleString('ar-YE')} ر.ي) وحجز المبلغ للمراجعة`, 'success');
+      _toast(`✅ تم إرسال طلب السحب (${fmt(amt)}) وحجز المبلغ للمراجعة`, 'success');
       if (typeof window.closeModal === 'function') window.closeModal();
       if (typeof window.loadAllData === 'function') await window.loadAllData();
       if (typeof window.render === 'function') await window.render();
@@ -411,8 +519,8 @@
       const msg = String(e?.message || '');
       if (msg.startsWith('WITHDRAWABLE_EXCEEDED:')) {
         const [, avail, cod] = msg.split(':');
-        const codMsg = Number(cod) > 0 ? ` (مخصوم منها عُهدة كاش ${Number(cod).toLocaleString('ar-YE')} ر)` : '';
-        _toast(`⚠️ المتاح للسحب من محفظتك هو ${Number(avail).toLocaleString('ar-YE')} ر.ي فقط${codMsg}`, 'error');
+        const codMsg = Number(cod) > 0 ? ` (مخصوم منها عُهدة كاش ${fmt(Number(cod))})` : '';
+        _toast(`⚠️ المتاح للسحب من محفظتك (${curMeta.name}) هو ${fmt(Number(avail))} فقط${codMsg}`, 'error');
       } else {
         console.error('[AccountingEngine.requestWithdrawal]', e);
         _toast('تعذر إرسال طلب السحب: ' + msg, 'error');
@@ -421,14 +529,16 @@
     }
   }
 
-  /** اعتماد طلب السحب من الإدارة وتحرير المبلغ المحجوز + تسجيل قيد الدفع */
+  /** اعتماد طلب السحب من الإدارة وتحرير المبلغ المحجوز لنفس العملة + تسجيل قيد الدفع */
   async function approveWithdrawal(reqId, transferRef) {
     const cleanRef = String(transferRef || '').trim();
     const adminName = window.State?.currentUser?.name || window.State?.currentUser?.email || 'الإدارة';
     const nowIso = new Date().toISOString();
+    const _ce = window.CurrencyEngine;
+    const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
 
     try {
-      let targetUid = '', amt = 0;
+      let targetUid = '', amt = 0, cur = baseCode;
       await window.db.runTransaction(async tx => {
         const wrRef = window.db.collection('withdrawal_requests').doc(reqId);
         const wrSnap = await tx.get(wrRef);
@@ -438,23 +548,31 @@
 
         targetUid = req.userId;
         amt = Number(req.amount || 0);
+        cur = _ce ? _ce.normalizeCurrencyCode(req.currency || baseCode) : baseCode;
         const wRef = window.db.collection('wallets').doc(targetUid);
         const wSnap = await tx.get(wRef);
         const wData = wSnap.exists ? wSnap.data() : { balance: 0, heldBalance: 0 };
+        const balances = { ...(wData.balances || {}) };
+        const heldBalances = { ...(wData.heldBalances || {}) };
+        if (balances[baseCode] === undefined) balances[baseCode] = _round2(Number(wData.balance || 0));
+        if (heldBalances[baseCode] === undefined && Number(wData.heldBalance || 0) > 0) heldBalances[baseCode] = _round2(Number(wData.heldBalance || 0));
 
         if (req.balanceHeld) {
-          const nextHeld = Math.max(0, _round2(Number(wData.heldBalance || 0) - amt));
-          tx.set(wRef, { heldBalance: nextHeld, updatedAt: nowIso }, { merge: true });
+          const nextHeld = Math.max(0, _round2(Number(heldBalances[cur] || 0) - amt));
+          heldBalances[cur] = nextHeld;
+          tx.set(wRef, { heldBalance: Number(heldBalances[baseCode] || 0), heldBalances, updatedAt: nowIso }, { merge: true });
         } else {
           // طلب قديم لم يُحجز مبلغه مسبقاً
-          const curBal = Number(wData.balance || 0);
+          const curBal = Number(balances[cur] || 0);
           if (curBal < amt) throw new Error('INSUFFICIENT_PARTNER_BALANCE');
           const nextBal = _round2(curBal - amt);
-          tx.set(wRef, { balance: nextBal, updatedAt: nowIso }, { merge: true });
+          balances[cur] = nextBal;
+          tx.set(wRef, { balance: Number(balances[baseCode] || 0), balances, updatedAt: nowIso }, { merge: true });
           const txRef = window.db.collection('transactions').doc();
           tx.set(txRef, {
             uid: targetUid,
             type: 'debit',
+            currency: cur,
             amount: amt,
             balanceBefore: curBal,
             balanceAfter: nextBal,
@@ -475,6 +593,7 @@
           entryType: 'withdrawal_payout',
           status: 'settled',
           uid: targetUid,
+          currency: cur,
           withdrawalId: reqId,
           amount: amt,
           transferRef: cleanRef,
@@ -483,19 +602,20 @@
         });
       });
 
+      const fmtAmt = _ce ? _ce.formatAmount(amt, cur) : `${amt.toLocaleString('ar-YE')} ر.ي`;
       if (typeof window.ph53_logAdminAction === 'function') {
-        await window.ph53_logAdminAction('approve_withdrawal', reqId, `اعتماد سحب أرباح بمبلغ ${amt} ر.ي (مرجع: ${cleanRef || '—'})`);
+        await window.ph53_logAdminAction('approve_withdrawal', reqId, `اعتماد سحب أرباح بمبلغ ${fmtAmt} (مرجع: ${cleanRef || '—'})`);
       }
       if (targetUid && typeof window.saveNotificationToFirestore === 'function') {
         await window.saveNotificationToFirestore(targetUid, {
           title: '✅ تم تحويل وصرف أرباحك',
-          body: `تم اعتماد طلب السحب بمبلغ ${amt.toLocaleString('ar-YE')} ر.ي وتحويله لحسابك.${cleanRef ? ' مرجع الحوالة: ' + cleanRef : ''}`,
+          body: `تم اعتماد طلب السحب بمبلغ ${fmtAmt} وتحويله لحسابك.${cleanRef ? ' مرجع الحوالة: ' + cleanRef : ''}`,
           type: 'withdrawal_approved',
           icon: '💸'
         });
       }
 
-      _toast(`✅ تم اعتماد وصرف مبلغ ${amt.toLocaleString('ar-YE')} ر.ي بنجاح`, 'success');
+      _toast(`✅ تم اعتماد وصرف مبلغ ${fmtAmt} بنجاح`, 'success');
       if (typeof window.closeModal === 'function') window.closeModal();
       if (typeof window.loadAllData === 'function') await window.loadAllData();
       if (typeof window.render === 'function') await window.render();
@@ -507,14 +627,16 @@
     }
   }
 
-  /** رفض طلب السحب وإرجاع المبلغ المحجوز لمحفظة الشريك */
+  /** رفض طلب السحب وإرجاع المبلغ المحجوز لمحفظة الشريك بنفس العملة */
   async function rejectWithdrawal(reqId, reason) {
     const cleanReason = String(reason || '').trim() || 'رفض إداري لطلب السحب';
     const adminName = window.State?.currentUser?.name || window.State?.currentUser?.email || 'الإدارة';
     const nowIso = new Date().toISOString();
+    const _ce = window.CurrencyEngine;
+    const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
 
     try {
-      let targetUid = '', amt = 0;
+      let targetUid = '', amt = 0, cur = baseCode;
       await window.db.runTransaction(async tx => {
         const wrRef = window.db.collection('withdrawal_requests').doc(reqId);
         const wrSnap = await tx.get(wrRef);
@@ -524,19 +646,33 @@
 
         targetUid = req.userId;
         amt = Number(req.amount || 0);
+        cur = _ce ? _ce.normalizeCurrencyCode(req.currency || baseCode) : baseCode;
         const wRef = window.db.collection('wallets').doc(targetUid);
         const wSnap = await tx.get(wRef);
         const wData = wSnap.exists ? wSnap.data() : { balance: 0, heldBalance: 0 };
+        const balances = { ...(wData.balances || {}) };
+        const heldBalances = { ...(wData.heldBalances || {}) };
+        if (balances[baseCode] === undefined) balances[baseCode] = _round2(Number(wData.balance || 0));
+        if (heldBalances[baseCode] === undefined && Number(wData.heldBalance || 0) > 0) heldBalances[baseCode] = _round2(Number(wData.heldBalance || 0));
 
         if (req.balanceHeld) {
-          const curBal = Number(wData.balance || 0);
+          const curBal = Number(balances[cur] || 0);
           const nextBal = _round2(curBal + amt);
-          const nextHeld = Math.max(0, _round2(Number(wData.heldBalance || 0) - amt));
-          tx.set(wRef, { balance: nextBal, heldBalance: nextHeld, updatedAt: nowIso }, { merge: true });
+          const nextHeld = Math.max(0, _round2(Number(heldBalances[cur] || 0) - amt));
+          balances[cur] = nextBal;
+          heldBalances[cur] = nextHeld;
+          tx.set(wRef, {
+            balance: Number(balances[baseCode] || 0),
+            balances,
+            heldBalance: Number(heldBalances[baseCode] || 0),
+            heldBalances,
+            updatedAt: nowIso
+          }, { merge: true });
           const txRef = window.db.collection('transactions').doc();
           tx.set(txRef, {
             uid: targetUid,
             type: 'credit',
+            currency: cur,
             amount: amt,
             balanceBefore: curBal,
             balanceAfter: nextBal,
@@ -553,13 +689,14 @@
         });
       });
 
+      const fmtAmt = _ce ? _ce.formatAmount(amt, cur) : `${amt.toLocaleString('ar-YE')} ر.ي`;
       if (typeof window.ph53_logAdminAction === 'function') {
-        await window.ph53_logAdminAction('reject_withdrawal', reqId, `رفض سحب ${amt} ر.ي — السبب: ${cleanReason}`);
+        await window.ph53_logAdminAction('reject_withdrawal', reqId, `رفض سحب ${fmtAmt} — السبب: ${cleanReason}`);
       }
       if (targetUid && typeof window.saveNotificationToFirestore === 'function') {
         await window.saveNotificationToFirestore(targetUid, {
           title: '❌ تم رفض طلب السحب وإرجاع الرصيد للمحفظة',
-          body: `طلب السحب بمبلغ ${amt.toLocaleString('ar-YE')} ر.ي مرفوض. السبب: ${cleanReason}`,
+          body: `طلب السحب بمبلغ ${fmtAmt} مرفوض. السبب: ${cleanReason}`,
           type: 'withdrawal_rejected',
           icon: '❌'
         });
@@ -576,10 +713,14 @@
     }
   }
 
-  /** توريد / تسوية عُهدة الكاش (COD) من المندوب للإدارة */
-  async function settleDriverCodRemittance(driverId, amount, refNo, note) {
+  /** توريد / تسوية عُهدة الكاش (COD) من المندوب للإدارة (متعدد العملات) */
+  async function settleDriverCodRemittance(driverId, amount, refNo, note, currency = null) {
     const amt = _round2(Number(amount || 0));
     if (!driverId || amt <= 0) { _toast('أدخل مبلغ توريد صحيح أكبر من صفر', 'error'); return false; }
+    const _ce = window.CurrencyEngine;
+    const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
+    const cur = _ce ? _ce.normalizeCurrencyCode(currency || baseCode) : 'YER_NEW';
+    const fmt = (v) => _ce ? _ce.formatAmount(v, cur) : `${Number(v || 0).toLocaleString('ar-YE')} ر.ي`;
     const adminName = window.State?.currentUser?.name || window.State?.currentUser?.email || 'الإدارة';
     const nowIso = new Date().toISOString();
 
@@ -589,19 +730,35 @@
         const wRef = window.db.collection('wallets').doc(driverId);
         const wSnap = await tx.get(wRef);
         const wData = wSnap.exists ? wSnap.data() : { balance: 0, codOwed: 0 };
-        const curCod = Number(wData.codOwed || 0);
+        const balances = { ...(wData.balances || {}) };
+        const codByCur = { ...(wData.codOwedByCurrency || {}) };
+        if (balances[baseCode] === undefined) balances[baseCode] = _round2(Number(wData.balance || 0));
+        if (codByCur[baseCode] === undefined && Number(wData.codOwed || 0) > 0) codByCur[baseCode] = _round2(Number(wData.codOwed || 0));
+
+        const curCod = Number(codByCur[cur] || 0);
         const paid = Math.min(amt, Math.max(0, curCod));
         remainingCod = Math.max(0, _round2(curCod - paid));
         const extraToWallet = _round2(amt - paid);
-        const curBal = Number(wData.balance || 0);
+        const curBal = Number(balances[cur] || 0);
         const nextBal = _round2(curBal + extraToWallet);
 
-        tx.set(wRef, { codOwed: remainingCod, balance: nextBal, uid: driverId, updatedAt: nowIso }, { merge: true });
+        balances[cur] = nextBal;
+        codByCur[cur] = remainingCod;
+
+        tx.set(wRef, {
+          codOwed: Number(codByCur[baseCode] || 0),
+          codOwedByCurrency: codByCur,
+          balance: Number(balances[baseCode] || 0),
+          balances,
+          uid: driverId,
+          updatedAt: nowIso
+        }, { merge: true });
 
         const lRef = window.db.collection('ledger_entries').doc();
         tx.set(lRef, {
           entryType: 'cod_remittance',
           status: 'settled',
+          currency: cur,
           driverId,
           amount: amt,
           codReduced: paid,
@@ -615,18 +772,18 @@
       });
 
       if (typeof window.ph53_logAdminAction === 'function') {
-        await window.ph53_logAdminAction('cod_remittance', driverId, `توريد عهدة كاش بمبلغ ${amt} ر.ي (المتبقي: ${remainingCod} ر)`);
+        await window.ph53_logAdminAction('cod_remittance', driverId, `توريد عهدة كاش بمبلغ ${fmt(amt)} (المتبقي: ${fmt(remainingCod)})`);
       }
       if (typeof window.saveNotificationToFirestore === 'function') {
         await window.saveNotificationToFirestore(driverId, {
           title: '💵 تم استلام توريد الكاش (COD)',
-          body: `تم قيد مبلغ ${amt.toLocaleString('ar-YE')} ر.ي كمُورّد من عهدتك النقدية. المتبقي عليك: ${remainingCod.toLocaleString('ar-YE')} ر.ي.`,
+          body: `تم قيد مبلغ ${fmt(amt)} كمُورّد من عهدتك النقدية. المتبقي عليك: ${fmt(remainingCod)}.`,
           type: 'cod_remittance',
           icon: '💵'
         });
       }
 
-      _toast(`✅ تم تسجيل توريد ${amt.toLocaleString('ar-YE')} ر.ي (المتبقي على المندوب: ${remainingCod.toLocaleString('ar-YE')} ر.ي)`, 'success');
+      _toast(`✅ تم تسجيل توريد ${fmt(amt)} (المتبقي على المندوب: ${fmt(remainingCod)})`, 'success');
       if (typeof window.closeModal === 'function') window.closeModal();
       if (typeof window.loadAllData === 'function') await window.loadAllData();
       if (typeof window.render === 'function') await window.render();
@@ -775,10 +932,12 @@
             <tbody>${wrs.map(w => {
               const stBadge = w.status === 'pending' ? 'badge-gold' : w.status === 'approved' ? 'badge-teal' : 'badge-rose';
               const stLabel = w.status === 'pending' ? '⏳ معلق' : w.status === 'approved' ? '✅ مصروف' : '❌ مرفوض';
+              const wCur = window.CurrencyEngine ? window.CurrencyEngine.normalizeCurrencyCode(w.currency || 'YER_NEW') : 'YER_NEW';
+              const wAmtFmt = window.CurrencyEngine ? window.CurrencyEngine.formatAmount(w.amount || 0, wCur) : `${Number(w.amount || 0).toLocaleString('ar-YE')} ر.ي`;
               return `<tr>
                 <td style="font-weight:700">${_esc(w.userName || w.userId)}</td>
                 <td><span class="badge badge-purple">${w.userRole === 'driver' ? 'مندوب' : 'مزود'}</span></td>
-                <td style="font-weight:800;color:#10b981">${Number(w.amount || 0).toLocaleString('ar-YE')} ر.ي</td>
+                <td style="font-weight:800;color:#10b981">${_esc(wAmtFmt)}</td>
                 <td style="font-size:12px">
                   <div>${w.method === 'bank' ? '🏦 تحويل بنكي' : '💵 كاش'}</div>
                   <div style="color:var(--text-muted)">${_esc(w.bankDetails || '—')}</div>
@@ -787,7 +946,7 @@
                 <td><span class="badge ${stBadge}">${stLabel}</span></td>
                 <td>${w.status === 'pending' ? `
                   <div style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn btn-sm btn-success" onclick="AccountingEngine.openApproveWithdrawalModal('${_escAttr(w.id)}','${_escAttr(w.userName || '')}',${Number(w.amount || 0)})">✅ صرف</button>
+                    <button class="btn btn-sm btn-success" onclick="AccountingEngine.openApproveWithdrawalModal('${_escAttr(w.id)}','${_escAttr(w.userName || '')}',${Number(w.amount || 0)},'${_escAttr(wCur)}')">✅ صرف</button>
                     <button class="btn btn-sm btn-danger" onclick="AccountingEngine.openRejectWithdrawalModal('${_escAttr(w.id)}')">❌ رفض</button>
                   </div>` : `<span style="font-size:11px;color:var(--text-muted)">${_esc(w.reviewedBy || '—')}</span>`}
                 </td>
@@ -845,10 +1004,11 @@
     `;
   }
 
-  function openApproveWithdrawalModal(reqId, userName, amount) {
+  function openApproveWithdrawalModal(reqId, userName, amount, currency = 'YER_NEW') {
+    const amtTxt = window.CurrencyEngine ? window.CurrencyEngine.formatAmount(amount, currency) : `${Number(amount).toLocaleString('ar-YE')} ر.ي`;
     window.openModal(`
       <div class="modal-header"><h2 class="modal-title">✅ تأكيد وصرف طلب السحب</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
-      <div style="margin-bottom:14px;font-size:14px">صرف مبلغ <strong style="color:#10b981">${Number(amount).toLocaleString('ar-YE')} ر.ي</strong> للشريك <strong>${_esc(userName)}</strong></div>
+      <div style="margin-bottom:14px;font-size:14px">صرف مبلغ <strong style="color:#10b981">${_esc(amtTxt)}</strong> للشريك <strong>${_esc(userName)}</strong></div>
       <div class="form-group"><label class="form-label">رقم مرجع الحوالة البنكية / الإيصال (اختياري)</label><input class="form-control" id="wd-app-ref" placeholder="مثال: TRF-99812"></div>
       <button class="btn btn-success btn-block" onclick="AccountingEngine.approveWithdrawal('${_escAttr(reqId)}', document.getElementById('wd-app-ref').value)">✅ اعتماد وإثبات الصرف</button>
     `);
@@ -861,13 +1021,19 @@
     `);
   }
   function openCodRemittanceModal(driverId, driverName, currentOwed) {
+    const _ce = window.CurrencyEngine;
     window.openModal(`
       <div class="modal-header"><h2 class="modal-title">💵 توريد عُهدة كاش (COD)</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
-      <div style="margin-bottom:12px;font-size:13px">المندوب: <strong>${_esc(driverName)}</strong> — العُهدة الحالية: <strong style="color:#f97316">${Number(currentOwed).toLocaleString('ar-YE')} ر.ي</strong></div>
-      <div class="form-group"><label class="form-label">المبلغ المورّد (ر.ي) *</label><input class="form-control" id="cod-rem-amt" type="number" min="1" value="${Number(currentOwed || 0)}"></div>
+      <div style="margin-bottom:12px;font-size:13px">المندوب: <strong>${_esc(driverName)}</strong> — العُهدة الحالية (أساسي): <strong style="color:#f97316">${Number(currentOwed).toLocaleString('ar-YE')} ر.ي جديد</strong></div>
+      <div class="form-group"><label class="form-label">💱 العملة</label>
+        <select class="form-control" id="cod-rem-cur">
+          ${_ce ? _ce.renderCurrencyOptions('YER_NEW', { forAdmin: true }) : `<option value="YER_NEW">🇾🇪 ريال يمني جديد</option>`}
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">المبلغ المورّد *</label><input class="form-control" id="cod-rem-amt" type="number" min="0.01" step="any" value="${Number(currentOwed || 0)}"></div>
       <div class="form-group"><label class="form-label">مرجع السند / الحوالة</label><input class="form-control" id="cod-rem-ref" placeholder="رقم السند أو الحوالة"></div>
       <div class="form-group"><label class="form-label">ملاحظة</label><input class="form-control" id="cod-rem-note" placeholder="استلام نقدي بالإدارة..."></div>
-      <button class="btn btn-primary btn-block" onclick="AccountingEngine.settleDriverCodRemittance('${_escAttr(driverId)}', document.getElementById('cod-rem-amt').value, document.getElementById('cod-rem-ref').value, document.getElementById('cod-rem-note').value)">✅ تسجيل التوريد</button>
+      <button class="btn btn-primary btn-block" onclick="AccountingEngine.settleDriverCodRemittance('${_escAttr(driverId)}', document.getElementById('cod-rem-amt').value, document.getElementById('cod-rem-ref').value, document.getElementById('cod-rem-note').value, document.getElementById('cod-rem-cur').value)">✅ تسجيل التوريد</button>
     `);
   }
   function openRecordExpenseModal() {

@@ -52,7 +52,7 @@
 
   function fmtAmount(val) {
     if (!val && val !== 0) return '';
-    return `${Number(val).toLocaleString('ar')} ﷼`;
+    return window.CurrencyEngine ? window.CurrencyEngine.formatAmount(Number(val), 'YER_NEW') : `${Number(val).toLocaleString('ar')} ر.ي جديد`;
   }
 
   /* ── صوت تنبيه المدير ──────────────────────────── */

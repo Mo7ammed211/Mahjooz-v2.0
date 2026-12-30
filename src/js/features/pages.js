@@ -1,6 +1,156 @@
 // ═══════════════════════════════════════════
 //  محجوز v2.0 — Customer Pages
 // ═══════════════════════════════════════════
+if (typeof registerI18N === 'function') {
+  registerI18N({
+    ar: {
+      pg_hero_title: 'محجوز .. عالمك بين يديك',
+      pg_hero_desc: 'ابحث عن أقرب الفنادق، الخدمات المهنية، المتاجر، والصيدليات بضغطة زر. ماذا تحتاج اليوم؟',
+      pg_search_ph: 'ابحث عن خدمة، متجر، أو رقم صنف (#SKU)...',
+      pg_search_btn: 'بحث 🔍',
+      pg_main_sections: '🏠 الأقسام الرئيسية',
+      pg_hidden_badge: '🙈 مخفي',
+      pg_maint_badge: '🔧 صيانة',
+      pg_hub_bookings_t: 'الحجوزات',
+      pg_hub_bookings_d: 'فنادق، سيارات، رحلات، أطباء، أعراس وأكثر',
+      pg_hub_services_t: 'الخدمات المهنية',
+      pg_hub_services_d: 'كهربائي، سباك، نجار، مصور، محامي وأكثر',
+      pg_hub_stores_t: 'المتاجر والصيدليات',
+      pg_hub_stores_d: 'صيدليات ومنتجات طبية مع توصيل',
+      pg_hub_offers_t: 'العروض والخصومات',
+      pg_hub_offers_d: 'أفضل العروض من جميع الأقسام في مكان واحد',
+      pg_cat_count_suffix: 'تصنيف',
+      pg_store_avail_suffix: 'متجر متاح',
+      pg_offer_badge_suffix: 'عرض',
+      pg_active_offer_suffix: 'عرض نشط',
+      pg_follow_offers: 'تابع أحدث العروض',
+      pg_featured_services: '⭐ أبرز الخدمات',
+      pg_ad_featured: '⚡ إعلان مميز',
+      pg_ad_sponsored: '⚡ إعلان ممول',
+      pg_ad_partner: 'شريك محجوز المعتمد',
+      pg_ad_special_offer: '🎁 عرض خاص',
+      pg_ad_featured_offer: '🔥 عرض مميز',
+      pg_ad_order_now: '🛒 اطلب الآن',
+      pg_ad_order: '🛒 اطلب',
+      pg_ad_book: '🛒 احجز',
+      pg_ad_details: '🔗 تفاصيل',
+      pg_ad_view_details: '🔗 عرض التفاصيل',
+      pg_ad_skip_in: 'تخطي الإعلان',
+      pg_ad_skip: 'تخطي ✕',
+      pg_showing_services_for: 'تعرض خدمات:',
+      pg_showing_all_regions: 'تعرض',
+      pg_all_regions: 'جميع المناطق',
+      pg_share_region_title: 'مشاركة المنطقة/الفرع',
+      pg_back_arrow: '→ رجوع',
+      pg_search_results_title: '🔍 نتائج البحث',
+      pg_search_for: 'نتائج البحث عن:',
+      pg_search_found_pre: '— وُجد',
+      pg_search_found_post: 'نتيجة',
+      pg_search_enter_prompt: 'أدخل كلمة بحث أو رقم صنف للبدء',
+      pg_search_res_ph: 'ابحث عن خدمة أو رقم صنف (#SKU)...',
+      pg_search_empty_title: 'ابدأ بكتابة اسم أو رقم الصنف للبحث في جميع الأقسام',
+      pg_search_no_match: 'لا توجد نتائج مطابقة لـ',
+      pg_search_try_diff: 'جرّب كلمة بحث مختلفة أو رقم الصنف مباشرة',
+      pg_type_svc: 'حجز/خدمة',
+      pg_type_rental: 'تأجير',
+      pg_type_store: 'منتج متجر',
+      pg_grp_bookings: '📅 الحجوزات والخدمات',
+      pg_grp_rental: '🏷️ منتجات التأجير',
+      pg_grp_store: '🛍️ منتجات المتاجر',
+      pg_price_on_contact: 'السعر عند التواصل',
+      pg_price_after_inspect: 'السعر بعد المعاينة',
+      pg_starts_from: 'يبدأ من',
+      pg_discount_pct: 'خصم',
+      pg_sec_bookings: '📅 الحجوزات',
+      pg_sec_services: '🔧 الخدمات المهنية',
+      pg_sec_professions: '🛠️ نظام المهن',
+      pg_sec_stores: '🏪 المتاجر',
+      pg_no_cats: 'لا توجد تصنيفات بعد',
+      pg_cat_not_found: 'التصنيف غير موجود',
+      pg_cat_unavail: 'التصنيف المطلوب غير متوفر حالياً',
+      pg_browse_subcats: 'تصفح الأقسام الفرعية المتاحة',
+      pg_no_services: 'لا توجد خدمات بعد',
+      pg_store_unit: 'متجر',
+      pg_service_unit: 'خدمة',
+      pg_services_avail_unit: 'خدمة متاحة',
+      pg_in_region: 'في',
+      pg_search_simple_ph: 'ابحث...',
+    },
+    en: {
+      pg_hero_title: 'MAHJOOZ .. Your World in Your Hands',
+      pg_hero_desc: 'Find the nearest hotels, professional services, stores, and pharmacies in one tap. What do you need today?',
+      pg_search_ph: 'Search for a service, store, or SKU (#SKU)...',
+      pg_search_btn: 'Search 🔍',
+      pg_main_sections: '🏠 Main Categories',
+      pg_hidden_badge: '🙈 Hidden',
+      pg_maint_badge: '🔧 Maintenance',
+      pg_hub_bookings_t: 'Bookings',
+      pg_hub_bookings_d: 'Hotels, cars, trips, doctors, weddings & more',
+      pg_hub_services_t: 'Professional Services',
+      pg_hub_services_d: 'Electrician, plumber, carpenter, photographer & more',
+      pg_hub_stores_t: 'Stores & Pharmacies',
+      pg_hub_stores_d: 'Pharmacies and medical products with delivery',
+      pg_hub_offers_t: 'Offers & Deals',
+      pg_hub_offers_d: 'Best deals across all categories in one place',
+      pg_cat_count_suffix: 'categories',
+      pg_store_avail_suffix: 'stores available',
+      pg_offer_badge_suffix: 'deals',
+      pg_active_offer_suffix: 'active deals',
+      pg_follow_offers: 'Check latest offers',
+      pg_featured_services: '⭐ Featured Services',
+      pg_ad_featured: '⚡ Featured Ad',
+      pg_ad_sponsored: '⚡ Sponsored',
+      pg_ad_partner: 'Verified MAHJOOZ Partner',
+      pg_ad_special_offer: '🎁 Special Offer',
+      pg_ad_featured_offer: '🔥 Featured Offer',
+      pg_ad_order_now: '🛒 Order Now',
+      pg_ad_order: '🛒 Order',
+      pg_ad_book: '🛒 Book',
+      pg_ad_details: '🔗 Details',
+      pg_ad_view_details: '🔗 View Details',
+      pg_ad_skip_in: 'Skip ad',
+      pg_ad_skip: 'Skip ✕',
+      pg_showing_services_for: 'Showing services in:',
+      pg_showing_all_regions: 'Showing',
+      pg_all_regions: 'all regions',
+      pg_share_region_title: 'Share region/branch',
+      pg_back_arrow: '← Back',
+      pg_search_results_title: '🔍 Search Results',
+      pg_search_for: 'Results for:',
+      pg_search_found_pre: '— found',
+      pg_search_found_post: 'results',
+      pg_search_enter_prompt: 'Enter a keyword or SKU to start searching',
+      pg_search_res_ph: 'Search for a service or SKU (#SKU)...',
+      pg_search_empty_title: 'Type a name or SKU to search across all sections',
+      pg_search_no_match: 'No matching results for',
+      pg_search_try_diff: 'Try a different keyword or enter the SKU directly',
+      pg_type_svc: 'Booking/Service',
+      pg_type_rental: 'Rental',
+      pg_type_store: 'Store Product',
+      pg_grp_bookings: '📅 Bookings & Services',
+      pg_grp_rental: '🏷️ Rental Products',
+      pg_grp_store: '🛍️ Store Products',
+      pg_price_on_contact: 'Price on request',
+      pg_price_after_inspect: 'Price after inspection',
+      pg_starts_from: 'From',
+      pg_discount_pct: 'OFF',
+      pg_sec_bookings: '📅 Bookings',
+      pg_sec_services: '🔧 Professional Services',
+      pg_sec_professions: '🛠️ Trades & Crafts',
+      pg_sec_stores: '🏪 Stores',
+      pg_no_cats: 'No categories yet',
+      pg_cat_not_found: 'Category not found',
+      pg_cat_unavail: 'The requested category is currently unavailable',
+      pg_browse_subcats: 'Browse available subcategories',
+      pg_no_services: 'No services yet',
+      pg_store_unit: 'stores',
+      pg_service_unit: 'services',
+      pg_services_avail_unit: 'services available',
+      pg_in_region: 'in',
+      pg_search_simple_ph: 'Search...',
+    },
+  });
+}
 // ─── Wallet Display Helper ───────────────
 async function loadWalletForUser(uid) {
   try {
@@ -60,20 +210,20 @@ function renderHome() {
     <!-- Premium Hero Section -->
     <div class="hero-banner" style="background: linear-gradient(135deg, rgba(139,92,246,0.1), rgba(139,92,246,0.05)); border-radius: 0 0 32px 32px; padding: 60px 20px; text-align: center; margin-bottom: 40px; margin-top: -40px; border-bottom: 1px solid var(--glass-border);">
       <div style="display:inline-flex;align-items:center;gap:10px;background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.28);padding:6px 16px 6px 10px;border-radius:99px;margin-bottom:18px;box-shadow:0 6px 20px rgba(139,92,246,0.18)">${typeof mahjoozBrandIcon==='function'?mahjoozBrandIcon(30, 8):''}<span style="font-weight:800;font-size:14px;color:var(--primary)">${typeof t==='function'?t('app_name'):'محجوز'}</span></div>
-      <h1 style="font-size: 42px; font-weight: 800; margin-bottom: 16px; background: linear-gradient(135deg, var(--primary), #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">محجوز .. عالمك بين يديك</h1>
-      <p style="color: var(--text-secondary); font-size: 18px; max-width: 600px; margin: 0 auto 32px; line-height: 1.6;">ابحث عن أقرب الفنادق، الخدمات المهنية، المتاجر، والصيدليات بضغطة زر. ماذا تحتاج اليوم؟</p>
+      <h1 style="font-size: 42px; font-weight: 800; margin-bottom: 16px; background: linear-gradient(135deg, var(--primary), #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">${t('pg_hero_title')}</h1>
+      <p style="color: var(--text-secondary); font-size: 18px; max-width: 600px; margin: 0 auto 32px; line-height: 1.6;">${t('pg_hero_desc')}</p>
       
       <div class="search-wrap" style="max-width: 600px; margin: 0 auto;">
         <div class="search-box" style="position: relative; display: flex; align-items: center; background: var(--bg-card); border-radius: 99px; border: 1px solid var(--glass-border); padding: 6px; box-shadow: var(--shadow-lg);">
-          <input class="search-input" id="global-search" placeholder="ابحث عن خدمة، متجر، أو رقم صنف (#SKU)..." style="border: none; background: transparent; padding: 12px 24px; flex: 1; outline: none; font-size: 16px; color: var(--text-main);" onkeydown="if(event.key==='Enter'){const q=this.value.trim();navigate('listing',{section:'all',q:q})}">
-          <button class="btn btn-primary" style="border-radius: 99px; padding: 12px 32px;" onclick="const q=document.getElementById('global-search').value.trim();navigate('listing',{section:'all',q:q})">بحث 🔍</button>
+          <input class="search-input" id="global-search" placeholder="${t('pg_search_ph')}" style="border: none; background: transparent; padding: 12px 24px; flex: 1; outline: none; font-size: 16px; color: var(--text-main);" onkeydown="if(event.key==='Enter'){const q=this.value.trim();navigate('listing',{section:'all',q:q})}">
+          <button class="btn btn-primary" style="border-radius: 99px; padding: 12px 32px;" onclick="const q=document.getElementById('global-search').value.trim();navigate('listing',{section:'all',q:q})">${t('pg_search_btn')}</button>
         </div>
       </div>
     </div>
     ${sliderAds.length ? renderAdsSlider(sliderAds) : ''}
     ${u?.role === 'customer' ? renderRegionBanner(_regionId, _regionObj) : ''}
     <div class="section-hub">
-      <div class="section-title">🏠 الأقسام الرئيسية</div>
+      <div class="section-title">${t('pg_main_sections')}</div>
       <div class="hub-grid">
         ${(()=>{
           const isAdmin = u?.role === 'admin';
@@ -84,9 +234,9 @@ function renderHome() {
             const maint   = !!sv.get(key + '_maint');
             if (!isAdmin && !visible) return '';
             const overlay = isAdmin && !visible
-              ? `<div class="sv-hub-badge sv-hub-badge-hidden">🙈 مخفي</div>` : '';
+              ? `<div class="sv-hub-badge sv-hub-badge-hidden">${t('pg_hidden_badge')}</div>` : '';
             const maintBadge = isAdmin && maint
-              ? `<div class="sv-hub-badge sv-hub-badge-maint">🔧 صيانة</div>` : '';
+              ? `<div class="sv-hub-badge sv-hub-badge-maint">${t('pg_maint_badge')}</div>` : '';
             const dimStyle = isAdmin && !visible ? 'opacity:0.45;filter:grayscale(0.5);' : '';
             return html.replace('class="hub-card"', `class="hub-card" style="position:relative;${dimStyle}"`) + overlay + maintBadge;
           };
@@ -96,30 +246,30 @@ function renderHome() {
           };
           return `
           ${_card('bookings', `<div class="hub-card" onclick="${_click('bookings','navigate(\'listing\',{section:\'bookings\'})')}">
-            <span class="hub-icon">📅</span><div class="hub-title">الحجوزات</div>
-            <div class="hub-desc">فنادق، سيارات، رحلات، أطباء، أعراس وأكثر</div>
-            <span class="badge badge-purple">${AppData.cats.filter(c=>c.section==='bookings' && !c.parentId).length} تصنيف</span>
+            <span class="hub-icon">📅</span><div class="hub-title">${t('pg_hub_bookings_t')}</div>
+            <div class="hub-desc">${t('pg_hub_bookings_d')}</div>
+            <span class="badge badge-purple">${AppData.cats.filter(c=>c.section==='bookings' && !c.parentId).length} ${t('pg_cat_count_suffix')}</span>
           </div>`)}
           ${_card('services', `<div class="hub-card" onclick="${_click('services','navigate(\'listing\',{section:\'services\'})')}">
-            <span class="hub-icon">🔧</span><div class="hub-title">الخدمات المهنية</div>
-            <div class="hub-desc">كهربائي، سباك، نجار، مصور، محامي وأكثر</div>
-            <span class="badge badge-teal">${AppData.cats.filter(c=>(c.section==='services'||c.section==='professions')&&!c.parentId).length} تصنيف</span>
+            <span class="hub-icon">🔧</span><div class="hub-title">${t('pg_hub_services_t')}</div>
+            <div class="hub-desc">${t('pg_hub_services_d')}</div>
+            <span class="badge badge-teal">${AppData.cats.filter(c=>(c.section==='services'||c.section==='professions')&&!c.parentId).length} ${t('pg_cat_count_suffix')}</span>
           </div>`)}
           ${_card('stores', `<div class="hub-card" onclick="${_click('stores','navigate(\'listing\',{section:\'stores\'})')}">
-            <span class="hub-icon">🏪</span><div class="hub-title">المتاجر والصيدليات</div>
-            <div class="hub-desc">صيدليات ومنتجات طبية مع توصيل</div>
-            <span class="badge badge-gold">${(AppData.stores||[]).length} متجر متاح</span>
+            <span class="hub-icon">🏪</span><div class="hub-title">${t('pg_hub_stores_t')}</div>
+            <div class="hub-desc">${t('pg_hub_stores_d')}</div>
+            <span class="badge badge-gold">${(AppData.stores||[]).length} ${t('pg_store_avail_suffix')}</span>
           </div>`)}
           ${(()=>{
             // بطاقة العروض تظهر دائماً للعميل، بغض النظر عن إعدادات sv
             const offersCount = (()=>{const now=new Date();return(AppData.offers||[]).filter(o=>o.active&&(!o.expiresAt||(o.expiresAt.toDate?o.expiresAt.toDate():new Date(o.expiresAt))>now)).length;})();
             const offersHtml = `<div class="hub-card hub-card-offers" onclick="${_click('offers','navigate(\'offers\')')}" style="position:relative;overflow:hidden">
               <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(239,68,68,0.08),rgba(245,158,11,0.06));border-radius:inherit;pointer-events:none"></div>
-              ${offersCount > 0 ? `<div style="position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#ef4444,#f59e0b);color:#fff;font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;z-index:2">🔥 ${offersCount} عرض</div>` : ''}
+              ${offersCount > 0 ? `<div style="position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#ef4444,#f59e0b);color:#fff;font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;z-index:2">🔥 ${offersCount} ${t('pg_offer_badge_suffix')}</div>` : ''}
               <span class="hub-icon">🏷️</span>
-              <div class="hub-title" style="color:#ef4444">العروض والخصومات</div>
-              <div class="hub-desc">أفضل العروض من جميع الأقسام في مكان واحد</div>
-              <span class="badge" style="background:linear-gradient(135deg,#ef4444,#f59e0b);color:#fff">${offersCount > 0 ? offersCount + ' عرض نشط' : 'تابع أحدث العروض'}</span>
+              <div class="hub-title" style="color:#ef4444">${t('pg_hub_offers_t')}</div>
+              <div class="hub-desc">${t('pg_hub_offers_d')}</div>
+              <span class="badge" style="background:linear-gradient(135deg,#ef4444,#f59e0b);color:#fff">${offersCount > 0 ? offersCount + ' ' + t('pg_active_offer_suffix') : t('pg_follow_offers')}</span>
             </div>`;
             // للمدير نستخدم _card لإظهار شارات الإخفاء والصيانة، للعميل تظهر دائماً
             if (isAdmin) return _card('offers', offersHtml);
@@ -133,7 +283,7 @@ function renderHome() {
 
     ${(!window.SV || window.SV.get('featured') !== false || u?.role === 'admin') && serviceCards.length ? `
     <div class="section-hub" style="padding-top:0">
-      <div class="section-title">⭐ أبرز الخدمات</div>
+      <div class="section-title">${t('pg_featured_services')}</div>
       <div class="service-grid">${serviceCards.join('')}</div>
     </div>` : ''}
   </div>`;
@@ -203,13 +353,13 @@ window.renderAdsSlider = function(ads) {
           ${a.imageBase64 ? `<img src="${a.imageBase64}" class="ad-img" alt="" loading="lazy">` : `<div class="ad-placeholder">📢</div>`}
           <div class="ad-gradient-overlay"></div>
           <div class="ad-content">
-            <span class="ad-chip">⚡ إعلان مميز</span>
+            <span class="ad-chip">${t('pg_ad_featured')}</span>
             <div class="ad-title">${escHtml(a.title)}</div>
             ${a.description ? `<div class="ad-desc">${escHtml(a.description)}</div>` : ''}
             ${(a.serviceId || a.targetUrl) ? `
             <div class="ad-btns" onclick="event.stopPropagation();">
-              ${a.serviceId ? `<button class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${a.id}'); bookService('${a.serviceId}')">🛒 اطلب الآن</button>` : ''}
-              ${a.targetUrl ? `<a href="${a.targetUrl}" target="_blank" class="btn btn-sm ad-btn-ghost" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${a.id}')">🔗 تفاصيل</a>` : ''}
+              ${a.serviceId ? `<button class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${a.id}'); bookService('${a.serviceId}')">${t('pg_ad_order_now')}</button>` : ''}
+              ${a.targetUrl ? `<a href="${a.targetUrl}" target="_blank" class="btn btn-sm ad-btn-ghost" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${a.id}')">${t('pg_ad_details')}</a>` : ''}
             </div>` : ''}
           </div>
         </div>`).join('')}
@@ -232,17 +382,17 @@ window.renderNativeAdCard = function(ad) {
   <div class="service-card native-ad-card" onclick="if(typeof ph27_openAdLightbox === 'function') ph27_openAdLightbox('${ad.id}')" style="cursor:pointer;position:relative;border-color:rgba(139,92,246,0.3)">
     <div class="service-cover">
       ${cover ? `<img src="${cover}" alt="${escAttr(ad.title)}">` : `<div class="service-cover-fallback">📢</div>`}
-      <span class="svc-badge open" style="background:var(--primary);color:#fff;position:absolute;top:10px;right:10px;z-index:5">⚡ إعلان ممول</span>
+      <span class="svc-badge open" style="background:var(--primary);color:#fff;position:absolute;top:10px;right:10px;z-index:5">${t('pg_ad_sponsored')}</span>
     </div>
     <div class="service-body">
       <div class="service-name">${escHtml(ad.title)}</div>
-      <div class="service-provider">شريك محجوز المعتمد</div>
+      <div class="service-provider">${t('pg_ad_partner')}</div>
       ${ad.description ? `<p class="service-desc" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escHtml(ad.description)}</p>` : ''}
       <div class="service-footer" style="margin-top:auto;padding-top:16px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;align-items:center" onclick="event.stopPropagation();">
         <div>
-          <div class="service-price" style="font-size:14px;color:var(--text-muted)">عرض مميز</div>
+          <div class="service-price" style="font-size:14px;color:var(--text-muted)">${t('pg_ad_featured')}</div>
         </div>
-        ${ad.targetUrl ? `<a class="btn btn-primary btn-sm" href="${ad.targetUrl}" target="_blank" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}');">🔗 تفاصيل</a>` : (ad.serviceId ? `<button class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}'); bookService('${ad.serviceId}')">🛒 اطلب</button>` : '')}
+        ${ad.targetUrl ? `<a class="btn btn-primary btn-sm" href="${ad.targetUrl}" target="_blank" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}');">${t('pg_ad_details')}</a>` : (ad.serviceId ? `<button class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}'); bookService('${ad.serviceId}')">${t('pg_ad_order')}</button>` : '')}
       </div>
     </div>
   </div>`;
@@ -268,12 +418,12 @@ window.renderStaticBanners = function(banners) {
           : `<div class="static-ad-thumb-fallback">📢</div>`}
       </div>
       <div class="static-ad-body">
-        <span class="static-ad-badge">🎁 عرض خاص</span>
+        <span class="static-ad-badge">${t('pg_ad_special_offer')}</span>
         <div class="static-ad-title">${escHtml(b.title)}</div>
         ${b.description ? `<div class="static-ad-desc">${escHtml(b.description)}</div>` : ''}
         ${(b.targetUrl || b.serviceId) ? `
         <div class="static-ad-action" onclick="event.stopPropagation();">
-          ${b.targetUrl ? `<a href="${b.targetUrl}" target="_blank" class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${b.id}');">🔗 تفاصيل</a>` : `<button class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${b.id}'); bookService('${b.serviceId}')">🛒 احجز</button>`}
+          ${b.targetUrl ? `<a href="${b.targetUrl}" target="_blank" class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${b.id}');">${t('pg_ad_details')}</a>` : `<button class="btn btn-primary btn-sm" onclick="if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${b.id}'); bookService('${b.serviceId}')">${t('pg_ad_book')}</button>`}
         </div>` : ''}
       </div>
       <div class="static-ad-arrow">›</div>
@@ -318,13 +468,13 @@ window.showAdPopupModal = function(ad) {
       ${ad.imageBase64 ? `<img src="${ad.imageBase64}" class="ad-popup-img" alt="${ad.title}">` : `<div class="ad-popup-placeholder">📢</div>`}
     </div>
     <div class="ad-popup-body">
-      <div class="ad-popup-badge">🔥 عرض مميز</div>
+      <div class="ad-popup-badge">${t('pg_ad_featured_offer')}</div>
       <h2 class="ad-popup-title">${escHtml(ad.title)}</h2>
       <p class="ad-popup-desc">${escHtml(ad.description || '')}</p>
       <div class="ad-popup-actions" onclick="event.stopPropagation();">
-        ${ad.serviceId ? `<button class="btn btn-primary" onclick="closeModal(); if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}'); bookService('${ad.serviceId}')">🛒 اطلب الآن</button>` : ''}
-        ${ad.targetUrl ? `<a href="${ad.targetUrl}" target="_blank" class="btn btn-primary" onclick="closeModal(); if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}');">🔗 عرض التفاصيل</a>` : ''}
-        <button class="btn btn-secondary" onclick="closeModal()">إغلاق</button>
+        ${ad.serviceId ? `<button class="btn btn-primary" onclick="closeModal(); if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}'); bookService('${ad.serviceId}')">${t('pg_ad_order_now')}</button>` : ''}
+        ${ad.targetUrl ? `<a href="${ad.targetUrl}" target="_blank" class="btn btn-primary" onclick="closeModal(); if(typeof ph27_trackAdClick === 'function') ph27_trackAdClick('${ad.id}');">${t('pg_ad_view_details')}</a>` : ''}
+        <button class="btn btn-secondary" onclick="closeModal()">${t('close')}</button>
       </div>
     </div>
   </div>`;
@@ -403,19 +553,19 @@ function renderRegionBanner(regionId, regionObj) {
         <span>📍</span>
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;align-items:center;gap:6px">
           ${regionObj
-            ? `تعرض خدمات: <strong style="color:var(--primary)">${escHtml(regionObj.name)}</strong>`
-            : 'تعرض <strong style="color:var(--primary)">جميع المناطق</strong>'}
+            ? `${t('pg_showing_services_for')} <strong style="color:var(--primary)">${escHtml(regionObj.name)}</strong>`
+            : `${t('pg_showing_all_regions')} <strong style="color:var(--primary)">${t('pg_all_regions')}</strong>`}
           ${regionObj ? `
-            <button class="btn-share" onclick="event.stopPropagation();ph34_shareItem('region', '${regionObj.id}')" title="مشاركة المنطقة/الفرع" style="padding: 2px 8px; font-size: 11px; height: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; border: 1px solid var(--glass-border); background: var(--bg-secondary); cursor: pointer; color: var(--text-secondary)">
+            <button class="btn-share" onclick="event.stopPropagation();ph34_shareItem('region', '${regionObj.id}')" title="${t('pg_share_region_title')}" style="padding: 2px 8px; font-size: 11px; height: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; border: 1px solid var(--glass-border); background: var(--bg-secondary); cursor: pointer; color: var(--text-secondary)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:10px;height:10px;"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
-              <span>مشاركة</span>
+              <span>${t('share')}</span>
             </button>
           ` : ''}
         </span>
       </div>
       <button class="btn btn-sm btn-secondary" onclick="ph9_showRegionPicker && ph9_showRegionPicker()"
               style="border-radius:99px;font-size:13px;white-space:nowrap;flex-shrink:0">
-        🗺️ تغيير المنطقة
+        🗺️ ${t('nav_change_region')}
       </button>
     </div>`;
 }
@@ -446,7 +596,7 @@ function renderListing() {
 
     const renderResultCard = (item, type) => {
       const icons = { svc: '📅', rental: '🚗', store: '🛍️' };
-      const labels = { svc: 'حجز/خدمة', rental: 'تأجير', store: 'منتج متجر' };
+      const labels = { svc: t('pg_type_svc'), rental: t('pg_type_rental'), store: t('pg_type_store') };
       const colors = { svc: '#8b5cf6', rental: '#f59e0b', store: '#10b981' };
       const icon = icons[type] || '🔷';
       const color = colors[type] || '#8b5cf6';
@@ -472,32 +622,32 @@ function renderListing() {
 
     return `<div id="app-content">
       <div class="page-header">
-        <button class="back-btn" onclick="navigate('home')">→ رجوع</button>
-        <h1>🔍 نتائج البحث${window.ui_helpBtn('home')}</h1>
-        <p style="color:var(--text-secondary);margin-top:4px">${q ? `نتائج البحث عن: <strong style="color:var(--primary)">${escHtml(q)}</strong> — وُجد <strong>${total}</strong> نتيجة` : 'أدخل كلمة بحث أو رقم صنف للبدء'}</p>
+        <button class="back-btn" onclick="navigate('home')">${t('pg_back_arrow')}</button>
+        <h1>${t('pg_search_results_title')}${window.ui_helpBtn('home')}</h1>
+        <p style="color:var(--text-secondary);margin-top:4px">${q ? `${t('pg_search_for')} <strong style="color:var(--primary)">${escHtml(q)}</strong> ${t('pg_search_found_pre')} <strong>${total}</strong> ${t('pg_search_found_post')}` : t('pg_search_enter_prompt')}</p>
       </div>
       <div class="search-wrap" style="margin-bottom:24px">
         <div class="search-box" style="position:relative;display:flex;align-items:center;background:var(--bg-card);border-radius:99px;border:1px solid var(--glass-border);padding:6px;box-shadow:var(--shadow-lg)">
-          <input class="search-input" id="global-search-results" placeholder="ابحث عن خدمة أو رقم صنف (#SKU)..." value="${escAttr(q)}" style="border:none;background:transparent;padding:10px 20px;flex:1;outline:none;font-size:15px;color:var(--text-main)" onkeydown="if(event.key==='Enter'){navigate('listing',{section:'all',q:this.value.trim()})}">
-          <button class="btn btn-primary" style="border-radius:99px;padding:10px 28px" onclick="navigate('listing',{section:'all',q:document.getElementById('global-search-results').value.trim()})">بحث 🔍</button>
+          <input class="search-input" id="global-search-results" placeholder="${t('pg_search_res_ph')}" value="${escAttr(q)}" style="border:none;background:transparent;padding:10px 20px;flex:1;outline:none;font-size:15px;color:var(--text-main)" onkeydown="if(event.key==='Enter'){navigate('listing',{section:'all',q:this.value.trim()})}">
+          <button class="btn btn-primary" style="border-radius:99px;padding:10px 28px" onclick="navigate('listing',{section:'all',q:document.getElementById('global-search-results').value.trim()})">${t('pg_search_btn')}</button>
         </div>
       </div>
-      ${!q ? `<div class="empty-state" style="padding:60px 0"><div class="empty-icon">🔍</div><div class="empty-title">ابدأ بكتابة اسم أو رقم الصنف للبحث في جميع الأقسام</div></div>` :
-        total === 0 ? `<div class="empty-state" style="padding:60px 0"><div class="empty-icon">😕</div><div class="empty-title">لا توجد نتائج مطابقة لـ "${escHtml(q)}"</div><div class="empty-desc">جرّب كلمة بحث مختلفة أو رقم الصنف مباشرة</div></div>` : `
+      ${!q ? `<div class="empty-state" style="padding:60px 0"><div class="empty-icon">🔍</div><div class="empty-title">${t('pg_search_empty_title')}</div></div>` :
+        total === 0 ? `<div class="empty-state" style="padding:60px 0"><div class="empty-icon">😕</div><div class="empty-title">${t('pg_search_no_match')} "${escHtml(q)}"</div><div class="empty-desc">${t('pg_search_try_diff')}</div></div>` : `
         <div style="display:grid;gap:12px">
           ${matchSvc.length ? `
           <div style="margin-bottom:8px">
-            <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">📅 الحجوزات والخدمات <span style="background:rgba(139,92,246,0.1);color:#8b5cf6;border-radius:99px;padding:2px 10px;font-size:12px">${matchSvc.length}</span></div>
+            <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">${t('pg_grp_bookings')} <span style="background:rgba(139,92,246,0.1);color:#8b5cf6;border-radius:99px;padding:2px 10px;font-size:12px">${matchSvc.length}</span></div>
             <div class="search-results-grid${matchSvc.length === 1 ? ' is-single' : ''}">${matchSvc.map(s => renderResultCard(s, 'svc')).join('')}</div>
           </div>` : ''}
           ${matchRental.length ? `
           <div style="margin-bottom:8px">
-            <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">🏷️ منتجات التأجير <span style="background:rgba(245,158,11,0.1);color:#f59e0b;border-radius:99px;padding:2px 10px;font-size:12px">${matchRental.length}</span></div>
+            <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">${t('pg_grp_rental')} <span style="background:rgba(245,158,11,0.1);color:#f59e0b;border-radius:99px;padding:2px 10px;font-size:12px">${matchRental.length}</span></div>
             <div class="search-results-grid${matchRental.length === 1 ? ' is-single' : ''}">${matchRental.map(p => renderResultCard(p, 'rental')).join('')}</div>
           </div>` : ''}
           ${matchStore.length ? `
           <div style="margin-bottom:8px">
-            <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">🛍️ منتجات المتاجر <span style="background:rgba(16,185,129,0.1);color:#10b981;border-radius:99px;padding:2px 10px;font-size:12px">${matchStore.length}</span></div>
+            <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px">${t('pg_grp_store')} <span style="background:rgba(16,185,129,0.1);color:#10b981;border-radius:99px;padding:2px 10px;font-size:12px">${matchStore.length}</span></div>
             <div class="search-results-grid${matchStore.length === 1 ? ' is-single' : ''}">${matchStore.map(p => renderResultCard(p, 'store')).join('')}</div>
           </div>` : ''}
         </div>`}
@@ -508,22 +658,22 @@ function renderListing() {
     if (typeof ph43_renderStoresList === 'function') return ph43_renderStoresList();
   }
 
-  const sLabels = { bookings:'📅 الحجوزات', services:'🔧 الخدمات المهنية', professions: '🛠️ نظام المهن', stores:'🏪 المتاجر' };
+  const sLabels = { bookings: t('pg_sec_bookings'), services: t('pg_sec_services'), professions: t('pg_sec_professions'), stores: t('pg_sec_stores') };
   if (!catId) {
     let cats = AppData.cats.filter(c => (c.section === section || (section === 'services' && c.section === 'professions') || (section === 'professions' && c.section === 'services')) && !c.parentId);
     
     return `<div id="app-content">
       <div class="page-header">
-        <button class="back-btn" onclick="navigate('home')">→ رجوع</button>
-        <h1>${sLabels[section]||'الخدمات'}${window.ui_helpBtn(section === 'bookings' ? 'listing_bookings' : (section === 'services' ? 'listing_services' : (section === 'professions' ? 'listing_professions' : (section === 'stores' ? 'listing_stores' : 'home'))))}</h1>
+        <button class="back-btn" onclick="navigate('home')">${t('pg_back_arrow')}</button>
+        <h1>${sLabels[section]||t('nav_services')}${window.ui_helpBtn(section === 'bookings' ? 'listing_bookings' : (section === 'services' ? 'listing_services' : (section === 'professions' ? 'listing_professions' : (section === 'stores' ? 'listing_stores' : 'home'))))}</h1>
       </div>
       ${cats.length ? `<div class="cat-grid">${cats.map(c=>`
         <div class="cat-card" onclick="navigate('listing',{section:'${section}',catId:'${c.id}'})">
           <span class="cat-icon">${c.icon||'📌'}</span>
           <div class="cat-name">${c.name}</div>
-          <div class="cat-count">${c.catType === 'rental' ? (AppData.rentalStores||[]).filter(s=>s.catId===c.id).length + ' متجر' : AppData.services.filter(s=>s.catId===c.id&&(typeof ph_matchesLocation==='function'?ph_matchesLocation(s,State.currentUser?.regionId,State.currentUser?.govId):(!State.currentUser?.regionId||!s.regionId||s.regionId===State.currentUser?.regionId))).length + ' خدمة'}</div>
+          <div class="cat-count">${c.catType === 'rental' ? (AppData.rentalStores||[]).filter(s=>s.catId===c.id).length + ' ' + t('pg_store_unit') : AppData.services.filter(s=>s.catId===c.id&&(typeof ph_matchesLocation==='function'?ph_matchesLocation(s,State.currentUser?.regionId,State.currentUser?.govId):(!State.currentUser?.regionId||!s.regionId||s.regionId===State.currentUser?.regionId))).length + ' ' + t('pg_service_unit')}</div>
         </div>`).join('')}</div>` :
-      `<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-title">لا توجد تصنيفات بعد</div></div>`}
+      `<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-title">${t('pg_no_cats')}</div></div>`}
     </div>`;
   }
   
@@ -531,10 +681,10 @@ function renderListing() {
   if (!cat) {
     return `<div id="app-content">
       <div class="page-header">
-        <button class="back-btn" onclick="navigate('listing',{section:'${section}'})">→ رجوع</button>
-        <h1>التصنيف غير موجود</h1>
+        <button class="back-btn" onclick="navigate('listing',{section:'${section}'})">${t('pg_back_arrow')}</button>
+        <h1>${t('pg_cat_not_found')}</h1>
       </div>
-      <div class="empty-state"><div class="empty-icon">📂</div><div class="empty-title">التصنيف المطلوب غير متوفر حالياً</div></div>
+      <div class="empty-state"><div class="empty-icon">📂</div><div class="empty-title">${t('pg_cat_unavail')}</div></div>
     </div>`;
   }
 
@@ -543,15 +693,15 @@ function renderListing() {
   if (subCats.length > 0) {
     return `<div id="app-content">
       <div class="page-header">
-        <button class="back-btn" onclick="navigate('listing',{section:'${section}'})">→ رجوع</button>
+        <button class="back-btn" onclick="navigate('listing',{section:'${section}'})">${t('pg_back_arrow')}</button>
         <h1>${cat.icon||''} ${cat.name}</h1>
-        <p style="color:var(--text-secondary);margin-top:4px">تصفح الأقسام الفرعية المتاحة</p>
+        <p style="color:var(--text-secondary);margin-top:4px">${t('pg_browse_subcats')}</p>
       </div>
       <div class="cat-grid">${subCats.map(sc=>`
         <div class="cat-card" onclick="navigate('listing',{section:'${section}',catId:'${sc.id}'})">
           <span class="cat-icon">${sc.icon||'📌'}</span>
           <div class="cat-name">${sc.name}</div>
-          <div class="cat-count">${sc.catType === 'rental' ? (AppData.rentalStores||[]).filter(s=>s.catId===sc.id).length + ' متجر' : AppData.services.filter(s=>s.catId===sc.id&&(typeof ph_matchesLocation==='function'?ph_matchesLocation(s,State.currentUser?.regionId,State.currentUser?.govId):(!State.currentUser?.regionId||!s.regionId||s.regionId===State.currentUser?.regionId))).length + ' خدمة'}</div>
+          <div class="cat-count">${sc.catType === 'rental' ? (AppData.rentalStores||[]).filter(s=>s.catId===sc.id).length + ' ' + t('pg_store_unit') : AppData.services.filter(s=>s.catId===sc.id&&(typeof ph_matchesLocation==='function'?ph_matchesLocation(s,State.currentUser?.regionId,State.currentUser?.govId):(!State.currentUser?.regionId||!s.regionId||s.regionId===State.currentUser?.regionId))).length + ' ' + t('pg_service_unit')}</div>
         </div>`).join('')}</div>
     </div>`;
   }
@@ -572,18 +722,18 @@ function renderListing() {
   const _listRegObj = (AppData.regions || []).find(r => r.id === _listRegId);
   return `<div id="app-content">
     <div class="page-header">
-      <button class="back-btn" onclick="navigate('listing',{section:'${section}'${cat.parentId ? `,catId:'${cat.parentId}'` : ''}})">→ رجوع</button>
+      <button class="back-btn" onclick="navigate('listing',{section:'${section}'${cat.parentId ? `,catId:'${cat.parentId}'` : ''}})">${t('pg_back_arrow')}</button>
       <h1>${cat.icon||''} ${cat.name}</h1>
-      <p style="color:var(--text-secondary);margin-top:4px">${svcs.length} خدمة متاحة${_listRegObj ? ` في <strong>${escHtml(_listRegObj.name)}</strong>` : ''}</p>
+      <p style="color:var(--text-secondary);margin-top:4px">${svcs.length} ${t('pg_services_avail_unit')}${_listRegObj ? ` ${t('pg_in_region')} <strong>${escHtml(_listRegObj.name)}</strong>` : ''}</p>
     </div>
     <div class="search-wrap">
       <div class="search-box">
-        <input class="search-input" id="svc-search" oninput="filterServices()" placeholder="ابحث...">
+        <input class="search-input" id="svc-search" oninput="filterServices()" placeholder="${t('pg_search_simple_ph')}">
         <span class="search-icon">🔍</span>
       </div>
     </div>
     <div class="service-grid" id="svc-grid">
-      ${svcs.length ? svcs.map(renderServiceCard).join('') : '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">لا توجد خدمات بعد</div></div>'}
+      ${svcs.length ? svcs.map(renderServiceCard).join('') : `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">${t('pg_no_services')}</div></div>`}
     </div>
   </div>`;
 }
@@ -622,12 +772,12 @@ function renderServiceCard(s) {
   const vSum = (hasTiers && window.VariantsEngine) ? window.VariantsEngine.getPriceSummary(s) : null;
 
   const defaultPriceHtml = window.VariantsEngine
-    ? window.VariantsEngine.renderCardPriceHtml(s, { emptyLabel: isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل' })
+    ? window.VariantsEngine.renderCardPriceHtml(s, { emptyLabel: isProf ? t('pg_price_after_inspect') : t('pg_price_on_contact') })
     : (hasTiers
-        ? `<div class="ph-price-block"><span class="ph-price-label">يبدأ من</span><span class="ph-price-num">${Math.min(...s.tiers.map(t => t.price || 0)).toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
+        ? `<div class="ph-price-block"><span class="ph-price-label">${t('pg_starts_from')}</span><span class="ph-price-num">${typeof fmtNum === 'function' ? fmtNum(Math.min(...s.tiers.map(t => t.price || 0))) : Math.min(...s.tiers.map(t => t.price || 0)).toLocaleString('ar-YE')}</span><span class="ph-price-cur">${t('sar')}</span></div>`
         : (s.price
-          ? `<div class="ph-price-block"><span class="ph-price-num">${s.price.toLocaleString('ar-YE')}</span><span class="ph-price-cur">ريال</span></div>`
-          : `<div class="ph-price-block ph-price-on-contact">${isProf ? 'السعر بعد المعاينة' : 'السعر عند التواصل'}</div>`));
+          ? `<div class="ph-price-block"><span class="ph-price-num">${typeof fmtNum === 'function' ? fmtNum(s.price) : s.price.toLocaleString('ar-YE')}</span><span class="ph-price-cur">${t('sar')}</span></div>`
+          : `<div class="ph-price-block ph-price-on-contact">${isProf ? t('pg_price_after_inspect') : t('pg_price_on_contact')}</div>`));
 
   // ── نظام التنبيهات وحالة التوفر (ph48) ──
   const alertBadgeHtml = typeof ph48_badgeHtml          === 'function' ? ph48_badgeHtml(s)           : '';
@@ -1024,6 +1174,9 @@ async function confirmBooking(svcId) {
 
 // ─── My Orders ────────────────────────────
 function renderMyOrders() {
+  if (window.RegionScopeEngine && typeof window.RegionScopeEngine.expireOverdueBankPreConfirmOrders === 'function') {
+    setTimeout(() => { try { window.RegionScopeEngine.expireOverdueBankPreConfirmOrders(); } catch(_) {} }, 600);
+  }
   const u = State.currentUser;
   const mergedOrders = typeof getAllOrdersMerged === 'function' ? getAllOrdersMerged() : (AppData.orders || []);
   const allMine = mergedOrders
@@ -1049,6 +1202,7 @@ function renderMyOrders() {
     pending_final_admin:           '🛡️ بانتظار الموافقة النهائية',
     pending_inspection:            '🛠️ بانتظار المعاينة',
     pending_agreement:             '📝 بانتظار الاتفاق',
+    awaiting_customer_zone_approval: '🚚 بانتظار موافقتك على منطقة التجهيز',
     awaiting_payment:              '💳 بانتظار الدفع',
     approved:                      '✅ تم القبول',
     provider_accepted:             '✅ تم الموافقة — بانتظار المندوب',
@@ -1082,6 +1236,7 @@ function renderMyOrders() {
     pending_final_admin:           'badge-gold',
     pending_inspection:            'badge-gold',
     pending_agreement:             'badge-purple',
+    awaiting_customer_zone_approval: 'badge-gold',
     awaiting_payment:              'badge-gold',
     approved:                      'badge-teal',
     provider_accepted:             'badge-gold',
@@ -1212,6 +1367,13 @@ function renderMyOrders() {
           ${(o.status==='pending_inspection' || o.status==='pending_agreement') ? `
             <button class="btn btn-primary btn-sm" onclick="ph_openProfessionAgreement('${o.id}')">📝 اتمام الاتفاق</button>
           `:''}
+          ${o.status==='awaiting_customer_zone_approval' ? `
+            <button class="btn btn-sm" style="background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;font-weight:800" onclick="window.RegionScopeEngine && RegionScopeEngine.openCustomerZoneApprovalModal('${o.id}')">🚚 راجع ووافق على مصدر التجهيز</button>
+          `:''}
+          ${(o.paymentStatus==='awaiting_transfer' && o.paymentDeadlineAt) ? (() => {
+            const minsLeft = Math.max(0, Math.ceil((new Date(o.paymentDeadlineAt).getTime() - Date.now()) / 60000));
+            return `<span class="badge ${minsLeft <= 10 ? 'badge-rose' : 'badge-gold'}" style="font-size:11px">⏱️ مهلة التحويل: ${minsLeft} دقيقة متبقية</span>`;
+          })() : ''}
           ${o.status==='awaiting_payment' ? `
             <button class="btn btn-success btn-sm" onclick="ph_payProfessionOrder('${o.id}')">💳 دفع الآن</button>
           `:''}
@@ -1271,43 +1433,95 @@ function showInvoice(orderId) {
     </div>`);
 }
 
-// ─── My Wallet ────────────────────────────
+// ─── My Wallet (Multi-Currency Sub-Wallets + Exchange) ────
 function renderMyWallet() {
   const u = State.currentUser;
-  const bal = AppData.wallets ? (AppData.wallets[u.uid]?.balance||0) : 0;
-  const txns = AppData.transactions.filter(t=>t.uid===u.uid).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,20);
-  const myReqs = AppData.rechargeReqs.filter(r=>r.userId===u.uid);
-  const pendingReq = myReqs.find(r=>r.status==='pending');
+  const _ce = window.CurrencyEngine;
+  const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
+  const walletDoc = AppData.wallets ? AppData.wallets[u.uid] : null;
+  const visibleCurrencies = _ce ? _ce.getUserVisibleCurrencies(walletDoc) : [{ code: 'YER_NEW', name: 'ريال يمني جديد', symbol: 'ر.ي جديد', flag: '🇾🇪', base: true, active: true }];
+  const totalBaseEst = _ce ? _ce.getTotalInBase(walletDoc) : Number(walletDoc?.balance || 0);
+  const bal = _ce ? _ce.getWalletBalance(walletDoc, baseCode) : Number(walletDoc?.balance || 0);
 
-  // Multi-currency conversions (YER base → YER / USD).
-  let currencyChips = '';
-  try {
-    if (typeof ph17_settings === 'function' && typeof ph17_convert === 'function') {
-      const cs = (ph17_settings().currencies || []).filter(c => !c.base);
-      currencyChips = cs.map(c => {
-        const v = ph17_convert(bal, c.code);
-        if (v == null) return '';
-        const txt = (Math.round(v*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
-        return `<span class="badge badge-teal" style="font-size:13px;padding:6px 10px;margin:2px">≈ ${txt} ${c.code}</span>`;
-      }).join('');
-    }
-  } catch(e) {}
+  const txFilter = State.walletTxCurrencyFilter || 'ALL';
+  const allTxns = (AppData.transactions || []).filter(t => t.uid === u.uid)
+    .sort((a, b) => {
+      const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
+      const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
+      return tb - ta;
+    });
+  const txns = allTxns.filter(t => {
+    if (txFilter === 'ALL') return true;
+    const tCur = _ce ? _ce.normalizeCurrencyCode(t.currency || baseCode) : 'YER_NEW';
+    return tCur === txFilter;
+  }).slice(0, 30);
+
+  const myReqs = (AppData.rechargeReqs || []).filter(r => r.userId === u.uid);
+  const pendingReqs = myReqs.filter(r => r.status === 'pending');
+
+  const canShowExchange = _ce && _ce.isExchangeVisible();
+  const isExchangeActive = _ce && _ce.isExchangeEnabled();
+
+  const currencyCardsHtml = visibleCurrencies.map(c => {
+    const cBal = _ce ? _ce.getWalletBalance(walletDoc, c.code) : bal;
+    const cHeld = _ce ? _ce.getWalletHeld(walletDoc, c.code) : 0;
+    const cFmt = _ce ? _ce.formatAmount(cBal, c.code) : `${cBal.toLocaleString('ar-YE')} ر.ي`;
+    const equivBase = (!c.base && cBal > 0 && _ce) ? _ce.convert(cBal, c.code, baseCode) : 0;
+    const statusBadge = c.hidden
+      ? `<span class="badge badge-gold" style="font-size:10px;padding:2px 6px">مخفية</span>`
+      : (!c.active ? `<span class="badge badge-rose" style="font-size:10px;padding:2px 6px">متوقفة</span>` : '');
+    return `
+      <div style="background:${c.base ? 'linear-gradient(135deg,rgba(16,185,129,0.16),rgba(5,150,105,0.06))' : 'var(--bg-card,rgba(255,255,255,0.03))'};border:1.5px solid ${c.base ? 'rgba(16,185,129,0.45)' : 'var(--border)'};border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;position:relative;transition:transform 0.2s">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:24px">${escHtml(c.flag || '🪙')}</span>
+            <div>
+              <div style="font-weight:800;font-size:14px">${escHtml(c.name)}</div>
+              <div style="font-size:11px;color:var(--text-muted);font-family:monospace">${escHtml(c.code)} ${c.base ? '· أساسية' : ''}</div>
+            </div>
+          </div>
+          ${statusBadge}
+        </div>
+        <div style="font-size:24px;font-weight:900;color:${cBal > 0 ? '#10b981' : 'var(--text-muted)'};margin-top:4px">${escHtml(cFmt)}</div>
+        ${cHeld > 0 ? `<div style="font-size:11px;color:#f59e0b">⏳ محجوز للسحب: ${escHtml(_ce.formatAmount(cHeld, c.code))}</div>` : ''}
+        ${equivBase > 0 ? `<div style="font-size:11px;color:var(--text-muted)">≈ ${Math.round(equivBase).toLocaleString('en-US')} ر.ي جديد (مرجعي)</div>` : ''}
+        <div style="display:flex;gap:6px;margin-top:auto;padding-top:6px">
+          ${c.active ? `<button class="btn btn-sm btn-primary" style="flex:1;font-size:11.5px" onclick="showRechargeModal('${escAttr(c.code)}')">➕ شحن</button>` : ''}
+          ${canShowExchange && isExchangeActive && c.active ? `<button class="btn btn-sm btn-secondary currency-exchange-btn" data-feature="currency_exchange" style="flex:1;font-size:11.5px" onclick="CurrencyEngine.openExchangeModal('${escAttr(c.code)}','${c.base ? 'SAR' : baseCode}')">💱 مصارفة</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
 
   return `<div id="app-content">
     <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
       <button class="back-btn" onclick="goBack('home')">→ رجوع</button>
-      <h1>💰 محفظتي — ${bal.toLocaleString('ar-YE')} ريال${window.ui_helpBtn('wallet')}</h1>
+      <h1>💰 محفظتي متعددة العملات${window.ui_helpBtn('wallet')}</h1>
       <button class="btn btn-secondary btn-sm" onclick="ph6_generateStatement && ph6_generateStatement(State.currentUser.uid||State.currentUser.id, 90)">📄 تحميل كشف PDF</button>
     </div>
-    <div class="wallet-card">
-      <div class="wallet-label">رصيدك الحالي</div>
-      <div class="wallet-balance">${bal.toLocaleString('ar-YE')} <span style="font-size:18px">ريال</span></div>
-      ${currencyChips ? `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${currencyChips}</div>` : ''}
-      ${pendingReq ? `<div style="margin-top:12px"><span class="badge badge-gold">⏳ يوجد طلب شحن قيد المراجعة (${pendingReq.amount} ريال)</span></div>` : ''}
-      <button class="btn btn-primary" style="margin-top:20px" onclick="showRechargeModal()" ${pendingReq?'disabled':''}>
-        ➕ شحن الرصيد
-      </button>
+
+    <!-- ملخص المحفظة المجمّع وأزرار الإجراءات السريعة -->
+    <div class="wallet-card" style="padding:22px">
+      <div class="wallet-label">إجمالي المحفظة التقديري (معادل بالريال اليمني الجديد)</div>
+      <div class="wallet-balance">≈ ${Math.round(totalBaseEst).toLocaleString('en-US')} <span style="font-size:16px">ر.ي جديد</span></div>
+      <div style="font-size:11.5px;color:rgba(255,255,255,0.75);margin-top:4px">لكل عملة رصيدها المستقل تماماً ولا تُخلط الأرصدة محاسبياً</div>
+      ${pendingReqs.length ? `<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${pendingReqs.map(pr => {
+        const pCur = _ce ? _ce.normalizeCurrencyCode(pr.currency || baseCode) : baseCode;
+        const pFmt = _ce ? _ce.formatAmount(pr.amount, pCur) : `${pr.amount} ريال`;
+        return `<span class="badge badge-gold">⏳ طلب شحن قيد المراجعة (${escHtml(pFmt)})</span>`;
+      }).join('')}</div>` : ''}
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
+        <button class="btn btn-primary" onclick="showRechargeModal()">➕ شحن رصيد</button>
+        ${canShowExchange ? (isExchangeActive
+          ? `<button class="btn btn-secondary currency-exchange-btn" data-feature="currency_exchange" style="background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.45);color:#fff" onclick="CurrencyEngine.openExchangeModal()">💱 مصارفة بين العملات</button>`
+          : `<button class="btn btn-secondary currency-exchange-btn" data-feature="currency_exchange" disabled style="opacity:0.6" title="${escAttr(_ce.getExchangeMaintenanceMsg())}">💱 المصارفة متوقفة مؤقتاً</button>`) : ''}
+      </div>
     </div>
+
+    <!-- بطاقات العملات الفرعية (تتحدث تلقائياً عند إضافة أي عملة جديدة من الإدارة!) -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:14px;margin-top:18px">
+      ${currencyCardsHtml}
+    </div>
+
     <!-- زر سجل الإيداعات -->
     <button onclick="navigate('mydeposits')"
       style="width:100%;margin-top:16px;background:rgba(59,130,246,0.08);border:1.5px solid rgba(59,130,246,0.3);color:#60a5fa;border-radius:14px;padding:14px 20px;font-size:14px;font-weight:800;cursor:pointer;font-family:'Cairo',sans-serif;display:flex;align-items:center;justify-content:space-between;transition:all 0.2s"
@@ -1317,36 +1531,82 @@ function renderMyWallet() {
         <span style="font-size:22px">🏦</span>
         <span>
           <span style="display:block">سجل إيداعاتي البنكية</span>
-          <span style="font-size:11px;font-weight:400;color:var(--text-muted)">تتبع حالة الإيداعات (مقبول / قيد المراجعة / مرفوض)</span>
+          <span style="font-size:11px;font-weight:400;color:var(--text-muted)">تتبع حالة الإيداعات بجميع العملات (مقبول / قيد المراجعة / مرفوض)</span>
         </span>
       </span>
       <span style="font-size:18px;opacity:0.6">←</span>
     </button>
 
-    <div class="section-title" style="margin-top:24px">📜 سجل المعاملات</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:24px;margin-bottom:10px">
+      <div class="section-title" style="margin:0">📜 سجل المعاملات</div>
+      <select class="form-control" style="max-width:210px;padding:6px 10px;font-size:12.5px" onchange="State.walletTxCurrencyFilter=this.value;render()">
+        <option value="ALL" ${txFilter==='ALL'?'selected':''}>🌐 جميع العملات</option>
+        ${visibleCurrencies.map(c => `<option value="${escAttr(c.code)}" ${txFilter===c.code?'selected':''}>${escHtml(c.flag)} ${escHtml(c.name)}</option>`).join('')}
+      </select>
+    </div>
     ${txns.length ? `<div class="table-wrap"><table class="admin-table">
-      <thead><tr><th>النوع</th><th>المبلغ</th><th>الوصف</th><th>التاريخ</th></tr></thead>
-      <tbody>${txns.map(t=>`<tr>
-        <td><span class="badge ${t.type==='credit'?'badge-teal':'badge-rose'}">${t.type==='credit'?'➕ إيداع':'➖ سحب'}</span></td>
-        <td style="font-weight:700">${t.amount} ريال</td>
-        <td style="color:var(--text-secondary)">${t.note||'—'}</td>
-        <td style="color:var(--text-muted)">${fmtDate(t.createdAt)}</td>
-      </tr>`).join('')}</tbody>
-    </table></div>` : `<div class="empty-state"><div class="empty-icon">📜</div><div class="empty-title">لا توجد معاملات بعد</div></div>`}
+      <thead><tr><th>النوع</th><th>المبلغ والعملة</th><th>الوصف</th><th>التاريخ</th></tr></thead>
+      <tbody>${txns.map(t => {
+        const tCur = _ce ? _ce.normalizeCurrencyCode(t.currency || baseCode) : baseCode;
+        const tFmt = _ce ? _ce.formatAmount(t.amount, tCur) : `${t.amount} ريال`;
+        const isSwap = t.subType === 'exchange_out' || t.subType === 'exchange_in';
+        const badgeCls = isSwap ? 'badge-gold' : (t.type === 'credit' ? 'badge-teal' : 'badge-rose');
+        const badgeLbl = t.subType === 'exchange_out' ? '💱 مصارفة (صادر)'
+          : t.subType === 'exchange_in' ? '💱 مصارفة (وارد)'
+          : (t.type === 'credit' ? '➕ إيداع' : '➖ سحب');
+        return `<tr>
+          <td><span class="badge ${badgeCls}">${badgeLbl}</span></td>
+          <td style="font-weight:700;white-space:nowrap">${escHtml(tFmt)}</td>
+          <td style="color:var(--text-secondary)">${escHtml(t.note || '—')}</td>
+          <td style="color:var(--text-muted);white-space:nowrap">${fmtDate(t.createdAt)}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>` : `<div class="empty-state"><div class="empty-icon">📜</div><div class="empty-title">لا توجد معاملات بهذه العملة بعد</div></div>`}
   </div>`;
 }
-function showRechargeModal() {
+function showRechargeModal(initialCurrency = null) {
+  const _ce = window.CurrencyEngine;
+  const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
+  const cur = _ce ? _ce.normalizeCurrencyCode(initialCurrency || baseCode) : baseCode;
+  const curMeta = _ce ? _ce.getCurrency(cur) : { minRecharge: 100, name: 'ريال يمني جديد', symbol: 'ر.ي جديد' };
+  const minAmt = Number(curMeta.minRecharge ?? 10) || 1;
+  State._rechargeCurrency = cur;
+
   openModal(`
     <div class="modal-header"><h2 class="modal-title">➕ شحن الرصيد عبر التحويل البنكي</h2><button class="modal-close" onclick="closeModal()">✕</button></div>
     <div class="form-group">
-      <label class="form-label">💰 المبلغ المراد شحنه (ريال) *</label>
-      <input class="form-control" id="rc-amount" type="number" min="10" placeholder="مثال: 5000">
+      <label class="form-label">💱 اختر العملة المراد شحنها *</label>
+      <select class="form-control" id="rc-currency" onchange="onRechargeCurrencyChange(this.value)">
+        ${_ce ? _ce.renderCurrencyOptions(cur, { includeInactive: false, includeHidden: false }) : `<option value="YER_NEW" selected>🇾🇪 ريال يمني جديد</option>`}
+      </select>
     </div>
-    ${typeof BankDepositEngine !== 'undefined'
-      ? BankDepositEngine.renderInlineBankBox('rc', { title: 'بيانات التحويل البنكي لشحن المحفظة', notePlaceholder: 'اسم المحوّل أو ملاحظة للشحن' })
-      : `<div class="form-group"><label class="form-label">صورة إثبات التحويل</label><input class="form-control" id="rc-proof" type="file" accept="image/*" onchange="previewProof(this)"></div><div id="proof-preview" style="margin-bottom:16px"></div><div class="form-group"><label class="form-label">ملاحظة</label><input class="form-control" id="rc-note"></div>`}
+    <div class="form-group">
+      <label class="form-label" id="rc-amount-label">💰 المبلغ المراد شحنه (${escHtml(curMeta.symbol)}) *</label>
+      <input class="form-control" id="rc-amount" type="number" min="${minAmt}" step="any" placeholder="الحد الأدنى: ${minAmt}">
+    </div>
+    <div id="rc-bank-box-wrap">
+      ${typeof BankDepositEngine !== 'undefined'
+        ? BankDepositEngine.renderInlineBankBox('rc', { currency: cur, title: `بيانات التحويل البنكي (${curMeta.name})`, notePlaceholder: 'اسم المحوّل أو ملاحظة للشحن' })
+        : `<div class="form-group"><label class="form-label">صورة إثبات التحويل</label><input class="form-control" id="rc-proof" type="file" accept="image/*" onchange="previewProof(this)"></div><div id="proof-preview" style="margin-bottom:16px"></div><div class="form-group"><label class="form-label">ملاحظة</label><input class="form-control" id="rc-note"></div>`}
+    </div>
     <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="submitRechargeRequest()">✅ إرسال طلب الشحن والإيصال</button>`);
 }
+function onRechargeCurrencyChange(curCode) {
+  const _ce = window.CurrencyEngine;
+  const cur = _ce ? _ce.normalizeCurrencyCode(curCode) : curCode;
+  State._rechargeCurrency = cur;
+  const curMeta = _ce ? _ce.getCurrency(cur) : { minRecharge: 100, name: cur, symbol: cur };
+  const minAmt = Number(curMeta.minRecharge ?? 10) || 1;
+  const lbl = document.getElementById('rc-amount-label');
+  if (lbl) lbl.textContent = `💰 المبلغ المراد شحنه (${curMeta.symbol}) *`;
+  const inp = document.getElementById('rc-amount');
+  if (inp) { inp.min = String(minAmt); inp.placeholder = `الحد الأدنى: ${minAmt}`; }
+  const wrap = document.getElementById('rc-bank-box-wrap');
+  if (wrap && typeof BankDepositEngine !== 'undefined') {
+    wrap.innerHTML = BankDepositEngine.renderInlineBankBox('rc', { currency: cur, title: `بيانات التحويل البنكي (${curMeta.name})`, notePlaceholder: 'اسم المحوّل أو ملاحظة للشحن' });
+  }
+}
+window.onRechargeCurrencyChange = onRechargeCurrencyChange;
 function previewProof(input) {
   const file = input?.files?.[0]; if (!file) return;
   const reader = new FileReader();
@@ -1357,8 +1617,17 @@ function previewProof(input) {
   reader.readAsDataURL(file);
 }
 async function submitRechargeRequest() {
+  const _ce = window.CurrencyEngine;
+  const baseCode = _ce ? _ce.BASE_CODE : 'YER_NEW';
+  const cur = _ce ? _ce.normalizeCurrencyCode(document.getElementById('rc-currency')?.value || State._rechargeCurrency || baseCode) : baseCode;
+  const curMeta = _ce ? _ce.getCurrency(cur) : { minRecharge: 10, name: 'ريال يمني جديد', symbol: 'ر.ي جديد' };
+  const minAmt = Number(curMeta.minRecharge ?? 10) || 1;
+
   const amount = parseFloat(document.getElementById('rc-amount')?.value || '0');
-  if (!amount || amount < 10) { toast('أدخل مبلغاً صحيحاً (10 ريال على الأقل)','error'); return; }
+  if (!amount || amount < minAmt) {
+    toast(`أدخل مبلغاً صحيحاً (${_ce ? _ce.formatAmount(minAmt, cur) : minAmt + ' ريال'} على الأقل)`, 'error');
+    return;
+  }
   const u = State.currentUser;
 
   if (typeof BankDepositEngine !== 'undefined') {
@@ -1368,13 +1637,14 @@ async function submitRechargeRequest() {
     try {
       await BankDepositEngine.recordDepositSubmission({
         depositType: 'wallet_recharge',
-        depositPurpose: 'شحن المحفظة الإلكترونية',
+        depositPurpose: `شحن المحفظة (${curMeta.name})`,
+        currency: cur,
         amount,
         ...prep
       });
       hideLoader();
       closeModal();
-      toast('✅ تم إرسال طلب الشحن وإيصال التحويل للمراجعة الإدارية', 'success');
+      toast(`✅ تم إرسال طلب الشحن (${_ce ? _ce.formatAmount(amount, cur) : amount}) للمراجعة الإدارية`, 'success');
       if (typeof loadAllData === 'function') await loadAllData();
       await navigate('wallet');
     } catch (e) {
@@ -1393,13 +1663,14 @@ async function submitRechargeRequest() {
       const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(file);
     });
   }
-  const rechargeId = await fsAdd('recharge_requests', { userId: u.uid, userName: u.name, amount, note, proofBase64, status: 'pending' });
+  const rechargeId = await fsAdd('recharge_requests', { userId: u.uid, userName: u.name, currency: cur, amount, note, proofBase64, status: 'pending' });
   await fsAdd('depositDocs', {
     userId: u.uid,
     userName: u.name,
     userPhone: u.phone || '',
     userRole: u.role || 'customer',
     depositType: 'wallet_recharge',
+    currency: cur,
     referenceId: typeof rechargeId === 'string' ? rechargeId : (rechargeId?.id || ''),
     amount: parseFloat(amount),
     bankName: note || 'إيداع بنكي لشحن المحفظة',
@@ -1471,7 +1742,7 @@ function renderMyDeposits() {
         <div style="background:var(--bg,rgba(255,255,255,0.03));border:1px solid var(--border);border-radius:10px;padding:10px 14px">
           <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:3px">المبلغ</div>
           <div style="font-size:18px;font-weight:900;color:${d.status==='approved'?'#10b981':(d.status==='rejected'||d.status==='fraud')?'#ef4444':'var(--text)'}">
-            ${(d.amount||0).toLocaleString('ar-YE')} <span style="font-size:12px;font-weight:600">ر.ي</span>
+            ${escHtml(window.CurrencyEngine ? window.CurrencyEngine.formatAmount(d.amount||0, d.currency||'YER_NEW') : `${(d.amount||0).toLocaleString('ar-YE')} ر.ي`)}
           </div>
         </div>
         <div style="background:var(--bg,rgba(255,255,255,0.03));border:1px solid var(--border);border-radius:10px;padding:10px 14px">

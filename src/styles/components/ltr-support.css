@@ -1,0 +1,126 @@
+/* ===================================================================
+   ltr-support.css — Complete English (LTR) Layout & Direction Rules
+   Ensures seamless visual mirroring when html[dir="ltr"] is active
+   without affecting the default Arabic (RTL) experience.
+   =================================================================== */
+
+html[dir="ltr"],
+body.ltr {
+  direction: ltr;
+  text-align: left;
+  --font: var(--font-en, 'Cairo', system-ui, -apple-system, sans-serif);
+}
+
+/* Form controls, labels, tables, and headings */
+[dir="ltr"] th,
+[dir="ltr"] td,
+[dir="ltr"] .form-label,
+[dir="ltr"] .modal-header,
+[dir="ltr"] .card,
+[dir="ltr"] .drawer-section,
+[dir="ltr"] .drawer-section-title,
+[dir="ltr"] .profile-menu-item,
+[dir="ltr"] .admin-sidebar,
+[dir="ltr"] .nav-profile-info {
+  text-align: left;
+}
+
+/* Flip directional arrows and chevrons */
+[dir="ltr"] .back-btn-icon,
+[dir="ltr"] .entry-arrow,
+[dir="ltr"] .drawer-arrow {
+  transform: scaleX(-1);
+}
+[dir="ltr"] .entry-card:hover .entry-arrow {
+  transform: scaleX(-1) translateX(-4px);
+}
+
+/* Profile dropdown menu anchoring */
+[dir="ltr"] .nav-profile-menu {
+  left: auto;
+  right: 0;
+}
+
+/* Customer navigation drawer */
+[dir="ltr"] .nav-drawer {
+  right: auto;
+  left: 0;
+  transform: translateX(-105%);
+}
+[dir="ltr"] .nav-drawer.open {
+  transform: translateX(0);
+}
+[dir="ltr"] .drawer-link:hover {
+  transform: translateX(4px);
+}
+
+/* Admin sidebar anchoring */
+[dir="ltr"] .admin-sidebar,
+[dir="ltr"] #adminSidebar {
+  right: auto;
+  left: 0;
+  border-left: none;
+  border-right: 1px solid var(--glass-border, rgba(255,255,255,0.08));
+}
+[dir="ltr"] .admin-sidebar-item.active {
+  border-right: none;
+  border-left: 3px solid var(--primary);
+}
+
+/* Bank / alert accent borders */
+[dir="ltr"] .bank-notes {
+  border-right: 0;
+  border-left: 3px solid #f59e0b;
+}
+
+/* Floating chat widget & back-to-top button */
+[dir="ltr"] #chat-widget,
+[dir="ltr"] #back-to-top {
+  left: auto;
+  right: 16px;
+}
+[dir="ltr"] #toast-container {
+  left: auto;
+  right: 20px;
+}
+
+/* Notification bell badge positioning */
+[dir="ltr"] .notif-badge,
+[dir="ltr"] .cart-badge {
+  left: auto;
+  right: -4px;
+}
+
+/* Phone numbers, emails & monetary codes stay crisp in LTR */
+[dir="ltr"] .ltr-keep,
+[dir="ltr"] input[type="tel"],
+[dir="ltr"] input[type="email"],
+[dir="ltr"] input[type="url"] {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Better readability for English typography */
+[dir="ltr"] body {
+  letter-spacing: 0.005em;
+}
+[dir="ltr"] .btn,
+[dir="ltr"] .badge,
+[dir="ltr"] .nav-link {
+  letter-spacing: 0.01em;
+}
+[dir="ltr"] .brand-text,
+[dir="ltr"] .gl-brand {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Override legacy inline text-align:right in LTR mode unless explicitly kept */
+html[dir="ltr"] [style*="text-align:right"]:not(.rtl-keep):not([dir="rtl"]):not([data-no-i18n]),
+html[dir="ltr"] [style*="text-align: right"]:not(.rtl-keep):not([dir="rtl"]):not([data-no-i18n]) {
+  text-align: left !important;
+}
+html[dir="ltr"] [style*="direction:rtl"]:not(.rtl-keep):not([data-no-i18n]),
+html[dir="ltr"] [style*="direction: rtl"]:not(.rtl-keep):not([data-no-i18n]) {
+  direction: ltr !important;
+}

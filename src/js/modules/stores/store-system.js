@@ -4,6 +4,63 @@
 // ═══════════════════════════════════════════════════════
 'use strict';
 
+if (typeof registerI18N === 'function') {
+  registerI18N({
+    ar: {
+      st_cart_title: '🛒 سلة التسوق',
+      st_cart_empty: 'السلة فارغة',
+      st_cart_empty_sub: 'أضف خدمات أو منتجات أو حجوزات',
+      st_sec_booking: 'خدمات الحجز',
+      st_sec_profession: 'الخدمات المتخصصة',
+      st_sec_rental: 'متاجر التأجير',
+      st_sec_store: 'متاجر محجوز',
+      st_item_one: 'عنصر',
+      st_item_many: 'عناصر',
+      st_stores_title: '🏪 المتاجر والصيدليات',
+      st_stores_avail: 'متجر متاح',
+      st_view_grid: 'مربعات',
+      st_view_list: 'قائمة',
+      st_view_slide: 'شرائح',
+      st_search_store_ph: 'ابحث عن متجر...',
+      st_digital_title: 'الشحن والمنتجات الرقمية',
+      st_digital_sub: 'رصيد · كروت شبكات · تسديد · وأكثر',
+      st_nearby_empty_t: 'المتاجر لا تدعم خاصية الموقع حالياً',
+      st_nearby_empty_s: 'سيتم تفعيلها في التحديثات القادمة',
+      st_no_stores_t: 'لا توجد متاجر متاحة',
+      st_no_stores_s: 'ترقبوا إضافة المزيد قريباً',
+      st_store_not_found: 'المتجر غير موجود',
+      st_share_store: 'مشاركة المتجر',
+      st_product_unit: 'منتج',
+    },
+    en: {
+      st_cart_title: '🛒 Shopping Cart',
+      st_cart_empty: 'Your cart is empty',
+      st_cart_empty_sub: 'Add services, products, or bookings to get started',
+      st_sec_booking: 'Booking Services',
+      st_sec_profession: 'Specialized Services',
+      st_sec_rental: 'Rental Stores',
+      st_sec_store: 'MAHJOOZ Stores',
+      st_item_one: 'item',
+      st_item_many: 'items',
+      st_stores_title: '🏪 Stores & Pharmacies',
+      st_stores_avail: 'stores available',
+      st_view_grid: 'Grid',
+      st_view_list: 'List',
+      st_view_slide: 'Slides',
+      st_search_store_ph: 'Search for a store...',
+      st_digital_title: 'Top-Up & Digital Products',
+      st_digital_sub: 'Credit · Network Cards · Bills · & more',
+      st_nearby_empty_t: 'Nearby location filter is not available for stores yet',
+      st_nearby_empty_s: 'It will be enabled in upcoming updates',
+      st_no_stores_t: 'No stores available',
+      st_no_stores_s: 'More stores are coming soon',
+      st_store_not_found: 'Store not found',
+      st_share_store: 'Share store',
+      st_product_unit: 'products',
+    },
+  });
+}
+
 // ───────────────────────────────────────────────────────
 // SECTION 1 — Cart State & Core Functions
 // ───────────────────────────────────────────────────────
@@ -548,20 +605,21 @@ window.rental_showDateModal = function (productId, storeId, preselectedVariant =
   const todayStr = bk_todayStr();
   const hasVars = window.VariantsEngine ? window.VariantsEngine.hasVariants(p) : false;
   const priceSum = window.VariantsEngine ? window.VariantsEngine.getPriceSummary(p) : { hasVariants: false, minPrice: p.price || 0, hasUniformPrice: true };
+  const _fmtCur = (amt, cur) => window.CurrencyEngine ? window.CurrencyEngine.formatAmount(Number(amt || 0), cur || 'YER_NEW') : `${Number(amt || 0).toLocaleString('ar-YE')} ر.ي جديد`;
   const stripPriceText = hasVars
-    ? (priceSum.hasUniformPrice ? `${priceSum.minPrice.toLocaleString('ar-YE')} ﷼` : `يبدأ من ${priceSum.minPrice.toLocaleString('ar-YE')} ﷼`)
-    : (p.price ? p.price.toLocaleString('ar-YE') + ' ﷼' : '—');
+    ? (priceSum.hasUniformPrice ? _fmtCur(priceSum.minPrice, p.currency) : `يبدأ من ${_fmtCur(priceSum.minPrice, p.currency)}`)
+    : (p.price ? _fmtCur(p.price, p.currency) : '—');
 
   const varSelectorHtml = hasVars && window.VariantsEngine
     ? window.VariantsEngine.renderSelectorHTML('rent_cart_' + productId, p, {
         heroImgId: 'rent-modal-hero-img',
-        currency: '﷼',
+        currency: (window.CurrencyEngine && window.CurrencyEngine.getCurrency ? (window.CurrencyEngine.getCurrency(p.currency || 'YER_NEW')?.symbol || 'ر.ي جديد') : 'ر.ي جديد'),
         preselected: preselectedVariant,
         onChange: (matchedVar, _sels, isComplete) => {
           const sp = document.getElementById('rent-modal-strip-price');
           if (sp) {
             sp.textContent = (matchedVar && isComplete)
-              ? `${Number(matchedVar.price || 0).toLocaleString('ar-YE')} ﷼`
+              ? _fmtCur(matchedVar.price || 0, p.currency)
               : stripPriceText;
           }
         }
@@ -861,7 +919,7 @@ window.ph43_showCart = function () {
   const cart = ph43_getCart();
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">🛒 سلة التسوق</h2>
+      <h2 class="modal-title">${t('st_cart_title')}</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div id="ph43-cart-body" style="max-height:60vh;overflow-y:auto;padding-right:2px"></div>
@@ -880,18 +938,18 @@ function ph43_renderCartBody() {
     body.innerHTML = `
       <div style="text-align:center;padding:52px 20px;color:var(--text-muted)">
         <div style="font-size:56px;margin-bottom:12px;opacity:0.5">🛒</div>
-        <div style="font-size:16px;font-weight:800;margin-bottom:6px;color:var(--text-main)">السلة فارغة</div>
-        <div style="font-size:13px;opacity:0.7">أضف خدمات أو منتجات أو حجوزات</div>
+        <div style="font-size:16px;font-weight:800;margin-bottom:6px;color:var(--text-main)">${t('st_cart_empty')}</div>
+        <div style="font-size:13px;opacity:0.7">${t('st_cart_empty_sub')}</div>
       </div>`;
     if (acts) acts.innerHTML = '';
     return;
   }
 
   const SECTIONS = [
-    { type: 'booking',    icon: '📅', label: 'خدمات الحجز',             color: '#3b82f6', bg: 'rgba(59,130,246,0.07)',   border: 'rgba(59,130,246,0.18)',  hasQty: false },
-    { type: 'profession', icon: '💼', label: 'الخدمات المتخصصة',        color: '#8b5cf6', bg: 'rgba(139,92,246,0.07)',  border: 'rgba(139,92,246,0.18)', hasQty: false },
-    { type: 'rental',     icon: '🏚️', label: 'متاجر التأجير',            color: '#10b981', bg: 'rgba(16,185,129,0.07)', border: 'rgba(16,185,129,0.18)', hasQty: false },
-    { type: 'store',      icon: '🏪', label: 'متاجر محجوز',              color: '#f59e0b', bg: 'rgba(245,158,11,0.07)', border: 'rgba(245,158,11,0.18)', hasQty: true  },
+    { type: 'booking',    icon: '📅', label: t('st_sec_booking'),    color: '#3b82f6', bg: 'rgba(59,130,246,0.07)',   border: 'rgba(59,130,246,0.18)',  hasQty: false },
+    { type: 'profession', icon: '💼', label: t('st_sec_profession'), color: '#8b5cf6', bg: 'rgba(139,92,246,0.07)',  border: 'rgba(139,92,246,0.18)', hasQty: false },
+    { type: 'rental',     icon: '🏚️', label: t('st_sec_rental'),     color: '#10b981', bg: 'rgba(16,185,129,0.07)', border: 'rgba(16,185,129,0.18)', hasQty: false },
+    { type: 'store',      icon: '🏪', label: t('st_sec_store'),      color: '#f59e0b', bg: 'rgba(245,158,11,0.07)', border: 'rgba(245,158,11,0.18)', hasQty: true  },
   ];
 
   let html = '';
@@ -901,7 +959,8 @@ function ph43_renderCartBody() {
     if (!items.length) return;
 
     const secTotal = items.reduce((s, i) => s + window.ph43_itemSubtotal(i), 0);
-    const secTotalText = secTotal > 0 ? secTotal.toLocaleString('ar-YE') + ' ﷼' : '';
+    const _fM = (v, c) => window.CurrencyEngine ? window.CurrencyEngine.formatAmount(Number(v || 0), c || 'YER_NEW') : `${Number(v || 0).toLocaleString('ar-YE')} ر.ي جديد`;
+    const secTotalText = secTotal > 0 ? _fM(secTotal) : '';
 
     html += `
     <div style="margin-bottom:14px;border-radius:14px;overflow:hidden;border:1px solid ${sec.border};box-shadow:0 2px 12px rgba(0,0,0,0.08)">
@@ -909,7 +968,7 @@ function ph43_renderCartBody() {
         <div style="width:30px;height:30px;border-radius:8px;background:${sec.color};display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0">${sec.icon}</div>
         <div style="flex:1;min-width:0">
           <div style="font-weight:800;font-size:13px;color:${sec.color}">${sec.label}</div>
-          <div style="font-size:10px;color:var(--text-muted);margin-top:1px">${items.length} ${items.length === 1 ? 'عنصر' : 'عناصر'}${secTotalText ? ' · ' + secTotalText : ''}</div>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:1px">${items.length} ${items.length === 1 ? t('st_item_one') : t('st_item_many')}${secTotalText ? ' · ' + secTotalText : ''}</div>
         </div>
       </div>`;
 
@@ -938,8 +997,8 @@ function ph43_renderCartBody() {
               ${(item.variantLabel || item.tierName) ? `<div class="ve-cart-variant-pill">🎛️ ${escHtml(item.variantLabel || item.tierName)}</div>` : ''}
               ${item.storeName ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">🏪 ${escHtml(item.storeName)}</div>` : ''}
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                ${unitPrice ? `<span style="font-size:11px;color:var(--text-muted)">${unitPrice} ﷼ × ${item.qty}</span>` : ''}
-                <span style="font-weight:800;font-size:13px;color:#f59e0b">${lineTotal} ﷼</span>
+                ${unitPrice ? `<span style="font-size:11px;color:var(--text-muted)">${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(item.price || 0, item.currency) : `${unitPrice} ر.ي جديد`} × ${item.qty}</span>` : ''}
+                <span style="font-weight:800;font-size:13px;color:#f59e0b">${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(window.ph43_itemSubtotal(item), item.currency) : `${lineTotal} ر.ي جديد`}</span>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
@@ -954,7 +1013,7 @@ function ph43_renderCartBody() {
 
     } else {
       items.forEach(item => {
-        const priceText  = item.priceLabel || (item.price ? item.price.toLocaleString('ar-YE') + ' ﷼' : 'السعر عند التواصل');
+        const priceText  = item.priceLabel || (item.price ? (window.CurrencyEngine ? window.CurrencyEngine.formatAmount(item.price, item.currency) : `${item.price.toLocaleString('ar-YE')} ر.ي جديد`) : 'السعر عند التواصل');
         const isPriceSet = !item.priceLabel && item.price;
         const periodLabel    = item.bookingPeriod === 'evening' ? '🌆 مساءً' : item.bookingPeriod === 'morning' ? '🌅 صباحاً' : item.bookingPeriod === 'fullday' ? '☀️ يوم كامل' : '';
         const rentPeriodLabel = item.rentalPeriod === 'evening'  ? '🌆 مساءً' : item.rentalPeriod === 'morning'  ? '🌅 صباحاً' : '';
@@ -974,7 +1033,7 @@ function ph43_renderCartBody() {
                 ${(item.variantLabel || item.tierName) ? `<div class="ve-cart-variant-pill">🎛️ ${escHtml(item.variantLabel || item.tierName)}</div>` : ''}
                 <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">🛡️ إدارة محجوز</div>
                 <div style="display:flex;align-items:center;gap:6px">
-                  <span style="font-weight:800;font-size:13px;color:#3b82f6">${isPriceSet ? window.ph43_itemSubtotal(item).toLocaleString('ar-YE') + ' ﷼' : priceText}</span>
+                  <span style="font-weight:800;font-size:13px;color:#3b82f6">${isPriceSet ? (window.CurrencyEngine ? window.CurrencyEngine.formatAmount(window.ph43_itemSubtotal(item), item.currency) : `${window.ph43_itemSubtotal(item).toLocaleString('ar-YE')} ر.ي جديد`) : priceText}</span>
                   ${isPriceSet && dates.length > 1 ? `<span style="font-size:10px;color:var(--text-muted)">(${item.price.toLocaleString('ar-YE')} × ${dates.length} أيام)</span>` : ''}
                 </div>
               </div>
@@ -991,7 +1050,7 @@ function ph43_renderCartBody() {
         } else if (item.type === 'rental') {
           const days = item.rentalDays || 1;
           const daysLabel = days === 1 ? 'يوم واحد' : days === 2 ? 'يومان' : `${days} أيام`;
-          const totalRent = item.price ? (item.price * days).toLocaleString('ar-YE') + ' ﷼' : '';
+          const totalRent = item.price ? (window.CurrencyEngine ? window.CurrencyEngine.formatAmount(item.price * days, item.currency) : `${(item.price * days).toLocaleString('ar-YE')} ر.ي جديد`) : '';
           html += `
           <div style="padding:12px 14px;border-top:1px solid ${sec.border};background:var(--bg-card)">
             <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px">
@@ -1066,6 +1125,9 @@ function ph43_renderCartBody() {
   const couponsAllowed = (typeof ph17_settings === 'function' ? ph17_settings()?.couponsEnabled !== false : true);
 
   html += `
+  ${window.RegionScopeEngine && typeof window.RegionScopeEngine.renderCartShipmentsBreakdown === 'function'
+    ? window.RegionScopeEngine.renderCartShipmentsBreakdown(cart)
+    : ''}
   ${couponsAllowed ? `
   <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:6px;margin-bottom:8px">
     <div style="font-size:12px;font-weight:700;margin-bottom:8px">🎟️ كود الخصم (الكوبون)</div>
@@ -1074,7 +1136,7 @@ function ph43_renderCartBody() {
       <button type="button" class="btn btn-secondary btn-sm" onclick="ph43_applyCartCoupon()">تطبيق</button>
       ${window.__ph43CartCoupon ? `<button type="button" class="btn btn-danger btn-sm" onclick="ph43_removeCartCoupon()">✕</button>` : ''}
     </div>
-    ${window.__ph43CartCoupon && discount > 0 ? `<div style="margin-top:6px;font-size:12px;color:#10b981;font-weight:700">✅ كوبون ${escHtml(window.__ph43CartCoupon.code)} مُطبق: خصم ${discount.toLocaleString('ar-YE')} ﷼</div>` : ''}
+    ${window.__ph43CartCoupon && discount > 0 ? `<div style="margin-top:6px;font-size:12px;color:#10b981;font-weight:700">✅ كوبون ${escHtml(window.__ph43CartCoupon.code)} مُطبق: خصم ${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(discount) : `${discount.toLocaleString('ar-YE')} ر.ي جديد`}</div>` : ''}
   </div>` : ''}
   <div style="background:linear-gradient(135deg,rgba(139,92,246,0.07),rgba(139,92,246,0.02));border-radius:14px;border:1px solid rgba(139,92,246,0.18);padding:14px;margin-top:4px">
     <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:10px">ملخص الطلب</div>
@@ -1083,13 +1145,13 @@ function ph43_renderCartBody() {
       const sTotal = sItems.reduce((acc, i) => acc + window.ph43_itemSubtotal(i), 0);
       return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <span style="font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:5px"><span>${s.icon}</span>${s.label}</span>
-        <span style="font-size:12px;font-weight:700;color:${s.color}">${sTotal > 0 ? sTotal.toLocaleString('ar-YE') + ' ﷼' : '—'}</span>
+        <span style="font-size:12px;font-weight:700;color:${s.color}">${sTotal > 0 ? (window.CurrencyEngine ? window.CurrencyEngine.formatAmount(sTotal) : `${sTotal.toLocaleString('ar-YE')} ر.ي جديد`) : '—'}</span>
       </div>`;
     }).join('')}
     ${discount > 0 ? `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#10b981">
         <span style="font-size:12px">🎟️ خصم الكوبون</span>
-        <span style="font-size:12px;font-weight:800">- ${discount.toLocaleString('ar-YE')} ﷼</span>
+        <span style="font-size:12px;font-weight:800">- ${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(discount) : `${discount.toLocaleString('ar-YE')} ر.ي جديد`}</span>
       </div>` : ''}
     <div style="height:1px;background:rgba(139,92,246,0.15);margin:10px 0"></div>
     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -1097,7 +1159,7 @@ function ph43_renderCartBody() {
         <div style="font-weight:800;font-size:15px">الإجمالي${discount > 0 ? ' بعد الخصم' : ''}</div>
         <div style="font-size:10px;color:var(--text-muted);margin-top:1px">${totalItems} ${totalItems === 1 ? 'عنصر' : 'عناصر'}</div>
       </div>
-      <span style="font-weight:800;font-size:20px;background:var(--gradient-main);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${netTotal.toLocaleString('ar-YE')} ﷼</span>
+      <span style="font-weight:800;font-size:20px;background:var(--gradient-main);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(netTotal) : `${netTotal.toLocaleString('ar-YE')} ر.ي جديد`}</span>
     </div>
     ${hasApprox ? `<div style="font-size:10px;color:var(--text-muted);margin-top:8px;padding:6px 8px;background:rgba(0,0,0,0.1);border-radius:6px">⚠️ أسعار الخدمات والمهن قد تخضع للتأكيد النهائي من المزود</div>` : ''}
   </div>
@@ -1138,7 +1200,7 @@ window.ph43_applyCartCoupon = async function () {
       return;
     }
     window.__ph43CartCoupon = c;
-    toast(`✅ تم تطبيق الكوبون (${res.discount.toLocaleString('ar-YE')} ﷼ خصم)`, 'success');
+    toast(`✅ تم تطبيق الكوبون (${window.CurrencyEngine ? window.CurrencyEngine.formatAmount(res.discount) : `${res.discount.toLocaleString('ar-YE')} ر.ي جديد`} خصم)`, 'success');
     if (document.getElementById('ph43-cart-body')) ph43_renderCartBody();
     if (document.getElementById('checkout-summary-total')) ph43_refreshCheckoutSummary?.();
   }
@@ -1294,9 +1356,23 @@ window.ph43_proceedCheckout = async function () {
         <button class="bk-pay-btn" id="bk-pay-bank" onclick="bkSelectPayment('bank_transfer')"><div style="font-weight:700">تحويل بنكي</div><div style="font-size:11px;color:var(--text-muted)">إيداع مسبق</div></button>
       </div>
       <div id="bk-bank-info" style="display:none;margin-top:14px">
-        ${typeof BankDepositEngine !== 'undefined'
-          ? BankDepositEngine.renderInlineBankBox('cartbk', { title: 'بيانات التحويل البنكي للسلة ورفع الإيصال' })
-          : `<div style="padding:12px;background:rgba(59,130,246,0.05);border:1px solid rgba(59,130,246,0.2);border-radius:8px">${bankHtml}<div style="font-size:12px;color:var(--text-muted);margin-top:8px">سيتم إكمال الطلب، يرجى إرفاق صورة الإيصال لاحقاً من صفحة طلباتي.</div></div>`}
+        ${(() => {
+          const _rse = window.RegionScopeEngine;
+          const _elig = (_rse && storeItems.length > 0 && u?.uid) ? _rse.checkBankPreConfirmEligibility(u.uid, estPayable) : { allowed: false, reason: 'disabled' };
+          if (_elig.allowed) {
+            const _ttl = _rse.getConfig().bankConfirmPaymentWindowMins || 30;
+            return `<div style="background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(6,182,212,0.06));border:1.5px solid rgba(16,185,129,0.35);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.7">
+              <strong style="color:#10b981;display:block;margin-bottom:4px">✨ تحويل بنكي ذكي لمرة واحدة فقط!</strong>
+              لا تحوّل المبلغ الآن — اضغط «تأكيد الطلب» وسنتحقق من توفر جميع المنتجات والسعر النهائي للتوصيل خلال دقائق، ثم سيصلك إشعار بالمبلغ المضمون 100% لتحويله خلال <strong>${_ttl} دقيقة</strong> من «طلباتي».
+            </div>`;
+          }
+          const _warn = (_elig.message && _elig.reason !== 'disabled' && _elig.reason !== 'guest')
+            ? `<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:10px;padding:9px 12px;font-size:12px;color:#d97706;margin-bottom:10px">⚠️ ${escHtml(_elig.message)}</div>`
+            : '';
+          return _warn + (typeof BankDepositEngine !== 'undefined'
+              ? BankDepositEngine.renderInlineBankBox('cartbk', { title: 'بيانات التحويل البنكي للسلة ورفع الإيصال' })
+              : `<div style="padding:12px;background:rgba(59,130,246,0.05);border:1px solid rgba(59,130,246,0.2);border-radius:8px">${bankHtml}<div style="font-size:12px;color:var(--text-muted);margin-top:8px">سيتم إكمال الطلب، يرجى إرفاق صورة الإيصال لاحقاً من صفحة طلباتي.</div></div>`);
+        })()}
       </div>
     </div>
     <button class="btn btn-primary btn-block btn-lg" style="margin-top:8px" onclick="ph43_confirmOrder()">✅ تأكيد الطلب</button>
@@ -1379,8 +1455,12 @@ window.ph43_confirmOrder = async function () {
                         || selectedAddr?.govName
                         || '';
 
-  if (!isPickup && storeItems.length && typeof ph47_calculateMultiVendorDeliveryFee === 'function' && customerSubzone) {
-    // ── المنطق الجديد: أقل سعر توصيل من حي المزود إلى حي العميل ──
+  const _custLat = Number(selectedAddr?.lat ?? u?.lat ?? 0);
+  const _custLng = Number(selectedAddr?.lng ?? u?.lng ?? 0);
+  const _customerCoords = (_custLat && _custLng) ? { lat: _custLat, lng: _custLng } : null;
+
+  if (!isPickup && storeItems.length && typeof ph47_calculateMultiVendorDeliveryFee === 'function' && (customerSubzone || _customerCoords)) {
+    // ── المنطق الهجين الذكي: أقل سعر توصيل (GPS بالمتر أولاً ← ثم المسار اليدوي) ──
     const enrichedItems = storeItems.map(i => {
       const p = (AppData.storeProducts || []).find(sp =>
         sp.id === i.baseProductId || sp.id === i.productId ||
@@ -1389,14 +1469,32 @@ window.ph43_confirmOrder = async function () {
       );
       return { ...i, productId: p?.id || i.baseProductId || i.productId, assignedVendors: p?.assignedVendors || [] };
     });
-    const result = ph47_calculateMultiVendorDeliveryFee(enrichedItems, customerSubzone);
+    const result = ph47_calculateMultiVendorDeliveryFee(enrichedItems, customerSubzone, _customerCoords);
     deliveryFee    = result.totalFee;
     vendorFeeMap   = result.vendorFees;
     vendorSubzones = result.vendorSubzones;
     if (!Object.keys(vendorFeeMap).length) {
-      // لا يوجد مزود بحي محدد → استخدم السعر الافتراضي
-      deliveryFee = AppData.platformSettings?.deliveryFee || 0;
-      if (storeItems.length) toast('⚠️ لم يُحدَّد موقع المزود، سيُستخدم السعر الافتراضي للتوصيل', 'warning');
+      // حماية الهامش (#72): فحص سياسة المسارات غير المسعّرة للمتاجر/المنتجات خارج منطقة العميل
+      const _rse = window.RegionScopeEngine;
+      const _rseCfg = _rse ? _rse.getConfig() : null;
+      const _hasCrossZoneUnpriced = _rse && enrichedItems.some(it => {
+        const prodObj = _ph43ResolveStoreProd(it);
+        const stObj = (AppData.stores || []).find(s => s.id === (prodObj?.storeId || it.storeId));
+        const ev = _rse.evaluateProductForCustomer(prodObj || it, stObj || {});
+        return ev.status === 'uncovered';
+      });
+      if (_hasCrossZoneUnpriced && _rseCfg && _rseCfg.unpricedRoutePolicy === 'block_delivery') {
+        toast('⚠️ يوجد منتج في سلتك من منطقة غير مغطاة بمسار توصيل مسعّر حالياً. يمكنك اختيار الاستلام الذاتي أو إزالة المنتج أو طلب توفير مسار.', 'error');
+        return;
+      }
+      if (_hasCrossZoneUnpriced && _rseCfg && _rseCfg.unpricedRoutePolicy === 'fallback_fee' && _rseCfg.interRegionFallbackFee > 0) {
+        deliveryFee = _rseCfg.interRegionFallbackFee;
+        toast(`ℹ️ تم تطبيق رسوم شحن احتياطية بين المناطق (${deliveryFee.toLocaleString('ar-YE')} ر.ي)`, 'info');
+      } else {
+        // لا يوجد مزود بحي محدد → استخدم السعر الافتراضي
+        deliveryFee = AppData.platformSettings?.deliveryFee || 0;
+        if (storeItems.length) toast('⚠️ لم يُحدَّد موقع المزود، سيُستخدم السعر الافتراضي للتوصيل', 'warning');
+      }
     }
   } else if (!isPickup && storeItems.length && typeof dp_calculateFee === 'function' && !customerSubzone) {
     // ── احتياطي: إذا لم يختر العميل حياً → استخدم السعر الافتراضي ──
@@ -1469,8 +1567,12 @@ function _ph43ResolveMaxStock(item, prod) {
     }
   }
 
+  const _bankElig = (window.RegionScopeEngine && storeItems.length > 0 && u?.uid)
+    ? window.RegionScopeEngine.checkBankPreConfirmEligibility(u.uid, grandTotal)
+    : { allowed: false, reason: 'disabled' };
+  const _preConfirmBank = !!_bankElig.allowed;
   let bankPrep = null;
-  if (payMethod === 'bank_transfer' && grandTotal > 0 && typeof BankDepositEngine !== 'undefined') {
+  if (payMethod === 'bank_transfer' && grandTotal > 0 && !_preConfirmBank && typeof BankDepositEngine !== 'undefined') {
     bankPrep = await BankDepositEngine.collectAndValidateFromUI('cartbk', grandTotal);
     if (!bankPrep.ok) return;
   }
@@ -1537,7 +1639,8 @@ function _ph43ResolveMaxStock(item, prod) {
           couponAttribution: appliedDisc > 0 ? 'platform' : '',
           total: storeOrderTotal,
           paymentMethod: payMethod,
-          paymentStatus: payMethod === 'wallet' ? 'paid' : (payMethod === 'cod' ? 'cod' : 'verifying'),
+          paymentStatus: payMethod === 'wallet' ? 'paid' : (payMethod === 'cod' ? 'cod' : (_preConfirmBank ? 'awaiting_availability' : 'verifying')),
+          awaitingAvailabilityBeforePay: payMethod === 'bank_transfer' && _preConfirmBank,
           depositVerified: payMethod === 'wallet',
           bankRefNumber: bankPrep ? bankPrep.refNo : '',
           bankName: bankPrep ? bankPrep.bankName : '',
@@ -1549,7 +1652,7 @@ function _ph43ResolveMaxStock(item, prod) {
           driverId: null, driverName: null,
           deliveryType: isPickup ? 'pickup' : 'delivery',
           note,
-          status: (payMethod === 'bank_transfer' && storeOrderTotal > 0) ? 'pending_payment' : 'pending',
+          status: (payMethod === 'bank_transfer' && storeOrderTotal > 0 && !_preConfirmBank) ? 'pending_payment' : 'pending',
           housePics,
           createdAt: firebase.firestore.FieldValue.serverTimestamp(),
           orderRegionId: State.currentUser?.regionId || u?.regionId || null,
@@ -1830,20 +1933,29 @@ window.ph43_renderStoresList = function () {
   const _regionId = State.currentUser?.regionId;
   const _govId    = State.currentUser?.govId;
   const filter = State.activeSidebarFilter || 'all';
+  const _rse = window.RegionScopeEngine;
 
-  let stores = (AppData.stores || []).filter(s => {
-    if (s.active === false) return false;
-    if (!_regionId && !_govId) return true;
-    return typeof ph_matchesLocation === 'function'
-      ? ph_matchesLocation(s, _regionId, _govId)
-      : (!_regionId || !s.regionId || s.regionId === _regionId);
-  });
+  let baseStores = (AppData.stores || []).filter(s => s.active !== false);
+  let _rseMeta = null;
 
+  if (_rse) {
+    _rseMeta = _rse.filterAndSortStores(baseStores);
+    baseStores = _rseMeta.items;
+  } else {
+    baseStores = baseStores.filter(s => {
+      if (!_regionId && !_govId) return true;
+      return typeof ph_matchesLocation === 'function'
+        ? ph_matchesLocation(s, _regionId, _govId)
+        : (!_regionId || !s.regionId || s.regionId === _regionId);
+    });
+  }
+
+  let stores = baseStores;
   if (filter === 'nearby') {
     // Leave stores empty when selecting nearby as requested by the user
     stores = [];
   } else if (filter === 'new') {
-    stores = stores.sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0));
+    stores = [...stores].sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0));
   } else if (filter === 'favorites') {
     const favs = typeof ph18_getFavorites === 'function' ? ph18_getFavorites() : [];
     stores = stores.filter(s => favs.includes(s.id));
@@ -1853,25 +1965,25 @@ window.ph43_renderStoresList = function () {
 
   return `<div id="app-content">
     <div class="page-header" style="padding-bottom:12px">
-      <button class="back-btn" onclick="navigate('home')">→ رجوع</button>
+      <button class="back-btn" onclick="navigate('home')">${t('pg_back_arrow')}</button>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
         <div>
-          <h1 style="margin:0">🏪 المتاجر والصيدليات${window.ui_helpBtn('listing_stores')}</h1>
-          <p style="color:var(--text-secondary);margin:4px 0 0;font-size:13px">${stores.length} متجر متاح</p>
+          <h1 style="margin:0">${t('st_stores_title')}${window.ui_helpBtn('listing_stores')}</h1>
+          <p style="color:var(--text-secondary);margin:4px 0 0;font-size:13px">${stores.length} ${t('st_stores_avail')}</p>
         </div>
         <!-- أزرار طريقة العرض -->
         <div class="ph43-view-toggle">
-          <button class="ph43-vtbtn${view==='grid'?' active':''}" onclick="ph43_setView('grid')" title="مربعات">
+          <button class="ph43-vtbtn${view==='grid'?' active':''}" onclick="ph43_setView('grid')" title="${t('st_view_grid')}">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>
-            <span>مربعات</span>
+            <span>${t('st_view_grid')}</span>
           </button>
-          <button class="ph43-vtbtn${view==='list'?' active':''}" onclick="ph43_setView('list')" title="قائمة">
+          <button class="ph43-vtbtn${view==='list'?' active':''}" onclick="ph43_setView('list')" title="${t('st_view_list')}">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="3" rx="1.5"/><rect x="1" y="6.5" width="14" height="3" rx="1.5"/><rect x="1" y="11" width="14" height="3" rx="1.5"/></svg>
-            <span>قائمة</span>
+            <span>${t('st_view_list')}</span>
           </button>
-          <button class="ph43-vtbtn${view==='slideshow'?' active':''}" onclick="ph43_setView('slideshow')" title="شرائح">
+          <button class="ph43-vtbtn${view==='slideshow'?' active':''}" onclick="ph43_setView('slideshow')" title="${t('st_view_slide')}">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="9" rx="2"/><rect x="4" y="13" width="8" height="2" rx="1"/></svg>
-            <span>شرائح</span>
+            <span>${t('st_view_slide')}</span>
           </button>
         </div>
       </div>
@@ -1879,9 +1991,10 @@ window.ph43_renderStoresList = function () {
     <div class="sec-layout">
       ${typeof renderSectionSidebar === 'function' ? renderSectionSidebar() : ''}
       <main class="sec-main">
+        ${_rse && _rseMeta ? _rse.renderScopeToggleBar({ context: 'stores', localCount: _rseMeta.localCount, allCount: _rseMeta.allCount, customerLoc: _rseMeta.customerLoc }) : ''}
         <div class="search-wrap" style="margin-bottom:16px;">
           <div class="search-box" style="padding:0; border:none; background:transparent; position:relative;">
-            <input class="search-input" id="stores-search" oninput="ph43_filterStores()" placeholder="ابحث عن متجر..." style="border-radius:12px">
+            <input class="search-input" id="stores-search" oninput="ph43_filterStores()" placeholder="${t('st_search_store_ph')}" style="border-radius:12px">
             <span class="search-icon">🔍</span>
           </div>
         </div>
@@ -1891,18 +2004,27 @@ window.ph43_renderStoresList = function () {
         <div onclick="navigate('stores', { digital: 'cats' })" style="background:linear-gradient(135deg,rgba(139,92,246,0.08),rgba(99,102,241,0.04));border:1px solid var(--glass-border);border-radius:16px;padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all 0.2s" class="hover-scale">
           <div style="width:48px;height:48px;background:linear-gradient(135deg,var(--primary),#c4b5fd);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff;box-shadow:0 6px 16px rgba(139,92,246,0.3);flex-shrink:0">⚡</div>
           <div style="flex:1">
-            <div style="font-weight:800;font-size:15px;margin-bottom:2px">الشحن والمنتجات الرقمية</div>
-            <div style="font-size:12px;color:var(--text-secondary)">رصيد · كروت شبكات · تسديد · وأكثر</div>
+            <div style="font-weight:800;font-size:15px;margin-bottom:2px">${t('st_digital_title')}</div>
+            <div style="font-size:12px;color:var(--text-secondary)">${t('st_digital_sub')}</div>
           </div>
           <div style="color:var(--primary);font-size:18px">←</div>
         </div>` : ''}
 
-        ${stores.length === 0 ? `
-        <div class="empty-state">
-          <div class="empty-icon">🏪</div>
-          <div class="empty-title">${filter==='nearby'?'المتاجر لا تدعم خاصية الموقع حالياً':'لا توجد متاجر متاحة'}</div>
-          <div class="empty-sub">${filter==='nearby'?'سيتم تفعيلها في التحديثات القادمة':'ترقبوا إضافة المزيد قريباً'}</div>
-        </div>` :
+        ${stores.length === 0 ? (
+          filter === 'nearby'
+            ? `<div class="empty-state">
+                <div class="empty-icon">🏪</div>
+                <div class="empty-title">${t('st_nearby_empty_t')}</div>
+                <div class="empty-sub">${t('st_nearby_empty_s')}</div>
+              </div>`
+            : (_rse && _rseMeta
+                ? _rse.renderSmartEmptyStateHtml({ context: 'stores', hiddenOtherCount: _rseMeta.hiddenOtherCount, customerLoc: _rseMeta.customerLoc })
+                : `<div class="empty-state">
+                    <div class="empty-icon">🏪</div>
+                    <div class="empty-title">${t('st_no_stores_t')}</div>
+                    <div class="empty-sub">${t('st_no_stores_s')}</div>
+                  </div>`)
+        ) :
         view === 'grid' ? `<div class="ph43-stores-grid" id="stores-grid">${stores.map(s=>ph43_renderStoreCard(s)).join('')}</div>` :
         view === 'list' ? `<div class="ph43-stores-list" id="stores-grid">${stores.map(s=>ph43_renderStoreListItem(s)).join('')}</div>` :
         ph43_renderSlideshowView(stores)
@@ -1913,18 +2035,34 @@ window.ph43_renderStoresList = function () {
 };
 
 window.ph43_filterStores = function () {
-  const q = document.getElementById('stores-search')?.value.toLowerCase() || '';
+  const q = document.getElementById('stores-search')?.value || '';
+  const use = window.UnifiedSearchEngine;
+  const storesMap = {};
+  (AppData.stores || []).forEach(s => { if (s) storesMap[s.id] = s; });
   document.querySelectorAll('.ph43-store-card, .ph43-store-list-item, .ph43-sl-card').forEach(c => {
-    c.style.display = c.textContent.toLowerCase().includes(q) ? '' : 'none';
+    const sid = c.getAttribute('data-store-id');
+    if (use && typeof use.matchesStoreQuery === 'function' && sid && storesMap[sid]) {
+      c.style.display = use.matchesStoreQuery(storesMap[sid], q) ? '' : 'none';
+    } else {
+      const normQ = (use && typeof use.normalizeArabic === 'function') ? use.normalizeArabic(q) : q.toLowerCase();
+      const normTxt = (use && typeof use.normalizeArabic === 'function') ? use.normalizeArabic(c.textContent || '') : (c.textContent || '').toLowerCase();
+      c.style.display = !normQ || normTxt.includes(normQ) ? '' : 'none';
+    }
   });
+  if (window.RegionScopeEngine && typeof window.RegionScopeEngine.updateSearchFallbackBanner === 'function') {
+    window.RegionScopeEngine.updateSearchFallbackBanner(q.toLowerCase(), 'stores');
+  }
 };
 
 function ph43_renderStoreListItem(s) {
   const prodCount    = (AppData.storeProducts||[]).filter(p=>p.storeId===s.id&&p.active!==false).length;
   const userRegionId = State.currentUser?.regionId || null;
-  const delivBadge   = typeof ph_getDeliveryBadge === 'function' ? ph_getDeliveryBadge(s, userRegionId) : '';
+  const _rseEv       = s._rseEval || (window.RegionScopeEngine ? window.RegionScopeEngine.evaluateStoreForCustomer(s) : null);
+  const delivBadge   = window.RegionScopeEngine && _rseEv
+    ? window.RegionScopeEngine.renderScopeBadgeHtml(_rseEv, s, null, { isStoreCard: true })
+    : (typeof ph_getDeliveryBadge === 'function' ? ph_getDeliveryBadge(s, userRegionId) : '');
   return `
-  <div class="ph43-store-list-item" onclick="navigate('store',{storeId:'${s.id}'})">
+  <div class="ph43-store-list-item" data-store-id="${escHtml(s.id)}" onclick="navigate('store',{storeId:'${s.id}'})">
     <div class="ph43-list-logo">
       ${s.logoBase64 ? `<img src="${s.logoBase64}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px">` : `<span style="font-size:26px">${s.icon||'🏪'}</span>`}
     </div>
@@ -1959,7 +2097,7 @@ function ph43_renderSlideshowView(stores) {
       const isOpen = s.active !== false;
 
       return `
-      <div class="ph43-sl-card">
+      <div class="ph43-sl-card" data-store-id="${escHtml(s.id)}">
 
         <!-- ══ رأس البطاقة (صورة أو تدرج) ══ -->
         <div class="ph43-sl-head" style="${s.bannerBase64 ? '' : `background:linear-gradient(135deg,${c1},${c2})`}"
@@ -2024,9 +2162,12 @@ function ph43_renderSlideshowView(stores) {
 function ph43_renderStoreCard(s) {
   const prodCount      = (AppData.storeProducts || []).filter(p => p.storeId === s.id && p.active !== false).length;
   const userRegionId   = State.currentUser?.regionId || null;
-  const delivBadge     = typeof ph_getDeliveryBadge === 'function' ? ph_getDeliveryBadge(s, userRegionId) : '';
+  const _rseEv         = s._rseEval || (window.RegionScopeEngine ? window.RegionScopeEngine.evaluateStoreForCustomer(s) : null);
+  const delivBadge     = window.RegionScopeEngine && _rseEv
+    ? window.RegionScopeEngine.renderScopeBadgeHtml(_rseEv, s, null, { isStoreCard: true })
+    : (typeof ph_getDeliveryBadge === 'function' ? ph_getDeliveryBadge(s, userRegionId) : '');
   return `
-  <div class="ph43-store-card" onclick="navigate('store',{storeId:'${s.id}'})">
+  <div class="ph43-store-card" data-store-id="${escHtml(s.id)}" onclick="navigate('store',{storeId:'${s.id}'})">
     <div class="ph43-store-card-header">
       ${s.bannerBase64
         ? `<img src="${s.bannerBase64}" class="ph43-store-banner" alt="">`
@@ -2059,12 +2200,15 @@ function ph43_renderStoreCard(s) {
 window.ph43_renderStorePage = function () {
   const { storeId } = State.params;
   const store = (AppData.stores || []).find(s => s.id === storeId);
-  if (!store) return `<div id="app-content"><div class="empty-state"><div class="empty-icon">🏪</div><div class="empty-title">المتجر غير موجود</div></div></div>`;
+  if (!store) return `<div id="app-content"><div class="empty-state"><div class="empty-icon">🏪</div><div class="empty-title">${t('st_store_not_found')}</div></div></div>`;
 
   const cats      = (AppData.storeCats || []).filter(c => c.storeId === storeId).sort((a, b) => (a.order || 0) - (b.order || 0));
   const activeCat = State.storeActiveCat || null;
-  let products    = (AppData.storeProducts || []).filter(p => p.storeId === storeId && p.active !== false);
-  if (activeCat) products = products.filter(p => p.catId === activeCat);
+  let allCatProds = (AppData.storeProducts || []).filter(p => p.storeId === storeId && p.active !== false);
+  if (activeCat) allCatProds = allCatProds.filter(p => p.catId === activeCat);
+  const _rse = window.RegionScopeEngine;
+  const _rseProdMeta = _rse ? _rse.filterAndSortProducts(allCatProds, store) : null;
+  const products = _rseProdMeta ? _rseProdMeta.items : allCatProds;
 
   const cartCount = ph43_cartCount();
   const u         = State.currentUser;
@@ -2098,14 +2242,14 @@ window.ph43_renderStorePage = function () {
         <div class="ph43-store-hero-nav">
           <button class="ph43-hero-back-btn" onclick="State.storeActiveCat=null;navigate('listing',{section:'stores'})">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><polyline points="15 18 9 12 15 6"></polyline></svg>
-            رجوع
+            ${t('back')}
           </button>
           <div style="display:flex;gap:8px;align-items:center">
             ${cartCount > 0 ? `<button class="ph43-hero-cart-btn" onclick="ph43_showCart()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
               ${cartCount}
             </button>` : ''}
-            <button class="ph43-hero-share-btn" onclick="ph34_shareItem('store', '${store.id}')" title="مشاركة المتجر">
+            <button class="ph43-hero-share-btn" onclick="ph34_shareItem('store', '${store.id}')" title="${t('st_share_store')}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
             </button>
           </div>
@@ -2120,7 +2264,7 @@ window.ph43_renderStorePage = function () {
             <h1 class="ph43-store-hero-name">${escHtml(store.name)}</h1>
             ${store.desc ? `<p class="ph43-store-hero-desc">${escHtml(store.desc)}</p>` : ''}
             <div class="ph43-store-hero-badges">
-              <span class="ph43-store-hero-badge">📦 ${products.length} منتج</span>
+              <span class="ph43-store-hero-badge">📦 ${products.length} ${t('st_product_unit')}</span>
               ${store.deliveryTime ? `<span class="ph43-store-hero-badge">🚗 ${escHtml(store.deliveryTime)}</span>` : ''}
             </div>
           </div>
@@ -2133,7 +2277,7 @@ window.ph43_renderStorePage = function () {
     <div class="ph43-cat-tabs-bar">
       <div class="ph43-cat-tabs-scroll">
         <button class="ph43-cat-tab${!activeCat ? ' active' : ''}" onclick="State.storeActiveCat=null;render()">
-          الكل
+          ${t('all')}
           <span class="ph43-cat-tab-count">${(AppData.storeProducts || []).filter(p => p.storeId === storeId && p.active !== false).length}</span>
         </button>
         ${cats.map(c => {
@@ -2148,6 +2292,7 @@ window.ph43_renderStorePage = function () {
 
     <!-- Products Section -->
     <div class="ph43-products-section">
+      ${_rse && _rseProdMeta ? _rse.renderScopeToggleBar({ context: 'store', localCount: _rseProdMeta.localCount, allCount: _rseProdMeta.allCount, customerLoc: _rseProdMeta.customerLoc }) : ''}
       <div class="ph43-products-topbar">
         <div class="ph43-products-title">
           ${activeCat ? escHtml(cats.find(c => c.id === activeCat)?.name || 'المنتجات') : 'جميع المنتجات'}
@@ -2162,12 +2307,13 @@ window.ph43_renderStorePage = function () {
       ${products.length ? `
       <div class="ph43-product-grid" id="ph43-prod-grid">
         ${products.map(p => ph43_renderProductCard(p, storeId, u)).join('')}
-      </div>` : `
-      <div class="empty-state" style="padding:80px 0">
-        <div class="empty-icon">📦</div>
-        <div class="empty-title">لا توجد منتجات ${activeCat ? 'في هذا القسم' : ''}</div>
-        <div class="empty-desc">جرّب قسماً آخر أو تحقق لاحقاً</div>
-      </div>`}
+      </div>` : (_rse && _rseProdMeta
+        ? _rse.renderSmartEmptyStateHtml({ context: 'store', hiddenOtherCount: _rseProdMeta.hiddenOtherCount, customerLoc: _rseProdMeta.customerLoc })
+        : `<div class="empty-state" style="padding:80px 0">
+            <div class="empty-icon">📦</div>
+            <div class="empty-title">لا توجد منتجات ${activeCat ? 'في هذا القسم' : ''}</div>
+            <div class="empty-desc">جرّب قسماً آخر أو تحقق لاحقاً</div>
+          </div>`)}
     </div>
 
     <!-- Sticky Cart Bar -->
@@ -2294,6 +2440,11 @@ window.ph43_renderProductCard = function(p, storeId, u) {
         <div class="ph43-product-name">${escHtml(p.name)}</div>
         ${stockChipHtml ? `<div style="margin-top:4px">${stockChipHtml}</div>` : ''}
         ${window.VariantsEngine ? window.VariantsEngine.renderCardBadgesHtml(p) : ''}
+        ${window.RegionScopeEngine ? (() => {
+          const _stObj = (AppData.stores || []).find(st => st.id === storeId);
+          const _pEv = p._rseEval || window.RegionScopeEngine.evaluateProductForCustomer(p, _stObj);
+          return window.RegionScopeEngine.renderScopeBadgeHtml(_pEv, p, null, { isStoreCard: false });
+        })() : ''}
         ${window.ph47_getProductLocationHtml ? window.ph47_getProductLocationHtml(p.assignedVendors, p.vendorLocations) : ''}
         ${p.sku ? `<div class="ph43-product-sku">#${escHtml(p.sku)}</div>` : ''}
         ${p.desc ? `<div class="ph43-product-desc">${escHtml(p.desc)}</div>` : ''}
@@ -2322,6 +2473,9 @@ window.ph43_filterProducts = function () {
   document.querySelectorAll('.ph43-product-card').forEach(c => {
     c.style.display = c.textContent.toLowerCase().includes(q) ? '' : 'none';
   });
+  if (window.RegionScopeEngine && typeof window.RegionScopeEngine.updateSearchFallbackBanner === 'function') {
+    window.RegionScopeEngine.updateSearchFallbackBanner(q, 'store', State.params?.storeId || null);
+  }
 };
 
 window.ph43_confirmDetailAddToCart = function(pid, storeId) {
@@ -2501,9 +2655,10 @@ window.ph43_renderAdminStores = function () {
           </div>
           <span class="badge ${s.active !== false ? 'badge-teal' : 'badge-rose'}">${s.active !== false ? '✅ نشط' : '⏸️ معطّل'}</span>
         </div>
-        <div style="display:flex;gap:16px;font-size:12px;color:var(--text-muted);margin-bottom:14px;padding:10px;background:var(--bg-secondary);border-radius:10px">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);margin-bottom:14px;padding:10px;background:var(--bg-secondary);border-radius:10px">
           <span>📦 ${prodCount} منتج</span>
           <span>📂 ${catCount} قسم</span>
+          <span>${s.ownerType === 'partner' ? '🏪 شريك مستقل' : '🏢 متجر منصة'}</span>
           <span>${s.regionId ? '📍 منطقة محددة' : '🌍 جميع المناطق'}</span>
         </div>
         <div style="display:flex;gap:8px">
@@ -2591,6 +2746,7 @@ function ph43_renderAdminStoreDetail(storeId) {
                 })()}</td>
                 <td><span class="badge ${p.active !== false ? 'badge-teal' : 'badge-rose'}">${p.active !== false ? '✅ نشط' : '⏸️'}</span></td>
                 <td>
+                  <button class="btn btn-sm" style="background:linear-gradient(135deg,#06b6d4,#0891b2);color:#fff" onclick="window.RegionScopeEngine && RegionScopeEngine.openAdminVendorStockModal('${p.id}')" title="حالة توفر المزودين">📍</button>
                   <button class="btn btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff" onclick="ph43_showProductTiersModal('${p.id}','${storeId}')" title="فئات المنتج">🏷️</button>
                   <button class="btn btn-sm btn-secondary" onclick="ph43_showEditProductModal('${p.id}','${storeId}')">✏️</button>
                   <button class="btn btn-sm btn-danger" onclick="ph43_deleteProduct('${p.id}')">🗑️</button>
@@ -2652,6 +2808,13 @@ window.ph43_showAddStoreModal = function () {
     </div>
     <div class="form-group"><label class="form-label">الوصف</label><textarea class="form-control" id="st-desc" placeholder="وصف مختصر عن المتجر..." style="resize:vertical"></textarea></div>
     <div class="form-group">
+      <label class="form-label">🏢 نوع المتجر (الخصوصية والهوية)</label>
+      <select class="form-control" id="st-owner-type">
+        <option value="platform" selected>🏢 متجر تابع للمنصة (إخفاء أسماء ومواقع المزودين التفصيلية)</option>
+        <option value="partner">🏪 متجر شريك مستقل (مثل: ملابس السعيد — يظهر اسمه ومنطقته)</option>
+      </select>
+    </div>
+    <div class="form-group">
       <label class="form-label">🚗 وقت التوصيل</label>
       <input class="form-control" id="st-delivery" placeholder="مثال: 30-60 دقيقة">
     </div>
@@ -2693,6 +2856,7 @@ window.ph43_saveNewStore = async function () {
   const icon         = document.getElementById('st-icon')?.value.trim() || '🏪';
   const desc         = document.getElementById('st-desc')?.value.trim();
   const deliveryTime = document.getElementById('st-delivery')?.value.trim();
+  const ownerType    = document.getElementById('st-owner-type')?.value === 'partner' ? 'partner' : 'platform';
   const assignedVendors = Array.from(document.querySelectorAll('.svc-vendor-cb:checked')).map(cb=>cb.value);
   const regionId     = document.getElementById('st-region')?.value || null;
   const hasAddress   = document.getElementById('st-has-address')?.checked || false;
@@ -2709,7 +2873,7 @@ window.ph43_saveNewStore = async function () {
 
   showLoader('جاري الحفظ...');
   try {
-    await fsAdd('stores', { name, icon, desc, deliveryTime, assignedVendors, regionId, active, logoBase64, hasAddress, storeAddressId, storeAddressName, storeRegionName });
+    await fsAdd('stores', { name, icon, desc, deliveryTime, ownerType, assignedVendors, regionId, active, logoBase64, hasAddress, storeAddressId, storeAddressName, storeRegionName });
     await ph43_reloadStoreData();
     hideLoader(); closeModal();
     toast('✅ تم إضافة المتجر', 'success');
@@ -2733,6 +2897,13 @@ window.ph43_showEditStoreModal = function (storeId) {
       <img id="st-logo-preview" src="${s.logoBase64 ? s.logoBase64 : ''}" style="${s.logoBase64 ? 'display:block;' : 'display:none;'}width:64px;height:64px;margin-top:10px;border-radius:12px;object-fit:cover;border:2px solid var(--border)">
     </div>
     <div class="form-group"><label class="form-label">الوصف</label><textarea class="form-control" id="st-desc">${escHtml(s.desc || '')}</textarea></div>
+    <div class="form-group">
+      <label class="form-label">🏢 نوع المتجر (الخصوصية والهوية)</label>
+      <select class="form-control" id="st-owner-type">
+        <option value="platform"${s.ownerType !== 'partner' ? ' selected' : ''}>🏢 متجر تابع للمنصة (إخفاء أسماء ومواقع المزودين التفصيلية)</option>
+        <option value="partner"${s.ownerType === 'partner' ? ' selected' : ''}>🏪 متجر شريك مستقل (مثل: ملابس السعيد — يظهر اسمه ومنطقته)</option>
+      </select>
+    </div>
     <div class="form-group"><label class="form-label">🚗 وقت التوصيل</label><input class="form-control" id="st-delivery" value="${escAttr(s.deliveryTime || '')}"></div>
     ${_renderVendorPicker(s.assignedVendors || (s.vendorId ? [s.vendorId] : []))}
     <div class="form-group">
@@ -2772,6 +2943,7 @@ window.ph43_updateStore = async function (storeId) {
   const icon           = document.getElementById('st-icon')?.value.trim() || '🏪';
   const desc           = document.getElementById('st-desc')?.value.trim();
   const deliveryTime   = document.getElementById('st-delivery')?.value.trim();
+  const ownerType      = document.getElementById('st-owner-type')?.value === 'partner' ? 'partner' : 'platform';
   const assignedVendors = Array.from(document.querySelectorAll('.svc-vendor-cb:checked')).map(cb=>cb.value);
   const regionId       = document.getElementById('st-region')?.value || null;
   const visibleRegions = typeof ph_collectVisibleRegions === 'function' ? ph_collectVisibleRegions() : [];
@@ -2788,7 +2960,7 @@ window.ph43_updateStore = async function (storeId) {
   if (!assignedVendors.length) { toast('يجب اختيار مزود واحد على الأقل لهذا المتجر', 'error'); return; }
   showLoader();
   try {
-    await fsUpdate('stores', storeId, { name, icon, desc, deliveryTime, assignedVendors, regionId, visibleRegions, active, logoBase64, hasAddress, storeAddressId, storeAddressName, storeRegionName });
+    await fsUpdate('stores', storeId, { name, icon, desc, deliveryTime, ownerType, assignedVendors, regionId, visibleRegions, active, logoBase64, hasAddress, storeAddressId, storeAddressName, storeRegionName });
     await ph43_reloadStoreData();
     hideLoader(); closeModal();
     toast('✅ تم التعديل', 'success');

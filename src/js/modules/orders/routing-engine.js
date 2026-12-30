@@ -19,11 +19,18 @@ window.ph43_calculateDistance = function(lat1, lon1, lat2, lon2) {
 
 // ─── ترتيب المزودين حسب أقل سعر توصيل لحي العميل ────────────────
 // هذا يستبدل Haversine بمنطق أسعار التوصيل الفعلية
-window.ph47_sortVendorsByDeliveryFee = function(vendorIds, customerSubzone, productVendorLocations = null) {
-  if (!customerSubzone || !vendorIds || !vendorIds.length) {
-    return vendorIds.map(id => ({ id, subzone: '', fee: 999999, routeFound: false }));
+window.ph47_sortVendorsByDeliveryFee = function(vendorIds, customerSubzone, productVendorLocations = null, productObj = null, customerCoords = null) {
+  if ((!customerSubzone && !customerCoords) || !vendorIds || !vendorIds.length) {
+    return (vendorIds || []).map(id => ({ id, subzone: '', zone: '', fee: 999999, routeFound: false }));
   }
-  return vendorIds
+  const _rse = window.RegionScopeEngine;
+  // استبعاد المزودين الذين أعلنوا نفاد الكمية (مع احترام مهلة إعادة الاختبار Auto-Cooldown!)
+  const eligible = (productObj && _rse)
+    ? vendorIds.filter(vid => _rse.isVendorAvailableForProduct(productObj, vid))
+    : vendorIds;
+  const listToSort = eligible.length ? eligible : vendorIds;
+
+  return listToSort
     .map(vid => {
       const vLoc  = productVendorLocations && productVendorLocations[vid];
       // البحث في users أولاً (للمزودين المرتبطين بحساب)
@@ -32,27 +39,37 @@ window.ph47_sortVendorsByDeliveryFee = function(vendorIds, customerSubzone, prod
       const entry = (AppData.pdbEntries || []).find(e => e.linkedUserId === vid || e.userId === vid);
       const vendorSubzone = vLoc?.subzoneName || user?.subzoneName || entry?.subzoneName || '';
       const vendorZone    = vLoc?.zoneName    || user?.zoneName    || entry?.zoneName    || '';
+      const vLat = Number(vLoc?.lat ?? user?.lat ?? entry?.lat ?? 0);
+      const vLng = Number(vLoc?.lng ?? user?.lng ?? entry?.lng ?? 0);
+      const fromCoords = (vLat && vLng) ? { lat: vLat, lng: vLng } : null;
 
-      // احسب سعر التوصيل إذا كانت دالة dp_calculateFee متاحة
+      // احسب سعر التوصيل الذكي (يدعم الهجين GPS-First ← ثم المسار اليدوي!)
       let fee = 999999;
       let routeFound = false;
-      if (vendorSubzone && typeof dp_calculateFee === 'function') {
-        const result = dp_calculateFee(vendorSubzone, customerSubzone);
+      if ((vendorSubzone || fromCoords) && typeof dp_calculateFee === 'function') {
+        const result = dp_calculateFee(vendorSubzone, customerSubzone, null, (fromCoords && customerCoords) ? { fromCoords, toCoords: customerCoords } : null);
         if (result.found) {
           fee = result.fee;
           routeFound = true;
         }
       }
 
-      return { id: vid, subzone: vendorSubzone, zone: vendorZone, fee, routeFound };
+      return { id: vid, subzone: vendorSubzone, zone: vendorZone, fee, routeFound, costPrice: _rse && productObj ? _rse.getVendorCostPrice(productObj, vid) : null };
     })
-    .sort((a, b) => a.fee - b.fee); // الأقل سعراً أولاً = الأقرب للعميل
+    .sort((a, b) => {
+      // 1) أولوية رسوم التوصيل الأقل للعميل أولاً (عدم تحميل العميل أي زيادة مقابل الهامش!)
+      if (a.fee !== b.fee) return a.fee - b.fee;
+      // 2) عند تساوي رسوم التوصيل → اختيار أقل سعر توريد سري (أعلى هامش ربح للمنصة!)
+      const ca = a.costPrice != null ? a.costPrice : Number.MAX_SAFE_INTEGER;
+      const cb = b.costPrice != null ? b.costPrice : Number.MAX_SAFE_INTEGER;
+      return ca - cb;
+    });
 };
 
 // ─── حساب رسوم التوصيل لطلب متعدد المزودين ────────────────────────
 // يجمع رسوم التوصيل من كل مزود منفصل (مثلاً: 500 ريال + 1000 ريال = 1500)
-window.ph47_calculateMultiVendorDeliveryFee = function(cartItems, customerSubzone) {
-  if (!customerSubzone) return { totalFee: 0, vendorFees: {}, vendorSubzones: {} };
+window.ph47_calculateMultiVendorDeliveryFee = function(cartItems, customerSubzone, customerCoords = null) {
+  if (!customerSubzone && !customerCoords) return { totalFee: 0, vendorFees: {}, vendorSubzones: {} };
 
   const vendorFees     = {};  // { vendorId: fee }
   const vendorSubzones = {};  // { vendorId: subzoneName }
@@ -64,7 +81,7 @@ window.ph47_calculateMultiVendorDeliveryFee = function(cartItems, customerSubzon
     // جد المزود الأقرب لهذا المنتج
     const prodObj = (AppData.storeProducts || []).find(p => p.id === item.productId) ||
                     (AppData.rentalProducts || []).find(p => p.id === item.productId);
-    const sorted = ph47_sortVendorsByDeliveryFee(vendors, customerSubzone, prodObj?.vendorLocations || null);
+    const sorted = ph47_sortVendorsByDeliveryFee(vendors, customerSubzone, prodObj?.vendorLocations || null, prodObj || null, customerCoords);
     const best   = sorted[0];
     if (!best) continue;
 
@@ -271,21 +288,36 @@ window.ph43_approveAndAutoRoute = async function(orderId) {
   }
 };
 
-// ─── Vendor: Show Partial Accept Modal ────────────────
+// ─── Vendor: Show Partial Accept Modal (Isolated Per Vendor) ──
 window.ph43_showPartialAcceptModal = function(orderId) {
   const o = (AppData.orders || []).find(x => x.id === orderId);
   if (!o || !o.items) return;
+
+  // إظهار المنتجات غير المقبولة فقط للمزود الحالي — لمنع الكتابة فوق منتجات قبلها مزود سابق!
+  const remainingEntries = o.items
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => item.status !== 'accepted' && !item.fulfilledBy);
+  const alreadyAcceptedCount = o.items.length - remainingEntries.length;
+
+  if (!remainingEntries.length) {
+    toast('✅ جميع منتجات هذا الطلب مقبولة ومُغطّاة بالفعل', 'info');
+    return;
+  }
 
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">📦 مراجعة منتجات الطلب</h2>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
-    <div style="margin-bottom:16px; font-size:14px; color:var(--text-secondary)">
-      حدد المنتجات المتوفرة لديك حالياً. المنتجات غير المحددة سيتم توجيهها للموقع التالي.
+    ${alreadyAcceptedCount > 0 ? `
+      <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:#10b981;font-weight:700">
+        ✅ تم تأكيد توفر <strong>${alreadyAcceptedCount}</strong> منتجات من موقع آخر مسبقاً — يرجى تأكيد توفر المنتجات المتبقية أدناه فقط (${remainingEntries.length}).
+      </div>` : ''}
+    <div style="margin-bottom:14px; font-size:13.5px; color:var(--text-secondary)">
+      حدد المنتجات المتوفرة لديك حالياً. المنتجات غير المحددة سيتم تحويلها تلقائياً لأقرب مزود بديل.
     </div>
     <div style="max-height:400px; overflow-y:auto; border:1px solid var(--border); border-radius:12px">
-      ${o.items.map((item, idx) => `
+      ${remainingEntries.map(({ item, idx }) => `
         <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:8px">
           <div style="display:flex; align-items:center; gap:10px">
             <input type="checkbox" class="item-accept-cb" data-idx="${idx}" checked style="width:20px; height:20px">
@@ -321,47 +353,78 @@ window.ph43_submitVendorDecision = async function(orderId) {
   const o = (AppData.orders || []).find(x => x.id === orderId);
   if (!o) return;
 
-  const items = [...o.items];
+  const items = o.items.map(it => ({ ...it }));
   let rejectedCount = 0;
+  let acceptedNowCount = 0;
   const cUid = State.currentUser.uid;
 
   document.querySelectorAll('.item-accept-cb').forEach(cb => {
     const idx = parseInt(cb.dataset.idx);
+    // حماية إضافية: لا تلمس أبداً عنصراً مقبولاً مسبقاً من مزود آخر
+    if (!items[idx] || (items[idx].status === 'accepted' && items[idx].fulfilledBy && items[idx].fulfilledBy !== cUid)) {
+      return;
+    }
     if (cb.checked) {
       items[idx].status = 'accepted';
       items[idx].fulfilledBy = cUid;
-      items[idx].acceptedAt = new Date();
+      items[idx].acceptedAt = new Date().toISOString();
+      acceptedNowCount++;
     } else {
       items[idx].status = 'rejected';
-      items[idx].rejectionReason = cb.closest('div').nextElementSibling.querySelector('select').value;
+      const rejReason = cb.closest('div').nextElementSibling.querySelector('select').value;
+      items[idx].rejectionReason = rejReason;
       rejectedCount++;
+      if (rejReason === 'out_of_stock' && window.RegionScopeEngine) {
+        const pid = items[idx].baseProductId || items[idx].productId;
+        if (pid) window.RegionScopeEngine.markVendorProductOutOfStock(String(pid).split('__')[0], cUid, 'out_of_stock');
+      }
     }
   });
 
   showLoader('جاري تحديث الطلب...');
   try {
-    const acceptedInThisSite = items.filter(i => i.fulfilledBy === cUid).length;
-    const siteLabel = `الموقع رقم ${o.locationCount || 1}`;
-    
-    // Update items in DB
-    await fsUpdate('orders', orderId, { items });
+    const fulfillingVendorIds = [...new Set(items.filter(i => i.status === 'accepted' && i.fulfilledBy).map(i => i.fulfilledBy))];
+    await fsUpdate('orders', orderId, { items, fulfillingVendorIds });
 
     if (rejectedCount > 0) {
-      // Logic for routing to next vendor or back to admin
       await ph43_routeToNextVendor(orderId, items.filter(i => i.status === 'rejected'));
     } else {
-      // All items in this order (or remaining items) are accepted by this vendor
-      // Now it goes back to admin for FINAL APPROVAL
-      await fsUpdate('orders', orderId, {
-        status: 'pending_final_admin',
-        routingLog: [...(o.routingLog || []), { 
-          at: new Date(), 
-          msg: `المزود ${cUid} قبل جميع المنتجات المسندة إليه. بانتظار الموافقة النهائية.` 
-        }]
-      });
-      toast('✅ تم قبول المنتجات. بانتظار الموافقة النهائية من الإدارة.', 'success');
+      // إذا كان الطلب ينتظر تأكيد التوفر قبل التحويل البنكي → انقله مباشرة لخطوة الدفع للعميل بمبلغ مضمون 100%!
+      if (o.paymentMethod === 'bank_transfer' && o.awaitingAvailabilityBeforePay && !o.depositVerified) {
+        const ttlMins = window.RegionScopeEngine ? Number(window.RegionScopeEngine.getConfig().bankConfirmPaymentWindowMins || 30) : 30;
+        const deadlineIso = new Date(Date.now() + ttlMins * 60 * 1000).toISOString();
+        await fsUpdate('orders', orderId, {
+          status: 'pending_payment',
+          paymentStatus: 'awaiting_transfer',
+          awaitingAvailabilityBeforePay: false,
+          availabilityConfirmedAt: new Date().toISOString(),
+          paymentDeadlineAt: deadlineIso,
+          routingLog: [...(o.routingLog || []), {
+            at: new Date().toISOString(),
+            msg: `تم تأكيد توفر كامل المنتجات (${fulfillingVendorIds.length} مواقع). بانتظار تحويل العميل البنكي خلال ${ttlMins} دقيقة.`
+          }]
+        });
+        if (o.customerId && typeof window.saveNotificationToFirestore === 'function') {
+          await window.saveNotificationToFirestore(o.customerId, {
+            title: '✅ طلبك مؤكد ومتاح — حوّل الآن',
+            body: `تأكد توفر جميع منتجات طلبك #${o.orderId || orderId}. الإجمالي النهائي المضمون: ${Number(o.total || 0).toLocaleString('ar-YE')} ر.ي. يرجى التحويل ورفع الإيصال خلال ${ttlMins} دقيقة من «طلباتي».`,
+            type: 'availability_confirmed_pay',
+            icon: '💳'
+          }).catch(() => {});
+        }
+        toast(`✅ تم تأكيد التوفر ومنح العميل مهلة ${ttlMins} دقيقة للتحويل البنكي!`, 'success');
+      } else {
+        await fsUpdate('orders', orderId, {
+          status: 'pending_final_admin',
+          routingLog: [...(o.routingLog || []), {
+            at: new Date().toISOString(),
+            msg: `المزود ${cUid} قبل جميع المنتجات المتبقية (${acceptedNowCount}). بانتظار الموافقة النهائية.`
+          }]
+        });
+        toast('✅ تم قبول المنتجات. بانتظار الموافقة النهائية من الإدارة.', 'success');
+      }
     }
-    
+
     closeModal();
     await render();
   } catch (e) {
@@ -420,27 +483,86 @@ window.ph43_routeToNextVendor = async function(orderId, rejectedItems) {
   
   if (nextIdx < o.vendorPool.length) {
     const nextVendorId = o.vendorPool[nextIdx];
-    const nextVendor = AppData.users.find(u => u.id === nextVendorId);
-    
-    // Add 10 YER for each additional location
-    const newExtraFee = (o.additionalDeliveryFee || 0) + 10;
+    const prevVendorId = o.providerUid || o.vendorId || '';
+    const nextVendor = (AppData.users || []).find(u => u.id === nextVendorId || u.uid === nextVendorId);
+    const prevVendor = (AppData.users || []).find(u => u.id === prevVendorId || u.uid === prevVendorId);
+    const prevEntry = (AppData.pdbEntries || []).find(e => e.linkedUserId === prevVendorId || e.userId === prevVendorId);
+    const nextEntry = (AppData.pdbEntries || []).find(e => e.linkedUserId === nextVendorId || e.userId === nextVendorId);
+
+    const prevZone = prevVendor?.zoneName || prevEntry?.zoneName || '';
+    const nextZone = nextVendor?.zoneName || nextEntry?.zoneName || '';
+    const nextSubzone = nextVendor?.subzoneName || nextEntry?.subzoneName || nextZone;
+    const customerSubzone = o.customerSubzone || o.customerAddr || '';
+    const customerZone = o.customerZone || ((AppData.regions || []).find(r => r.id === o.orderRegionId)?.name || '');
+
+    // حساب فرق رسوم التوصيل إذا انتقل الطلب إلى منطقة أخرى (مثلاً: روكب → فوة)
+    const zoneChanged = !!(prevZone && nextZone && prevZone.trim().toLowerCase() !== nextZone.trim().toLowerCase());
+    let oldFee = Number(o.deliveryFee || 0);
+    let newFee = oldFee;
+    if (zoneChanged && nextSubzone && customerSubzone && typeof dp_calculateFee === 'function') {
+      const rl = dp_calculateFee(nextSubzone, customerSubzone);
+      if (rl && rl.found) newFee = Number(rl.fee || 0);
+    }
+    const feeDelta = Math.max(0, Math.round((newFee - oldFee) * 100) / 100);
+    const maxAutoDiff = window.RegionScopeEngine ? Number(window.RegionScopeEngine.getConfig().autoApproveZoneDiffMax || 0) : 0;
+
+    // إذا تغيرت المنطقة وزاد سعر التوصيل فوق السقف التلقائي → نطلب موافقة العميل بلطف أولاً!
+    if (zoneChanged && feeDelta > maxAutoDiff) {
+      const newTotal = Math.round(((Number(o.total || 0)) + feeDelta) * 100) / 100;
+      const pendingZoneSwitch = {
+        nextVendorIdx: nextIdx,
+        nextVendorId,
+        nextVendorName: nextVendor?.name || '—',
+        prevZone,
+        newZone: nextZone,
+        customerZone: customerZone || 'منطقتك',
+        oldFee,
+        newFee,
+        feeDelta,
+        newTotal,
+        requestedAt: new Date().toISOString(),
+      };
+      await fsUpdate('orders', orderId, {
+        status: 'awaiting_customer_zone_approval',
+        pendingZoneSwitch,
+        routingLog: [...(o.routingLog || []), {
+          at: new Date(),
+          msg: `نفد المنتج في ${prevZone || 'المنطقة السابقة'}. بانتظار موافقة العميل على التجهيز من ${nextZone} (فرق توصيل: +${feeDelta} ر.ي).`
+        }]
+      });
+      if (o.customerId && typeof window.saveNotificationToFirestore === 'function') {
+        await window.saveNotificationToFirestore(o.customerId, {
+          title: '📍 تحديث مصدر طلبك — نحتاج موافقتك',
+          body: `نفد المنتج مؤقتاً في منطقتك (${customerZone || prevZone})، وتوفر في ${nextZone}. رسوم التوصيل الجديدة: ${newFee} ر.ي (+${feeDelta} ر.ي). افتح "طلباتي" للموافقة أو الإلغاء.`,
+          type: 'zone_approval_required',
+          icon: '🚚'
+        }).catch(() => {});
+      }
+      toast(`🚚 تم إرسال تنبيه للعميل للموافقة على التجهيز من منطقة ${nextZone}`, 'info');
+      return;
+    }
+
+    // نفس المنطقة أو بدون فرق سعر → تحويل تلقائي صامت وسريع!
+    const newExtraFee = (o.additionalDeliveryFee || 0) + (zoneChanged ? feeDelta : 0);
     const newLocationCount = (o.locationCount || 1) + 1;
 
     await fsUpdate('orders', orderId, {
       currentVendorIdx: nextIdx,
       providerUid: nextVendorId,
       providerName: nextVendor?.name || '—',
+      vendorId: nextVendorId,
       status: 'pending_provider',
       vendorNotifiedAt: new Date(),
       locationCount: newLocationCount,
       additionalDeliveryFee: newExtraFee,
-      total: (o.total || 0) + 10, // Update total price
+      deliveryFee: zoneChanged ? newFee : oldFee,
+      total: (o.total || 0) + (zoneChanged ? feeDelta : 0),
       routingLog: [...(o.routingLog || []), { 
         at: new Date(), 
-        msg: `المزود السابق رفض بعض المنتجات. تم التوجيه للموقع التالي: ${nextVendorId}` 
+        msg: `المزود السابق رفض بعض المنتجات. تم التوجيه للموقع التالي: ${nextVendorId}${zoneChanged ? ` (منطقة ${nextZone})` : ' (نفس المنطقة)'}` 
       }]
     });
-    toast('تم توجيه المنتجات المرفوضة للموقع التالي', 'info');
+    toast('تم توجيه المنتجات المرفوضة لأقرب مزود بديل', 'info');
   } else {
     // No more vendors in pool
     await fsUpdate('orders', orderId, {
